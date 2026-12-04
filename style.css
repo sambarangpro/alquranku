@@ -43,6 +43,13 @@
   }
 }
 
+/* Font resmi KFGQPC untuk riwayat Syu'bah (Mujamma' Malik Fahd). */
+@font-face {
+  font-family: 'KFGQPC Shouba';
+  src: url('shouba.woff2') format('woff2');
+  font-display: block;
+}
+
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -217,6 +224,21 @@ a.row:hover { background: var(--accent-soft); }
   line-height: 2.2; text-align: right; margin: 8px 0 4px;
 }
 .end { color: var(--gold); white-space: nowrap; font-size: .85em; }
+:root[data-riwayah="syubah"] .arab,
+.kfgqpc { font-family: 'KFGQPC Shouba', var(--arab-font); }
+:root[data-riwayah="syubah"] .arab { line-height: 2; }
+.end.kfgqpc { font-size: 1em; }
+
+.seg {
+  display: inline-flex; gap: 4px; padding: 4px; margin: 0 auto 4px;
+  background: var(--accent-soft); border-radius: 12px; max-width: 100%;
+}
+.seg button {
+  border: 0; background: transparent; padding: 7px 12px; border-radius: 9px;
+  font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer;
+}
+.seg button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.riw-note { max-width: 520px; margin: 6px auto 0; }
 .latin { color: var(--accent); font-style: italic; font-size: calc(var(--trans-size) - 1px); margin: 6px 0; }
 .trans { font-size: var(--trans-size); margin: 6px 0 0; }
 .hide-latin .latin, .hide-trans .trans { display: none; }
