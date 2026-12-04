@@ -5,7 +5,11 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 ## Fitur
 - Daftar 114 surah dan 30 juz, pencarian surah (mis. `yasin`, `baqara`), lompat ke ayat (`2:255`)
 - Teks Arab, teks Latin, terjemahan Kemenag RI (Latin/terjemahan bisa disembunyikan)
-- Dua riwayat: Hafs 'an 'Ashim dan Syu'bah 'an 'Ashim (ganti langsung di halaman surah)
+- Tiga tampilan riwayat (ganti langsung di halaman surah):
+  - **Hafs**: teks equran.id
+  - **Hafs + Syu'bah**: teks Mushaf Madinah (KFGQPC Hafs) dengan kata yang dibaca berbeda pada
+    riwayat Syu'bah diberi tanda, dan bacaan Syu'bah di catatan tepi (seperti mushaf cetak)
+  - **Syu'bah**: teks penuh riwayat Syu'bah
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - Simpan semua surah ke perangkat untuk dibaca offline
@@ -19,6 +23,10 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   beserta font `shouba.woff2`. Disimpan di `syubah.json`; teks ayat tidak diubah, hanya angka penanda
   akhir ayat yang dilepas lalu digambar ulang dengan glyph penanda ayat dari font KFGQPC.
   Terjemahan pada mode Syu'bah tetap terjemahan Kemenag (berbasis riwayat Hafs).
+- **Tanda perbedaan Syu'bah** (`beda-syubah.json`, 607 tempat di 543 ayat): dihitung otomatis dengan
+  membandingkan kata per kata teks resmi *KFGQPC Hafs v0.18* (`hafs.json`, font `hafs.woff2`) dan
+  *Shouba v0.8*. Tanda waqaf diabaikan; perbedaan yang hanya spasi dibuang (36:22, 37:17, 41:51), dan
+  2:72 dikecualikan karena hanya perubahan ejaan digital di data Hafs v18. Belum ditinjau ahli qira'at.
 
 ## Menjalankan di komputer
 ```powershell

@@ -16,8 +16,14 @@ const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّ
 
 // Riwayat bacaan. Hafs dari equran.id; Syu'bah dari data resmi
 // Mujamma' Malik Fahd (KFGQPC Uthmanic Shouba v0.8) di syubah.json.
-const RIWAYAH = { hafs: "Hafs 'an 'Ashim", syubah: "Syu'bah 'an 'Ashim" };
-const SYUBAH_URL = new URL('syubah.json?v=1', location.href).href;
+// Mode "banding": teks Hafs Mushaf Madinah (KFGQPC) dengan kata yang berbeda
+// pada riwayat Syu'bah ditandai, dan bacaan Syu'bah ditulis di catatan tepi.
+const RIWAYAH = { hafs: "Hafs 'an 'Ashim", banding: "Hafs + tanda Syu'bah", syubah: "Syu'bah 'an 'Ashim" };
+const RIWAYAH_SHORT = { hafs: 'Hafs', banding: "Hafs + Syu'bah", syubah: "Syu'bah" };
+const localURL = (f) => new URL(f + '?v=1', location.href).href;
+const SYUBAH_URL = localURL('syubah.json');
+const HAFS_KF_URL = localURL('hafs.json');
+const BEDA_URL = localURL('beda-syubah.json');
 
 const ARAB_FONTS = {
   amiri: { label: 'Amiri Quran', css: "'Amiri Quran', 'Scheherazade New', serif" },
@@ -119,25 +125,34 @@ async function getJSON(path) {
   return json.data;
 }
 
-// Teks riwayat Syu'bah (satu berkas untuk seluruh mushaf, disimpan offline).
-let syubahData = null;
-async function getSyubah() {
-  if (syubahData) return syubahData;
+// Berkas data lokal (teks KFGQPC), cache-first agar bisa dibaca offline.
+const localMem = new Map();
+async function getLocal(url) {
+  if (localMem.has(url)) return localMem.get(url);
   const hasCache = 'caches' in window;
   let json = null;
   if (hasCache) {
-    try { const hit = await caches.match(SYUBAH_URL); if (hit) json = await hit.json(); } catch (e) { /* abaikan */ }
+    try { const hit = await caches.match(url); if (hit) json = await hit.json(); } catch (e) { /* abaikan */ }
   }
   if (!json) {
-    const res = await fetch(SYUBAH_URL);
+    const res = await fetch(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     if (hasCache) {
-      try { const c = await caches.open(DATA_CACHE); await c.put(SYUBAH_URL, res.clone()); } catch (e) { /* abaikan */ }
+      try { const c = await caches.open(DATA_CACHE); await c.put(url, res.clone()); } catch (e) { /* abaikan */ }
     }
     json = await res.json();
   }
-  if (!json || !Array.isArray(json.s) || json.s.length !== 114) throw new Error('Data Syu\'bah tidak valid');
-  syubahData = json.s;
+  localMem.set(url, json);
+  return json;
+}
+const mushafText = async (url) => {
+  const j = await getLocal(url);
+  if (!j || !Array.isArray(j.s) || j.s.length !== 114) throw new Error('Data teks tidak valid');
+  return j.s;
+};
+let syubahData = null;
+async function getSyubah() {
+  syubahData = await mushafText(SYUBAH_URL);
   return syubahData;
 }
 
@@ -324,18 +339,49 @@ function isMarked(s, a) {
 
 // Teks Arab ayat sesuai riwayat yang dipilih (selalu dari sumber, tanpa diubah).
 function arabText(n, a) {
-  return current && current.syubah ? current.syubah[a.nomorAyat - 1] : a.teksArab;
+  if (current && current.syubah) return current.syubah[a.nomorAyat - 1];
+  if (current && current.kfHafs) return current.kfHafs[a.nomorAyat - 1];
+  return a.teksArab;
+}
+
+// Teks Hafs dengan kata yang berbeda pada riwayat Syu'bah dibungkus <mark>.
+// Pemisah (spasi/nbsp) dipertahankan apa adanya.
+function markedHafs(text, items) {
+  const parts = text.split(/([  ])/);
+  const starts = new Map(items.map((it, k) => [it[0], { len: it[1], n: k + 1 }]));
+  let w = -1;
+  let closeAt = -1;
+  let closeN = 0;
+  let html = '';
+  for (const p of parts) {
+    if (p === ' ' || p === ' ') { html += p === ' ' ? ' ' : '&nbsp;'; continue; }
+    if (!p) continue;
+    w++;
+    const st = starts.get(w);
+    if (st) { html += `<mark class="qv" data-n="${st.n}">`; closeAt = w + st.len - 1; closeN = st.n; }
+    html += esc(p);
+    if (w === closeAt) { html += `</mark><sup class="qv-n">${closeN}</sup>`; closeAt = -1; }
+  }
+  return html;
 }
 
 function ayatHTML(n, a) {
   const no = a.nomorAyat;
   const marked = isMarked(n, no);
   const syb = current && current.syubah;
-  const arab = syb
-    ? `${esc(arabText(n, a))}&nbsp;<span class="end kfgqpc">${kfgqpcMark(no)}</span>`
-    : `${esc(a.teksArab)} <span class="end">﴿${arabDigits(no)}﴾</span>`;
+  const kf = current && current.kfHafs;
+  const qv = kf && current.beda ? current.beda[`${n}:${no}`] : null;
+  let arab;
+  if (syb) arab = `${esc(arabText(n, a))}&nbsp;<span class="end kfgqpc">${kfgqpcMark(no)}</span>`;
+  else if (kf) arab = `${qv ? markedHafs(kf[no - 1], qv) : esc(kf[no - 1])}&nbsp;<span class="end kf-hafs">${kfgqpcMark(no)}</span>`;
+  else arab = `${esc(a.teksArab)} <span class="end">﴿${arabDigits(no)}﴾</span>`;
+  const notes = qv ? `
+      <aside class="qv-notes" aria-label="Bacaan riwayat Syu'bah">
+        <span class="qv-title">Syu'bah</span>
+        ${qv.map((it, k) => `<p><sup class="qv-n">${k + 1}</sup> <span class="kfgqpc" lang="ar" dir="rtl">${esc(it[2])}</span></p>`).join('')}
+      </aside>` : '';
   return `
-    <article class="ayat" id="a${no}" data-ayat="${no}">
+    <article class="ayat${qv ? ' has-qv' : ''}" id="a${no}" data-ayat="${no}">
       <div class="ayat-bar">
         <span class="num">${n}:${no}</span>
         <div class="actions">
@@ -343,7 +389,9 @@ function ayatHTML(n, a) {
           <button class="icon-btn" data-act="copy" aria-label="Salin ayat ${no}">${icon('copy')}</button>
         </div>
       </div>
-      <p class="arab" lang="ar" dir="rtl">${arab}</p>
+      <div class="arab-wrap">
+        <p class="arab" lang="ar" dir="rtl">${arab}</p>${notes}
+      </div>
       ${syb ? '' : `<p class="latin">${esc(a.teksLatin)}</p>`}
       <p class="trans">${esc(a.teksIndonesia)}</p>
     </article>`;
@@ -369,22 +417,33 @@ async function renderSurah(n, target, seq) {
   }
   if (seq !== routeSeq) return;
 
-  const riw = state.settings.riwayah === 'syubah' ? 'syubah' : 'hafs';
+  const riw = RIWAYAH[state.settings.riwayah] ? state.settings.riwayah : 'hafs';
   let syubah = null;
-  if (riw === 'syubah') {
+  let kfHafs = null;
+  let beda = null;
+  if (riw !== 'hafs') {
     try {
-      syubah = (await getSyubah())[n - 1];
-      if (!syubah || syubah.length !== d.jumlahAyat) throw new Error('jumlah ayat tidak cocok');
+      if (riw === 'syubah') {
+        syubah = (await getSyubah())[n - 1];
+        if (!syubah || syubah.length !== d.jumlahAyat) throw new Error('jumlah ayat tidak cocok');
+      } else {
+        const [h, b] = await Promise.all([mushafText(HAFS_KF_URL), getLocal(BEDA_URL), getSyubah()]);
+        kfHafs = h[n - 1];
+        if (!kfHafs || kfHafs.length !== d.jumlahAyat) throw new Error('jumlah ayat tidak cocok');
+        beda = b.d || {};
+      }
     } catch (e) {
       if (seq === routeSeq) {
-        $('#reader').innerHTML = errorBox('Teks riwayat Syu\'bah belum bisa dimuat. Periksa koneksi internet, atau ganti ke riwayat Hafs di Pengaturan.');
+        $('#reader').innerHTML = errorBox('Teks riwayat belum bisa dimuat. Periksa koneksi internet, atau ganti ke riwayat Hafs di Pengaturan.');
       }
       return;
     }
     if (seq !== routeSeq) return;
   }
 
-  current = { n, data: d, riwayah: riw, syubah };
+  current = { n, data: d, riwayah: riw, syubah, kfHafs, beda };
+  let bedaCount = 0;
+  if (beda) d.ayat.forEach((a) => { bedaCount += (beda[`${n}:${a.nomorAyat}`] || []).length; });
   document.title = `${d.namaLatin} — Al-Qur'anku`;
   $('#tt').textContent = d.namaLatin;
   $('#ts').textContent = `${d.arti} · ${d.jumlahAyat} ayat`;
@@ -400,16 +459,20 @@ async function renderSurah(n, target, seq) {
       <h2>${esc(d.namaLatin)}</h2>
       <p class="muted">${esc(d.arti)} · ${esc(d.tempatTurun)} · ${d.jumlahAyat} ayat</p>
       <div class="seg" role="group" aria-label="Riwayat bacaan">
-        ${Object.entries(RIWAYAH).map(([k, v]) => `<button type="button" class="${k === riw ? 'active' : ''}" data-act="riwayah" data-r="${k}" aria-pressed="${k === riw}">${esc(v)}</button>`).join('')}
+        ${Object.keys(RIWAYAH).map((k) => `<button type="button" class="${k === riw ? 'active' : ''}" data-act="riwayah" data-r="${k}" aria-pressed="${k === riw}" title="${esc(RIWAYAH[k])}">${esc(RIWAYAH_SHORT[k])}</button>`).join('')}
       </div>
       ${syubah ? `<p class="hint riw-note">Teks Arab riwayat Syu'bah dari Mujamma' Malik Fahd (KFGQPC).
         Terjemahan Kemenag mengikuti riwayat Hafs; teks Latin tidak ditampilkan.</p>` : ''}
+      ${kfHafs ? `<p class="hint riw-note">Teks Hafs Mushaf Madinah (KFGQPC).
+        ${bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Syu'bah; bacaannya ada di catatan tepi.`
+          : "Tidak ada perbedaan bacaan Syu'bah di surah ini."}
+        Tanda dihitung otomatis dari perbandingan teks resmi Hafs &amp; Syu'bah.</p>` : ''}
       <details class="info">
         <summary>Tentang surah ini</summary>
         <p>${esc(stripTags(d.deskripsi))}</p>
       </details>
     </section>
-    ${n !== 1 && n !== 9 ? `<p class="bismillah${syubah ? ' kfgqpc' : ''}" lang="ar" dir="rtl">${esc(syubah ? syubahData[0][0] : BISMILLAH)}</p>` : ''}
+    ${n !== 1 && n !== 9 ? `<p class="bismillah${syubah ? ' kfgqpc' : kfHafs ? ' kf-hafs' : ''}" lang="ar" dir="rtl">${esc(syubah ? syubahData[0][0] : kfHafs ? (await mushafText(HAFS_KF_URL))[0][0] : BISMILLAH)}</p>` : ''}
     <div class="ayat-list">
       ${d.ayat.map((a) => (juzAt.has(a.nomorAyat) ? `<div class="juz-mark">Juz ${juzAt.get(a.nomorAyat)}</div>` : '') + ayatHTML(n, a)).join('')}
     </div>
@@ -419,7 +482,8 @@ async function renderSurah(n, target, seq) {
     </nav>
     <p class="source">${syubah
       ? 'Teks Arab riwayat Syu\'bah: KFGQPC Uthmanic Shouba v0.8 (Mujamma\' Malik Fahd). Terjemahan Kemenag RI:'
-      : 'Sumber teks &amp; terjemahan Kemenag RI:'}
+      : kfHafs ? 'Teks Arab: KFGQPC Uthmanic Hafs v0.18 &amp; Shouba v0.8 (Mujamma\' Malik Fahd). Latin &amp; terjemahan Kemenag RI:'
+        : 'Sumber teks &amp; terjemahan Kemenag RI:'}
       <a href="https://equran.id" target="_blank" rel="noopener">equran.id</a></p>`;
 
   if (target > 1) {
@@ -468,9 +532,14 @@ function toggleBookmark(d, no) {
 
 async function copyAyat(d, no) {
   const a = d.ayat[no - 1];
-  const syb = current && current.syubah && current.n === d.nomor;
+  const here = current && current.n === d.nomor;
+  const syb = here && current.syubah;
+  const kf = here && current.kfHafs;
+  const qv = kf && current.beda ? current.beda[`${d.nomor}:${no}`] : null;
   const ref = `QS. ${d.namaLatin} [${d.nomor}]: ${no}${syb ? ", riwayat Syu'bah" : ''}`;
-  const text = `${syb ? current.syubah[no - 1] : a.teksArab}\n\n${a.teksIndonesia}\n\n(${ref})`;
+  const arab = syb ? current.syubah[no - 1] : kf ? current.kfHafs[no - 1] : a.teksArab;
+  const notes = qv ? `\n\nRiwayat Syu'bah: ${qv.map((it) => it[2]).join(' ، ')}` : '';
+  const text = `${arab}${notes}\n\n${a.teksIndonesia}\n\n(${ref})`;
   try {
     await navigator.clipboard.writeText(text);
     toast('Ayat disalin');
@@ -532,7 +601,7 @@ function openSettings() {
 
       <p class="source">Teks Hafs, Latin &amp; terjemahan Kemenag RI:
         <a href="https://equran.id" target="_blank" rel="noopener">equran.id</a>.
-        Teks riwayat Syu'bah: KFGQPC Uthmanic Shouba v0.8 (Mujamma' Malik Fahd).</p>
+        Teks Mushaf Madinah Hafs &amp; Syu'bah: KFGQPC Uthmanic Hafs v0.18 &amp; Shouba v0.8 (Mujamma' Malik Fahd).</p>
     </form>`;
 
   const form = $('#settings-form', dlg);
@@ -558,7 +627,7 @@ async function offlineCount() {
   const urls = new Set((await c.keys()).map((r) => r.url));
   let k = 0;
   for (let i = 1; i <= 114; i++) if (urls.has(`${API}/surat/${i}`)) k++;
-  return urls.has(SYUBAH_URL) ? k : Math.min(k, 113);
+  return [SYUBAH_URL, HAFS_KF_URL, BEDA_URL].every((u) => urls.has(u)) ? k : Math.min(k, 113);
 }
 
 async function refreshOfflineStatus() {
@@ -578,7 +647,7 @@ async function downloadAll(btn) {
   const bar = $('#off-progress');
   bar.hidden = false;
   const c = await caches.open(DATA_CACHE);
-  const urls = [API + '/surat', SYUBAH_URL];
+  const urls = [API + '/surat', SYUBAH_URL, HAFS_KF_URL, BEDA_URL];
   for (let i = 1; i <= 114; i++) urls.push(`${API}/surat/${i}`);
   let done = 0;
   let failed = 0;

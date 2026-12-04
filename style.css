@@ -50,6 +50,12 @@
   font-display: block;
 }
 
+@font-face {
+  font-family: 'KFGQPC Hafs';
+  src: url('hafs.woff2') format('woff2');
+  font-display: block;
+}
+
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -228,6 +234,37 @@ a.row:hover { background: var(--accent-soft); }
 .kfgqpc { font-family: 'KFGQPC Shouba', var(--arab-font); }
 :root[data-riwayah="syubah"] .arab { line-height: 2; }
 .end.kfgqpc { font-size: 1em; }
+:root[data-riwayah="banding"] .arab,
+.kf-hafs { font-family: 'KFGQPC Hafs', var(--arab-font); }
+:root[data-riwayah="banding"] .arab { line-height: 2.1; }
+.end.kf-hafs { font-size: 1em; }
+
+/* Tanda perbedaan riwayat (gaya catatan tepi mushaf cetak) */
+mark.qv {
+  background: transparent; color: #b4232a;
+  text-decoration: underline dotted #b4232a; text-underline-offset: .35em;
+}
+:root[data-theme="dark"] mark.qv { color: #ff8a80; text-decoration-color: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] mark.qv { color: #ff8a80; text-decoration-color: #ff8a80; } }
+.arab sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: 11px; color: #b4232a; vertical-align: super; margin-inline: 1px; }
+.arab-wrap { display: block; }
+.qv-notes {
+  margin: 4px 0 8px; padding: 8px 12px;
+  border-inline-start: 3px solid #b4232a; border-radius: 8px;
+  background: color-mix(in srgb, #b4232a 7%, transparent);
+}
+.qv-title { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #b4232a; }
+.qv-notes p { margin: 2px 0; display: flex; align-items: baseline; gap: 6px; justify-content: flex-end; flex-direction: row-reverse; }
+.qv-notes .kfgqpc { font-size: calc(var(--arab-size) * .72); line-height: 1.9; }
+.qv-notes sup.qv-n { font-size: 11px; color: #b4232a; font-weight: 600; }
+/* Layar lebar: catatan di tepi kiri ayat, seperti hamisy mushaf. */
+@media (min-width: 900px) {
+  .wrap { max-width: 920px; }
+  .ayat.has-qv .arab-wrap { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: start; }
+  .ayat.has-qv .qv-notes { grid-column: 1; grid-row: 1; margin-top: 14px; }
+  .ayat.has-qv .arab { grid-column: 2; grid-row: 1; }
+  .qv-notes p { flex-direction: row-reverse; justify-content: flex-start; }
+}
 
 .seg {
   display: inline-flex; gap: 4px; padding: 4px; margin: 0 auto 4px;
