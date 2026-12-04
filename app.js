@@ -1,0 +1,623 @@
+'use strict';
+
+/* =========================================================
+   Al-Qur'anku — PWA baca Al-Qur'an
+   Sumber data: equran.id API v2 (teks Arab, Latin,
+   terjemahan Kemenag RI).
+   Teks Al-Qur'an ditampilkan apa adanya dari sumber,
+   tidak pernah diubah atau diketik ulang.
+   ========================================================= */
+
+const API = 'https://equran.id/api/v2';
+const DATA_CACHE = 'alquranku-data-v1';
+const STORE_KEY = 'alquranku:v1';
+// Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
+const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
+
+const ARAB_FONTS = {
+  amiri: { label: 'Amiri Quran', css: "'Amiri Quran', 'Scheherazade New', serif" },
+  scheherazade: { label: 'Scheherazade New', css: "'Scheherazade New', 'Amiri Quran', serif" },
+};
+
+// Awal setiap juz [surah, ayat] — pembagian standar Mushaf Madinah.
+const JUZ_START = [
+  [1, 1], [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 83], [6, 111], [7, 88], [8, 41],
+  [9, 93], [11, 6], [12, 53], [15, 1], [17, 1], [18, 75], [21, 1], [23, 1], [25, 21], [27, 56],
+  [29, 46], [33, 31], [36, 28], [39, 32], [41, 47], [46, 1], [51, 31], [58, 1], [67, 1], [78, 1],
+];
+
+/* ---------------- Penyimpanan ----------------
+   Semua data pengguna ada di satu objek agar mudah
+   disinkronkan ke server nanti. */
+const DEFAULT_SETTINGS = {
+  arabSize: 34,
+  transSize: 16,
+  arabFont: 'amiri',
+  showLatin: true,
+  showTrans: true,
+  theme: 'auto',
+};
+
+function loadState() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { /* abaikan */ }
+  raw = raw && typeof raw === 'object' ? raw : {};
+  return {
+    settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) },
+    bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
+    lastRead: raw.lastRead || null,
+    updatedAt: raw.updatedAt || 0,
+  };
+}
+let state = loadState();
+function saveState() {
+  state.updatedAt = Date.now();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* penyimpanan penuh/terblokir */ }
+}
+
+/* ---------------- Utilitas ---------------- */
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const arabDigits = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+const stripTags = (html) => new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '';
+
+const ICONS = {
+  book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+  settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  'chev-left': '<path d="M15 18l-6-6 6-6"/>',
+  'chev-right': '<path d="M9 18l6-6-6-6"/>',
+  close: '<path d="M18 6L6 18M6 6l12 12"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  'bookmark-on': '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" fill="currentColor"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+};
+const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ---------------- Data ----------------
+   Cache-first: data surah tidak berubah, jadi sekali
+   diunduh langsung tersimpan untuk dipakai offline. */
+const mem = new Map();
+async function getJSON(path) {
+  if (mem.has(path)) return mem.get(path);
+  const url = API + path;
+  const hasCache = 'caches' in window;
+  let json = null;
+  if (hasCache) {
+    try { const hit = await caches.match(url); if (hit) json = await hit.json(); } catch (e) { /* abaikan */ }
+  }
+  if (!json) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (hasCache) {
+      try { const c = await caches.open(DATA_CACHE); await c.put(url, res.clone()); } catch (e) { /* abaikan */ }
+    }
+    json = await res.json();
+  }
+  if (!json || !json.data) throw new Error('Data tidak valid');
+  mem.set(path, json.data);
+  return json.data;
+}
+
+/* ---------------- Tampilan & pengaturan ---------------- */
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function applySettings() {
+  const s = state.settings;
+  const r = document.documentElement;
+  r.style.setProperty('--arab-size', s.arabSize + 'px');
+  r.style.setProperty('--trans-size', s.transSize + 'px');
+  r.style.setProperty('--arab-font', (ARAB_FONTS[s.arabFont] || ARAB_FONTS.amiri).css);
+  r.dataset.theme = s.theme;
+  r.classList.toggle('hide-latin', !s.showLatin);
+  r.classList.toggle('hide-trans', !s.showTrans);
+  const dark = s.theme === 'dark' || (s.theme === 'auto' && darkQuery.matches);
+  $('meta[name="theme-color"]').setAttribute('content', dark ? '#0e1411' : '#14532d');
+}
+darkQuery.addEventListener('change', applySettings);
+
+/* ---------------- Router ---------------- */
+const app = $('#app');
+let routeSeq = 0;
+let current = null; // { n, data } saat membaca surah
+let readObserver = null;
+let lastReadTimer = null;
+
+function route() {
+  const seq = ++routeSeq;
+  if (readObserver) { readObserver.disconnect(); readObserver = null; }
+  clearTimeout(lastReadTimer);
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[0] === 'surah') {
+    const n = parseInt(parts[1], 10);
+    const a = parseInt(parts[2], 10) || 0;
+    if (n >= 1 && n <= 114) return renderSurah(n, a, seq);
+  }
+  current = null;
+  const tab = ['juz', 'penanda'].includes(parts[0]) ? parts[0] : 'surah';
+  renderHome(tab, seq);
+}
+window.addEventListener('hashchange', route);
+
+function errorBox(msg) {
+  return `<div class="empty"><p>${esc(msg)}</p><button class="btn" data-act="retry">Coba lagi</button></div>`;
+}
+
+/* ---------------- Beranda ---------------- */
+async function renderHome(tab, seq) {
+  document.title = "Al-Qur'anku";
+  const lr = state.lastRead;
+  const tabs = { surah: 'Surah', juz: 'Juz', penanda: 'Penanda' };
+  app.innerHTML = `
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">${icon('book')}</span>
+        <div><h1>Al-Qur'anku</h1><p>Al-Qur'an &amp; terjemahan Kemenag</p></div>
+      </div>
+      <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
+    </header>
+    <main class="wrap">
+      ${lr ? `
+        <a class="continue" href="#/surah/${lr.surah}/${lr.ayat}">
+          <span class="continue-label">Lanjutkan membaca</span>
+          <strong>${esc(lr.namaLatin)}</strong>
+          <span>Ayat ${lr.ayat}</span>
+          ${icon('chev-right')}
+        </a>` : ''}
+      <nav class="tabs">
+        ${Object.entries(tabs).map(([k, label]) => `
+          <a href="#/${k === 'surah' ? '' : k}" class="${k === tab ? 'active' : ''}">${label}${
+            k === 'penanda' && state.bookmarks.length ? ` <span class="count">${state.bookmarks.length}</span>` : ''}</a>`).join('')}
+      </nav>
+      ${tab === 'surah' ? `
+        <label class="search">${icon('search')}
+          <input id="q" type="search" placeholder="Cari surah, atau ketik 2:255" autocomplete="off" enterkeyhint="go" aria-label="Cari surah">
+        </label>` : ''}
+      <div id="list" class="list"><div class="loading">Memuat…</div></div>
+    </main>`;
+  window.scrollTo(0, 0);
+
+  if (tab === 'penanda') return renderBookmarks();
+
+  let list;
+  try { list = await getJSON('/surat'); }
+  catch (e) {
+    if (seq === routeSeq) $('#list').innerHTML = errorBox('Daftar surah belum bisa dimuat. Periksa koneksi internet.');
+    return;
+  }
+  if (seq !== routeSeq) return;
+
+  if (tab === 'juz') return renderJuz(list);
+
+  const q = $('#q');
+  renderSurahList(list, '');
+  q.addEventListener('input', () => renderSurahList(list, q.value));
+  q.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const first = $('#list a.row');
+    if (first) location.hash = first.getAttribute('href');
+  });
+}
+
+function parseRef(q, list) {
+  const m = String(q).trim().match(/^(\d{1,3})\s*[:.\s]\s*(\d{1,3})$/);
+  if (!m) return null;
+  const su = list.find((s) => s.nomor === +m[1]);
+  const a = +m[2];
+  if (!su || a < 1 || a > su.jumlahAyat) return null;
+  return { su, a };
+}
+
+function surahRow(s) {
+  return `
+    <a class="row" href="#/surah/${s.nomor}">
+      <span class="badge"><span>${s.nomor}</span></span>
+      <span class="row-main">
+        <strong>${esc(s.namaLatin)}</strong>
+        <small>${esc(s.arti)} · ${esc(s.tempatTurun)} · ${s.jumlahAyat} ayat</small>
+      </span>
+      <span class="row-arab" lang="ar" dir="rtl">${esc(s.nama)}</span>
+    </a>`;
+}
+
+function renderSurahList(list, query) {
+  const qn = norm(query);
+  const ref = parseRef(query, list);
+  const items = qn
+    ? list.filter((s) => String(s.nomor) === query.trim() || norm(s.namaLatin).includes(qn) || norm(s.arti).includes(qn))
+    : list;
+  let html = '';
+  if (ref) {
+    html += `
+      <a class="row go" href="#/surah/${ref.su.nomor}/${ref.a}">
+        <span class="badge"><span>${icon('arrow')}</span></span>
+        <span class="row-main"><strong>Buka ${esc(ref.su.namaLatin)} ayat ${ref.a}</strong><small>QS ${ref.su.nomor}:${ref.a}</small></span>
+      </a>`;
+  }
+  html += items.map(surahRow).join('');
+  $('#list').innerHTML = html || '<div class="empty"><p>Surah tidak ditemukan.</p></div>';
+}
+
+function renderJuz(list) {
+  $('#list').innerHTML = JUZ_START.map(([s, a], i) => {
+    const su = list.find((x) => x.nomor === s);
+    return `
+      <a class="row" href="#/surah/${s}/${a}">
+        <span class="badge"><span>${i + 1}</span></span>
+        <span class="row-main">
+          <strong>Juz ${i + 1}</strong>
+          <small>Mulai ${esc(su ? su.namaLatin : 'Surah ' + s)} ayat ${a}</small>
+        </span>
+        ${su ? `<span class="row-arab" lang="ar" dir="rtl">${esc(su.nama)}</span>` : ''}
+      </a>`;
+  }).join('');
+}
+
+function renderBookmarks() {
+  const items = [...state.bookmarks].sort((x, y) => (y.t || 0) - (x.t || 0));
+  if (!items.length) {
+    $('#list').innerHTML = `<div class="empty"><p>Belum ada penanda.<br>Ketuk ikon ${icon('bookmark')} pada ayat untuk menandainya.</p></div>`;
+    return;
+  }
+  $('#list').innerHTML = items.map((b) => `
+    <div class="bm-row">
+      <a class="row" href="#/surah/${b.surah}/${b.ayat}">
+        <span class="badge"><span>${b.surah}</span></span>
+        <span class="row-main">
+          <strong>${esc(b.namaLatin)} : ${b.ayat}</strong>
+          <small>${esc(b.cuplikan || '')}</small>
+        </span>
+      </a>
+      <button class="icon-btn" data-act="bm-del" data-s="${b.surah}" data-a="${b.ayat}" aria-label="Hapus penanda">${icon('trash')}</button>
+    </div>`).join('');
+}
+
+/* ---------------- Baca surah ---------------- */
+function isMarked(s, a) {
+  return state.bookmarks.some((b) => b.surah === s && b.ayat === a);
+}
+
+function ayatHTML(n, a) {
+  const no = a.nomorAyat;
+  const marked = isMarked(n, no);
+  return `
+    <article class="ayat" id="a${no}" data-ayat="${no}">
+      <div class="ayat-bar">
+        <span class="num">${n}:${no}</span>
+        <div class="actions">
+          <button class="icon-btn ${marked ? 'on' : ''}" data-act="mark" aria-label="Tandai ayat ${no}">${icon(marked ? 'bookmark-on' : 'bookmark')}</button>
+          <button class="icon-btn" data-act="copy" aria-label="Salin ayat ${no}">${icon('copy')}</button>
+        </div>
+      </div>
+      <p class="arab" lang="ar" dir="rtl">${esc(a.teksArab)} <span class="end">﴿${arabDigits(no)}﴾</span></p>
+      <p class="latin">${esc(a.teksLatin)}</p>
+      <p class="trans">${esc(a.teksIndonesia)}</p>
+    </article>`;
+}
+
+async function renderSurah(n, target, seq) {
+  app.innerHTML = `
+    <header class="topbar">
+      <a class="icon-btn" href="#/" aria-label="Kembali ke daftar surah">${icon('back')}</a>
+      <div class="top-title"><h1 id="tt">Surah ${n}</h1><p id="ts"></p></div>
+      <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
+    </header>
+    <main class="wrap" id="reader"><div class="loading">Memuat surah…</div></main>`;
+  window.scrollTo(0, 0);
+
+  let d;
+  try { d = await getJSON('/surat/' + n); }
+  catch (e) {
+    if (seq === routeSeq) {
+      $('#reader').innerHTML = errorBox('Surah belum bisa dimuat. Periksa koneksi internet, atau simpan semua surah untuk offline (di Pengaturan) saat sedang online.');
+    }
+    return;
+  }
+  if (seq !== routeSeq) return;
+
+  current = { n, data: d };
+  document.title = `${d.namaLatin} — Al-Qur'anku`;
+  $('#tt').textContent = d.namaLatin;
+  $('#ts').textContent = `${d.arti} · ${d.jumlahAyat} ayat`;
+
+  const juzAt = new Map();
+  JUZ_START.forEach(([s, a], i) => { if (s === n) juzAt.set(a, i + 1); });
+
+  const prev = d.suratSebelumnya;
+  const next = d.suratSelanjutnya;
+  $('#reader').innerHTML = `
+    <section class="surah-head">
+      <p class="surah-arab" lang="ar" dir="rtl">${esc(d.nama)}</p>
+      <h2>${esc(d.namaLatin)}</h2>
+      <p class="muted">${esc(d.arti)} · ${esc(d.tempatTurun)} · ${d.jumlahAyat} ayat</p>
+      <details class="info">
+        <summary>Tentang surah ini</summary>
+        <p>${esc(stripTags(d.deskripsi))}</p>
+      </details>
+    </section>
+    ${n !== 1 && n !== 9 ? `<p class="bismillah" lang="ar" dir="rtl">${BISMILLAH}</p>` : ''}
+    <div class="ayat-list">
+      ${d.ayat.map((a) => (juzAt.has(a.nomorAyat) ? `<div class="juz-mark">Juz ${juzAt.get(a.nomorAyat)}</div>` : '') + ayatHTML(n, a)).join('')}
+    </div>
+    <nav class="surah-nav">
+      ${prev ? `<a class="btn" href="#/surah/${prev.nomor}">${icon('chev-left')} ${esc(prev.namaLatin)}</a>` : '<span></span>'}
+      ${next ? `<a class="btn" href="#/surah/${next.nomor}">${esc(next.namaLatin)} ${icon('chev-right')}</a>` : '<span></span>'}
+    </nav>
+    <p class="source">Sumber teks &amp; terjemahan Kemenag RI:
+      <a href="https://equran.id" target="_blank" rel="noopener">equran.id</a></p>`;
+
+  if (target > 1) {
+    const el = $('#a' + target);
+    if (el) {
+      el.scrollIntoView({ block: 'start' });
+      el.classList.add('flash');
+    }
+  }
+  watchReading(n, d);
+}
+
+// Simpan otomatis ayat yang sedang dibaca sebagai "terakhir dibaca".
+function watchReading(n, d) {
+  if (!('IntersectionObserver' in window)) return;
+  readObserver = new IntersectionObserver((entries) => {
+    const seen = entries.filter((e) => e.isIntersecting).map((e) => +e.target.dataset.ayat);
+    if (!seen.length) return;
+    const no = Math.min(...seen);
+    clearTimeout(lastReadTimer);
+    lastReadTimer = setTimeout(() => {
+      if (!current || current.n !== n) return;
+      state.lastRead = { surah: n, ayat: no, namaLatin: d.namaLatin, t: Date.now() };
+      saveState();
+    }, 800);
+  }, { rootMargin: '-80px 0px -65% 0px' });
+  $$('.ayat').forEach((el) => readObserver.observe(el));
+}
+
+function toggleBookmark(d, no) {
+  const i = state.bookmarks.findIndex((b) => b.surah === d.nomor && b.ayat === no);
+  if (i >= 0) {
+    state.bookmarks.splice(i, 1);
+    toast('Penanda dihapus');
+  } else {
+    const a = d.ayat[no - 1];
+    state.bookmarks.push({
+      surah: d.nomor, ayat: no, namaLatin: d.namaLatin,
+      cuplikan: (a.teksIndonesia || '').slice(0, 110), t: Date.now(),
+    });
+    toast(`${d.namaLatin} : ${no} ditandai`);
+  }
+  saveState();
+  return i < 0;
+}
+
+async function copyAyat(d, no) {
+  const a = d.ayat[no - 1];
+  const text = `${a.teksArab}\n\n${a.teksIndonesia}\n\n(QS. ${d.namaLatin} [${d.nomor}]: ${no})`;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Ayat disalin');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('Ayat disalin'); } catch (err) { toast('Gagal menyalin'); }
+    ta.remove();
+  }
+}
+
+/* ---------------- Pengaturan ---------------- */
+function openSettings() {
+  const s = state.settings;
+  let dlg = $('#settings');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'settings';
+    dlg.setAttribute('aria-label', 'Pengaturan');
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
+  const opt = (obj, val) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === val ? 'selected' : ''}>${esc(v)}</option>`).join('');
+  dlg.innerHTML = `
+    <form method="dialog" class="sheet" id="settings-form">
+      <div class="sheet-head">
+        <h2>Pengaturan</h2>
+        <button class="icon-btn" value="close" aria-label="Tutup">${icon('close')}</button>
+      </div>
+
+      <div class="preview" lang="ar" dir="rtl">${BISMILLAH}</div>
+      <label class="field"><span>Ukuran teks Arab <b id="v-arabSize">${s.arabSize}</b></span>
+        <input type="range" name="arabSize" min="22" max="60" step="1" value="${s.arabSize}"></label>
+      <label class="field"><span>Ukuran terjemahan <b id="v-transSize">${s.transSize}</b></span>
+        <input type="range" name="transSize" min="13" max="24" step="1" value="${s.transSize}"></label>
+      <label class="field"><span>Huruf Arab</span>
+        <select name="arabFont">${opt(Object.fromEntries(Object.entries(ARAB_FONTS).map(([k, v]) => [k, v.label])), s.arabFont)}</select></label>
+      <label class="switch"><input type="checkbox" name="showLatin" ${s.showLatin ? 'checked' : ''}><span>Tampilkan teks Latin</span></label>
+      <label class="switch"><input type="checkbox" name="showTrans" ${s.showTrans ? 'checked' : ''}><span>Tampilkan terjemahan</span></label>
+      <label class="field"><span>Tema</span>
+        <select name="theme">${opt({ auto: 'Ikuti perangkat', light: 'Terang', dark: 'Gelap' }, s.theme)}</select></label>
+
+      <h3>Offline</h3>
+      <p class="hint" id="off-status">Memeriksa…</p>
+      <div class="progress" id="off-progress" hidden><div></div></div>
+      <button type="button" class="btn" data-act="download-all">Simpan semua surah ke perangkat</button>
+      <p class="hint">Setelah tersimpan, teks Arab, Latin &amp; terjemahan bisa dibaca tanpa internet.</p>
+
+      <h3>Data saya</h3>
+      <p class="hint">Penanda &amp; posisi terakhir dibaca tersimpan di perangkat ini. Buat cadangan untuk dipindah ke perangkat lain.</p>
+      <div class="row-btns">
+        <button type="button" class="btn" data-act="export">Ekspor cadangan</button>
+        <label class="btn">Impor cadangan<input type="file" id="import-file" accept="application/json,.json" hidden></label>
+      </div>
+
+      <p class="source">Sumber teks &amp; terjemahan Kemenag RI:
+        <a href="https://equran.id" target="_blank" rel="noopener">equran.id</a></p>
+    </form>`;
+
+  const form = $('#settings-form', dlg);
+  form.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t.name || !(t.name in DEFAULT_SETTINGS)) return;
+    s[t.name] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value;
+    const v = $('#v-' + t.name, dlg);
+    if (v) v.textContent = t.value;
+    saveState();
+    applySettings();
+  });
+  $('#import-file', dlg).addEventListener('change', importBackup);
+
+  dlg.showModal();
+  refreshOfflineStatus();
+}
+
+async function offlineCount() {
+  if (!('caches' in window)) return -1;
+  const c = await caches.open(DATA_CACHE);
+  const urls = new Set((await c.keys()).map((r) => r.url));
+  let k = 0;
+  for (let i = 1; i <= 114; i++) if (urls.has(`${API}/surat/${i}`)) k++;
+  return k;
+}
+
+async function refreshOfflineStatus() {
+  const el = $('#off-status');
+  if (!el) return;
+  const k = await offlineCount();
+  el.textContent = k < 0
+    ? 'Browser ini tidak mendukung penyimpanan offline.'
+    : k === 114 ? 'Semua 114 surah sudah tersimpan di perangkat ✓' : `${k} dari 114 surah tersimpan di perangkat.`;
+}
+
+let downloading = false;
+async function downloadAll(btn) {
+  if (downloading || !('caches' in window)) return;
+  downloading = true;
+  btn.disabled = true;
+  const bar = $('#off-progress');
+  bar.hidden = false;
+  const c = await caches.open(DATA_CACHE);
+  const urls = [API + '/surat'];
+  for (let i = 1; i <= 114; i++) urls.push(`${API}/surat/${i}`);
+  let done = 0;
+  let failed = 0;
+  const queue = [...urls];
+  const worker = async () => {
+    while (queue.length) {
+      const url = queue.shift();
+      try {
+        if (!(await c.match(url))) {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(res.status);
+          await c.put(url, res);
+        }
+      } catch (e) { failed++; }
+      done++;
+      bar.firstElementChild.style.width = `${(done / urls.length) * 100}%`;
+      const st = $('#off-status');
+      if (st) st.textContent = `Menyimpan… ${done}/${urls.length}`;
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  downloading = false;
+  btn.disabled = false;
+  bar.hidden = true;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  toast(failed ? `${failed} surah gagal disimpan. Coba lagi.` : 'Semua surah tersimpan untuk offline');
+  refreshOfflineStatus();
+}
+
+function exportBackup() {
+  const payload = {
+    app: 'alquranku', version: 1, exportedAt: new Date().toISOString(),
+    bookmarks: state.bookmarks, lastRead: state.lastRead, settings: state.settings,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `alquranku-cadangan-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function importBackup(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || data.app !== 'alquranku') throw new Error('bukan cadangan');
+    const map = new Map(state.bookmarks.map((b) => [`${b.surah}:${b.ayat}`, b]));
+    let added = 0;
+    (Array.isArray(data.bookmarks) ? data.bookmarks : []).forEach((b) => {
+      if (!b || !Number.isInteger(b.surah) || !Number.isInteger(b.ayat)) return;
+      const key = `${b.surah}:${b.ayat}`;
+      if (!map.has(key)) added++;
+      if (!map.has(key) || (b.t || 0) > (map.get(key).t || 0)) map.set(key, b);
+    });
+    state.bookmarks = [...map.values()];
+    if (data.lastRead && (!state.lastRead || (data.lastRead.t || 0) > (state.lastRead.t || 0))) state.lastRead = data.lastRead;
+    saveState();
+    toast(`Cadangan diimpor (${added} penanda baru)`);
+    if (!current) route();
+  } catch (err) {
+    toast('File cadangan tidak valid');
+  }
+  e.target.value = '';
+}
+
+/* ---------------- Aksi (delegasi klik) ---------------- */
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const act = btn.dataset.act;
+  const ayatEl = btn.closest('.ayat');
+  const no = ayatEl ? +ayatEl.dataset.ayat : 0;
+
+  switch (act) {
+    case 'settings': openSettings(); break;
+    case 'retry': route(); break;
+    case 'mark': {
+      if (!current) break;
+      const on = toggleBookmark(current.data, no);
+      btn.classList.toggle('on', on);
+      btn.innerHTML = icon(on ? 'bookmark-on' : 'bookmark');
+      break;
+    }
+    case 'copy': if (current) copyAyat(current.data, no); break;
+    case 'bm-del': {
+      const s = +btn.dataset.s;
+      const a = +btn.dataset.a;
+      state.bookmarks = state.bookmarks.filter((b) => !(b.surah === s && b.ayat === a));
+      saveState();
+      route();
+      break;
+    }
+    case 'download-all': downloadAll(btn); break;
+    case 'export': exportBackup(); break;
+    default: break;
+  }
+});
+
+/* ---------------- Mulai ---------------- */
+applySettings();
+route();
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
