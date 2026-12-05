@@ -263,6 +263,9 @@ a.row:hover { background: var(--accent-soft); }
 }
 .mark-mode .arab .w:hover { background: var(--accent-soft); }
 .arab .w.sel { background: color-mix(in srgb, var(--gold) 30%, transparent); }
+.mark-mode .frame .pw[data-w] { cursor: pointer; transition: background .15s; }
+.mark-mode .frame .pw[data-w]:hover { background: var(--accent-soft); }
+.frame .pw.sel { background: color-mix(in srgb, var(--gold) 35%, transparent); box-shadow: 0 0 0 1.5px var(--gold); }
 .wb-warn { margin: 4px 0; }
 .icon-btn.on { color: var(--gold); background: var(--accent-soft); }
 

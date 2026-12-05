@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v11'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v12'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -229,7 +229,9 @@ function route() {
     }
   }
   current = null;
-  if (markMode) setMarkMode(false);
+  // Mode tandai tetap aktif saat berpindah antar halaman mushaf.
+  if (markMode && parts[0] !== 'hal') setMarkMode(false);
+  if (markMode) closeWordSheet();
   if (parts[0] === 'hal') {
     const p = parseInt(parts[1], 10);
     if (p >= 1 && p <= 604) {
@@ -758,7 +760,8 @@ async function renderPage(p, seq, hafal = false) {
       <div class="top-title"><h1 id="tt">${hafal ? 'Hafalan · ' : ''}Halaman ${p}</h1><p id="ts"></p></div>
       ${hafal
         ? `<a class="icon-btn" href="#/hal/${p}" aria-label="Buka halaman ini (keluar dari hafalan)" title="Buka halaman (keluar hafalan)">${icon('page')}</a>`
-        : `<a class="icon-btn" href="#/hafalan/${p}" aria-label="Hafalan halaman ini" title="Hafalan halaman ini">${icon('target')}</a>
+        : `<button class="icon-btn ${markMode ? 'on' : ''}" data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'">${icon('pen')}</button>
+      <a class="icon-btn" href="#/hafalan/${p}" aria-label="Hafalan halaman ini" title="Hafalan halaman ini">${icon('target')}</a>
       <button class="icon-btn" data-act="view-ayat" aria-label="Tampilan per ayat dengan terjemahan" title="Tampilan per ayat (dengan terjemahan)">${icon('list')}</button>`}
       <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
     </header>
@@ -806,8 +809,10 @@ async function renderPage(p, seq, hafal = false) {
         const q = qv.find((it) => r >= it[0] && r < it[0] + it[1]);
         let cls = 'pw';
         let sup = '';
+        let wAttr = '';
         if (isWordTok(t)) {
           wi++;
+          wAttr = ` data-w="${wi}" data-t="${esc(t)}"`;
           const bd = badges.get(wi);
           if (bd) { sup += `<span class="wbs">${bd}</span>`; cls += ' has-wb'; }
           if (hafal) {
@@ -824,7 +829,7 @@ async function renderPage(p, seq, hafal = false) {
             sup += `<sup class="qv-n">${noteN}</sup>`;
           }
         }
-        out += `<span class="${cls}" data-k="${s}:${a}">${esc(t)}${sup}</span>`;
+        out += `<span class="${cls}" data-k="${s}:${a}"${wAttr}>${esc(t)}${sup}</span>`;
       }
       if (to === toks.length - 1) out += `<span class="pw end" data-k="${s}:${a}">${kfgqpcMark(a)}</span>`;
     }
@@ -835,7 +840,8 @@ async function renderPage(p, seq, hafal = false) {
     const nx = L.p.slice(p).flat().find((x) => x && Array.isArray(x[0]));
     first = nx ? nx[0].slice(0, 2) : [114, 1];
   }
-  pageCur = { p, first, hafal };
+  pageCur = { p, first, hafal, T, fontCls, nameOf };
+  if (hafal && markMode) setMarkMode(false);
   const juz = juzOf(first[0], first[1]);
   const names = surahsHere.map((s) => (nameOf(s) ? nameOf(s).namaLatin : `Surah ${s}`)).join(' · ');
   $('#ts').textContent = `${names} · Juz ${juz}`;
@@ -1235,23 +1241,35 @@ function closeWordSheet() {
   const sh = $('#word-sheet');
   if (sh) sh.hidden = true;
   document.body.classList.remove('ws-open');
-  $$('.w.sel').forEach((e) => e.classList.remove('sel'));
+  $$('.w.sel, .pw.sel').forEach((e) => e.classList.remove('sel'));
   wsTarget = null;
 }
 
+// Bisa dari tampilan per ayat (.arab .w) atau per halaman (.frame .pw[data-w]).
 function openWordSheet(wordEl) {
-  const ay = wordEl.closest('.ayat');
-  const no = +ay.dataset.ayat;
+  const onPage = wordEl.classList.contains('pw');
+  let n, no, text, nm, fontCls;
+  if (onPage) {
+    [n, no] = wordEl.dataset.k.split(':').map(Number);
+    text = pageCur.T[n - 1][no - 1];
+    const su = pageCur.nameOf(n);
+    nm = su ? su.namaLatin : `Surah ${n}`;
+    fontCls = pageCur.fontCls;
+  } else {
+    n = current.n;
+    no = +wordEl.closest('.ayat').dataset.ayat;
+    text = arabText(n, current.data.ayat[no - 1]);
+    nm = current.data.namaLatin;
+    fontCls = current.syubah ? 'kfgqpc' : current.kfHafs ? 'kf-hafs' : 'arab-font';
+  }
   const wi = +wordEl.dataset.w;
-  const n = current.n;
-  const text = arabText(n, current.data.ayat[no - 1]);
   const cnt = wordCount(text);
   const rec = state.wb[`${n}:${no}`];
   const ok = !rec || rec.n === cnt;
   const hasW = ok && rec && rec.w.includes(wi);
   const hasI = ok && rec && rec.i.includes(wi);
-  wsTarget = { no, wi, cnt };
-  $$('.w.sel').forEach((e) => e.classList.remove('sel'));
+  wsTarget = { s: n, no, wi, cnt, nm, onPage, src: onPage ? 'kf' : textSrc() };
+  $$('.w.sel, .pw.sel').forEach((e) => e.classList.remove('sel'));
   wordEl.classList.add('sel');
   let sh = $('#word-sheet');
   if (!sh) {
@@ -1262,11 +1280,10 @@ function openWordSheet(wordEl) {
     sh.setAttribute('aria-label', "Tandai waqaf atau ibtida'");
     document.body.appendChild(sh);
   }
-  const fontCls = current.syubah ? 'kfgqpc' : current.kfHafs ? 'kf-hafs' : 'arab-font';
   sh.innerHTML = `
     <div class="ws-head">
       <span class="ws-word ${fontCls}" lang="ar" dir="rtl">${esc(wordEl.dataset.t || wordEl.textContent)}</span>
-      <small>${esc(current.data.namaLatin)} ${n}:${no} · kata ke-${wi + 1}</small>
+      <small>${esc(nm)} ${n}:${no} · kata ke-${wi + 1}</small>
       <button type="button" class="icon-btn" data-act="ws-close" aria-label="Tutup">${icon('close')}</button>
     </div>
     ${ok ? '' : '<p class="hint">Ayat ini punya tanda dari tampilan riwayat lain. Menambah tanda di sini akan menggantinya.</p>'}
@@ -1289,24 +1306,43 @@ function rerenderAyat(no) {
   if (readObserver) readObserver.observe(fresh);
 }
 
+// Perbarui lencana waqaf/ibtida' satu ayat di halaman mushaf tanpa memuat ulang halaman.
+function refreshPageBadges(s, a) {
+  const els = $$(`.frame .pw[data-k="${s}:${a}"][data-w]`);
+  if (!els.length) return;
+  const wbr = wbFor(s, a, pageCur.T[s - 1][a - 1]);
+  const badges = wbBadges(wbr.ok ? wbr.rec : null);
+  els.forEach((el) => {
+    const old = $('.wbs', el);
+    if (old) old.remove();
+    const bd = badges.get(+el.dataset.w);
+    el.classList.toggle('has-wb', !!bd);
+    if (bd) el.insertAdjacentHTML('afterbegin', `<span class="wbs">${bd}</span>`);
+  });
+}
+function afterWbChange(t) {
+  if (t.onPage) refreshPageBadges(t.s, t.no); else rerenderAyat(t.no);
+}
+
 function wbToggle(kind) {
-  if (!wsTarget || !current) return;
-  const { no, wi, cnt } = wsTarget;
-  const key = `${current.n}:${no}`;
+  if (!wsTarget) return;
+  const t = wsTarget;
+  const { wi, cnt } = t;
+  const key = `${t.s}:${t.no}`;
   let rec = state.wb[key];
   if (!rec || rec.n !== cnt) rec = { n: cnt, w: [], i: [] };
   const arr = rec[kind];
   const k = arr.indexOf(wi);
   if (k >= 0) arr.splice(k, 1); else { arr.push(wi); arr.sort((x, y) => x - y); }
-  rec.src = textSrc();
-  rec.nm = current.data.namaLatin;
+  rec.src = t.src;
+  rec.nm = t.nm;
   rec.t = Date.now();
   if (!rec.w.length && !rec.i.length) delete state.wb[key]; else state.wb[key] = rec;
   saveState();
   const label = kind === 'w' ? 'Waqaf' : "Ibtida'";
   toast(k >= 0 ? `${label} dihapus` : `${label} ditandai`);
   closeWordSheet();
-  rerenderAyat(no);
+  afterWbChange(t);
 }
 
 function toggleBookmark(d, no) {
@@ -1541,8 +1577,8 @@ async function importBackup(e) {
 
 /* ---------------- Aksi (delegasi klik) ---------------- */
 document.addEventListener('click', (e) => {
-  if (markMode && current) {
-    const w = e.target.closest('.arab .w');
+  if (markMode && (current || (pageCur && !pageCur.hafal))) {
+    const w = e.target.closest(current ? '.arab .w' : '.frame .pw[data-w]');
     if (w) { openWordSheet(w); return; }
   }
   const btn = e.target.closest('[data-act]');
@@ -1593,12 +1629,12 @@ document.addEventListener('click', (e) => {
     case 'ws-waqf': wbToggle('w'); break;
     case 'ws-ibt': wbToggle('i'); break;
     case 'ws-clear': {
-      if (!wsTarget || !current) break;
-      const { no: ayNo } = wsTarget;
-      delete state.wb[`${current.n}:${ayNo}`];
+      if (!wsTarget) break;
+      const t = wsTarget;
+      delete state.wb[`${t.s}:${t.no}`];
       saveState();
       closeWordSheet();
-      rerenderAyat(ayNo);
+      afterWbChange(t);
       toast('Tanda di ayat ini dihapus');
       break;
     }

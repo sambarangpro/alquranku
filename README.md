@@ -29,7 +29,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   Kata yang salah atau memakai bantuan ditandai merah. Nilai (persen kata benar tanpa salah) disimpan per
   halaman & tingkat (`hafalan["hal"] = {mudah: {best, last, t}}`) dan ikut cadangan.
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat
-- **Tanda waqaf & ibtida' pribadi**: tombol pena di halaman surah, lalu ketuk kata →
+- **Tanda waqaf & ibtida' pribadi**: tombol pena di halaman surah atau di halaman mushaf
+  (mode tandai tetap aktif saat pindah halaman), lalu ketuk kata →
   "Waqaf setelah kata ini" / "Ibtida' dari kata ini". Tanda tampil kecil di atas kata
   (tidak menyela teks) dan bernomor urut per ayat. Disimpan per kata
   (`wb["surah:ayat"] = {n, w, i, src, nm, t}`; `n` = jumlah kata ayat saat ditandai, supaya tanda
