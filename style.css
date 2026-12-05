@@ -429,6 +429,8 @@ mark.qv {
 .wbm sub { font-size: .8em; vertical-align: baseline; margin-inline-start: 1px; opacity: .9; }
 .wbm.wb-w { background: #c2410c; }
 .wbm.wb-i { background: #15803d; }
+/* Tanda yang belum punya pasangan: garis putus-putus, menunggu waqaf/ibtida' pasangannya. */
+.wbm.lone { opacity: .75; outline: 1.5px dashed currentColor; outline-offset: 1px; }
 .w.has-wb { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 3px; }
 /* Halaman mushaf: baris rapat, jadi tanda berupa bulatan kecil bernomor di celah antarkata, di pucuk baris. */
 .frame .wbs { bottom: auto; top: 0; }

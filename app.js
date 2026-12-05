@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v13'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v14'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -458,7 +458,7 @@ function renderBookmarks() {
         <span class="badge"><span>${r.s}</span></span>
         <span class="row-main">
           <strong>${esc(r.nm || 'Surah ' + r.s)} : ${r.a}</strong>
-          <small>${r.w.length} waqaf · ${r.i.length} ibtida'</small>
+          <small>${wbPairs(r).length} pasang waqaf–ibtida'</small>
         </span>
       </a>
       <button class="icon-btn" data-act="wb-del" data-k="${r.s}:${r.a}" aria-label="Hapus tanda waqaf dan ibtida'">${icon('trash')}</button>
@@ -502,20 +502,38 @@ function wbFor(s, a, text) {
   return { rec: r, ok: r.n === wordCount(text) };
 }
 
-// Tanda waqaf/ibtida' bernomor urut kecil per ayat, sesuai urutan baca (ibtida' sebelum waqaf
-// pada kata yang sama). Supaya tidak menutupi huruf & harakat, tanda diletakkan di batas kata:
+// Waqaf & ibtida' berpasangan: rec.p = [[kataWaqaf|null, kataIbtida|null], ...] menurut urutan
+// menandai. Waqaf lalu ibtida'-nya (atau sebaliknya) = pasangan 1, tanda berikutnya = pasangan 2, dst.
+// Data lama tanpa p: dipasangkan menurut urutan posisi (waqaf ke-1 dengan ibtida' ke-1, dst.).
+function wbPairs(rec) {
+  if (Array.isArray(rec.p)) return rec.p;
+  const n = Math.max(rec.w.length, rec.i.length);
+  return Array.from({ length: n }, (_, j) => [rec.w[j] ?? null, rec.i[j] ?? null]);
+}
+function wbSyncLists(rec) {
+  rec.w = rec.p.map((x) => x[0]).filter((x) => x !== null).sort((a, b) => a - b);
+  rec.i = rec.p.map((x) => x[1]).filter((x) => x !== null).sort((a, b) => a - b);
+}
+
+// Nomor tanda = nomor pasangannya. Supaya tidak menutupi huruf & harakat, tanda diletakkan di batas kata:
 // ibtida' di awal kata (sisi kanan), waqaf di akhir kata (sisi kiri). Hasil: HTML siap pakai per kata.
 function wbBadges(rec) {
   const m = new Map();
   if (!rec) return m;
   const parts = new Map(); // w → { i: html, w: html }
-  const list = [...rec.i.map((w) => [w, 0]), ...rec.w.map((w) => [w, 1])].sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-  list.forEach(([w, k], idx) => {
+  wbPairs(rec).forEach(([wq, ib], idx) => {
     const n = arabDigits(idx + 1);
-    const p = parts.get(w) || { i: '', w: '' };
-    if (k === 0) p.i += `<span class="wbm wb-i" title="Ibtida' ${idx + 1}"><b>ابتداء</b><sub>${n}</sub></span>`;
-    else p.w += `<span class="wbm wb-w" title="Waqaf ${idx + 1}"><b>وقف</b><sub>${n}</sub></span>`;
-    parts.set(w, p);
+    const lone = wq === null || ib === null ? ' (belum berpasangan)' : '';
+    if (ib !== null) {
+      const p = parts.get(ib) || { i: '', w: '' };
+      p.i += `<span class="wbm wb-i${lone ? ' lone' : ''}" title="Ibtida' pasangan ${idx + 1}${lone}"><b>ابتداء</b><sub>${n}</sub></span>`;
+      parts.set(ib, p);
+    }
+    if (wq !== null) {
+      const p = parts.get(wq) || { i: '', w: '' };
+      p.w += `<span class="wbm wb-w${lone ? ' lone' : ''}" title="Waqaf pasangan ${idx + 1}${lone}"><b>وقف</b><sub>${n}</sub></span>`;
+      parts.set(wq, p);
+    }
   });
   for (const [w, p] of parts) {
     m.set(w, (p.i ? `<span class="wbs wbs-i">${p.i}</span>` : '') + (p.w ? `<span class="wbs wbs-w">${p.w}</span>` : ''));
@@ -1335,16 +1353,34 @@ function wbToggle(kind) {
   const key = `${t.s}:${t.no}`;
   let rec = state.wb[key];
   if (!rec || rec.n !== cnt) rec = { n: cnt, w: [], i: [] };
-  const arr = rec[kind];
-  const k = arr.indexOf(wi);
-  if (k >= 0) arr.splice(k, 1); else { arr.push(wi); arr.sort((x, y) => x - y); }
+  rec.p = wbPairs(rec).map((x) => [...x]);
+  const slot = kind === 'w' ? 0 : 1;
+  const other = 1 - slot;
+  const label = kind === 'w' ? 'Waqaf' : "Ibtida'";
+  const otherLabel = kind === 'w' ? "ibtida'" : 'waqaf';
+  let msg;
+  const had = rec.p.findIndex((x) => x[slot] === wi);
+  if (had >= 0) { // hapus tanda; pasangannya tetap ada dan menunggu pasangan baru
+    rec.p[had][slot] = null;
+    if (rec.p[had][other] === null) rec.p.splice(had, 1);
+    msg = `${label} dihapus`;
+  } else {
+    // Lengkapi pasangan terakhir yang masih menunggu tanda jenis ini; kalau tidak ada, buka pasangan baru.
+    let j = -1;
+    for (let x = rec.p.length - 1; x >= 0; x--) if (rec.p[x][slot] === null && rec.p[x][other] !== null) { j = x; break; }
+    if (j >= 0) { rec.p[j][slot] = wi; msg = `${label} ${j + 1} ditandai · pasangan ${j + 1} lengkap`; }
+    else {
+      const pr = [null, null]; pr[slot] = wi; rec.p.push(pr);
+      msg = `${label} ${rec.p.length} ditandai · lanjut tandai ${otherLabel}-nya`;
+    }
+  }
+  wbSyncLists(rec);
   rec.src = t.src;
   rec.nm = t.nm;
   rec.t = Date.now();
-  if (!rec.w.length && !rec.i.length) delete state.wb[key]; else state.wb[key] = rec;
+  if (!rec.p.length) delete state.wb[key]; else state.wb[key] = rec;
   saveState();
-  const label = kind === 'w' ? 'Waqaf' : "Ibtida'";
-  toast(k >= 0 ? `${label} dihapus` : `${label} ditandai`);
+  toast(msg);
   closeWordSheet();
   afterWbChange(t);
 }
@@ -1554,7 +1590,13 @@ async function importBackup(e) {
         const mine = state.wb[k];
         if (!mine) wbAdded++;
         if (!mine || (r.t || 0) > (mine.t || 0)) {
-          state.wb[k] = { n: r.n, src: r.src, nm: r.nm, t: r.t || 0, w: r.w.filter(Number.isInteger), i: r.i.filter(Number.isInteger) };
+          const nv = { n: r.n, src: r.src, nm: r.nm, t: r.t || 0, w: r.w.filter(Number.isInteger), i: r.i.filter(Number.isInteger) };
+          const okP = (x) => x === null || Number.isInteger(x);
+          if (Array.isArray(r.p) && r.p.every((x) => Array.isArray(x) && x.length === 2 && okP(x[0]) && okP(x[1]) && (x[0] !== null || x[1] !== null))) {
+            nv.p = r.p.map((x) => [x[0], x[1]]);
+            wbSyncLists(nv);
+          }
+          state.wb[k] = nv;
         }
       }
     }
