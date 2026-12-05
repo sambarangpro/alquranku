@@ -14,6 +14,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 - **Tampilan per halaman (Mushaf Madinah 15 baris, 604 halaman)**: baris per baris sama dengan
   mushaf cetak. Pada mode banding, kata bertanda ada di dalam bingkai dan bacaan riwayat lainnya
   di tepi luar halaman, sejajar dengan barisnya (halaman ganjil di kanan, genap di kiri).
+  Ukuran halaman tetap seperti mushaf cetak: bingkai selalu di tengah dengan proporsi tinggi:lebar 1,5,
+  15 baris sama tinggi, dan ukuran huruf sama di semua halaman (lebar baris standar 18,5 em, diukur dari data).
   Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat ikon halaman/daftar di atas atau di Pengaturan; geser untuk pindah halaman;
   cari `hal 50` untuk lompat ke halaman.
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat

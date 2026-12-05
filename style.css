@@ -227,8 +227,15 @@ a.row:hover { background: var(--accent-soft); }
 .actions .icon-btn.on { color: var(--gold); }
 .arab {
   font-family: var(--arab-font); font-size: var(--arab-size);
-  line-height: 2.2; text-align: right; margin: 8px 0 4px;
+  line-height: 2.2; text-align: right; margin: 8px 0 4px; padding-top: 4px;
 }
+/* Ayat bertanda waqaf/ibtida': beri ruang di atas baris untuk tanda */
+.ayat.has-wbm .arab { line-height: 2.45; padding-top: 10px; }
+/* Beranda: pilihan cara baca */
+.view-seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin: 0 0 12px; }
+.view-seg button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.view-seg .ic { width: 16px; height: 16px; }
+.row-main small .pg { color: var(--gold); font-weight: 600; }
 .end { color: var(--gold); white-space: nowrap; font-size: .85em; }
 :root[data-riwayah="syubah"] .arab,
 :root[data-riwayah="bandingS"] .arab,
@@ -342,27 +349,32 @@ mark.qv {
 .page-wrap { max-width: 980px; margin: 0 auto; padding: 10px 8px 28px; }
 .pg-seg { display: flex; width: fit-content; margin: 4px auto 10px; flex-wrap: wrap; justify-content: center; }
 .pg-seg button { padding: 6px 10px; font-size: 12.5px; }
-@media (max-width: 420px) {
-  .pg-seg { flex-wrap: nowrap; gap: 2px; padding: 3px; }
-  .pg-seg button { padding: 6px 7px; font-size: 11.5px; white-space: nowrap; }
+/* HP: empat pilihan riwayat jadi 2 x 2 agar tidak berdesakan */
+@media (max-width: 480px) {
+  .seg.riw-seg, .pg-seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 340px; gap: 3px; margin-inline: auto; }
+  .seg.riw-seg button, .pg-seg button { padding: 7px 6px; font-size: 12px; white-space: nowrap; }
 }
-.mushaf { --mw: 74px; display: grid; direction: ltr; gap: 6px; align-items: start; grid-template-columns: 1fr; }
-.mushaf.has-notes.odd { grid-template-columns: minmax(0, 1fr) var(--mw); }   /* halaman kanan: tepi luar di kanan */
-.mushaf.has-notes.even { grid-template-columns: var(--mw) minmax(0, 1fr); }  /* halaman kiri: tepi luar di kiri */
-.mushaf.has-notes.odd .mpage, .mushaf.has-notes.even .pg-notes { grid-column: 1; grid-row: 1; }
-.mushaf.has-notes.odd .pg-notes, .mushaf.has-notes.even .mpage { grid-column: 2; grid-row: 1; }
-@media (min-width: 700px) { .mushaf { --mw: 150px; } }
+/* Kertas halaman: bingkai selalu di tengah; catatan tepi ada di margin kertas (luar bingkai). */
+.mushaf { --pm: 8px; --paper: color-mix(in srgb, var(--surface) 88%, #f3dfa6); display: flex; justify-content: center; }
+.mushaf.has-notes { --pm: 30px; }
+@media (min-width: 700px) { .mushaf { --pm: 26px; } .mushaf.has-notes { --pm: 128px; } }
 .mpage {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-  padding: 8px 8px 6px; box-shadow: 0 1px 4px rgba(0,0,0,.05); min-width: 0;
+  --fw: 320px; --lh: 32px; --pg-fs: 14px;
+  position: relative; width: fit-content; max-width: 100%;
+  background: var(--paper); border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); border-radius: 10px;
+  padding: 10px var(--pm) 8px; box-shadow: 0 2px 10px rgba(0,0,0,.08);
 }
-.pg-top { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); padding: 0 4px 6px; }
+.pg-top { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); padding: 0 2px 8px; }
 .frame {
-  --pg-fs: 20px; --lh: calc(var(--pg-fs) * 2.05);
-  display: grid; grid-template-rows: repeat(var(--rows), var(--lh));
-  border: 3px double var(--gold); border-radius: 6px; padding: 4px 8px;
-  color: var(--text); overflow: hidden;
+  box-sizing: content-box; width: var(--fw); height: calc(var(--lh) * 15);
+  display: grid; grid-template-rows: repeat(var(--rows), var(--lh)); align-content: center;
+  border: 2px solid var(--gold); border-radius: 3px; padding: 6px 9px;
+  /* garis bingkai ganda seperti mushaf cetak */
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 4.5px color-mix(in srgb, var(--gold) 70%, transparent),
+    inset 0 0 0 2px var(--paper), inset 0 0 0 3px color-mix(in srgb, var(--gold) 45%, transparent);
+  color: var(--text); margin: 4px;
 }
+.mpage > .pg-top, .mpage > .pg-no { margin-inline: 4px; }
 .frame .ln {
   display: flex; justify-content: space-between; align-items: center; gap: .16em;
   direction: rtl; white-space: nowrap; font-size: var(--pg-fs); line-height: var(--lh); min-width: 0;
@@ -370,10 +382,25 @@ mark.qv {
 .frame.measure .ln { width: max-content; justify-content: flex-start; }
 .frame .ln.center { justify-content: center; gap: .32em; }
 .frame .ln.hdr, .frame .ln.bsm { justify-content: center; }
-.frame .ln.hdr span {
-  font-family: var(--arab-font); font-size: .82em; line-height: 1.5; color: var(--accent);
-  border: 1.5px solid var(--gold); border-radius: 999px; padding: 0 1.4em; background: var(--accent-soft);
+/* Kepala surah: bingkai berhias selebar baris, nama surah di tengah, jumlah ayat & tempat turun di sisi */
+.frame .ln.hdr { padding: 3px 0; }
+.frame .ln.hdr .sh {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  width: 100%; height: 100%; padding: 0 1.6em; box-sizing: border-box;
+  border: 3px double var(--gold); border-radius: 4px;
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--gold) 14%, transparent), transparent 70%),
+    var(--accent-soft);
+  font-family: var(--arab-font); line-height: 1;
 }
+.frame .ln.hdr .sh::before, .frame .ln.hdr .sh::after {
+  content: "۞"; position: absolute; top: 50%; transform: translateY(-50%);
+  color: var(--gold); font-size: .55em;
+}
+.frame .ln.hdr .sh::before { right: .45em; }
+.frame .ln.hdr .sh::after { left: .45em; }
+.frame .ln.hdr .sh b { font-weight: 400; font-size: .92em; color: var(--accent); flex: 1; text-align: center; }
+.frame .ln.hdr .sh small { font-size: .46em; color: var(--muted); min-width: 4.5em; text-align: center; }
 .frame .pw { position: relative; border-radius: 4px; }
 .frame .pw.end { color: var(--gold); }
 .frame .pw.hl { background: color-mix(in srgb, var(--gold) 28%, transparent); }
@@ -397,19 +424,25 @@ mark.qv {
 .w.has-wb, .frame .pw.has-wb { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 3px; }
 .frame .wbs { bottom: auto; top: .1em; }
 .frame .wbm { font-size: max(8px, .34em); padding: 0 3px 1px; }
-.pg-no { text-align: center; font-size: 13px; color: var(--muted); margin-top: 4px; }
-.pg-notes { position: relative; min-width: 0; }
+.pg-no { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
+/* Catatan tepi di margin luar kertas: kanan untuk halaman ganjil, kiri untuk halaman genap */
+.pg-notes { position: absolute; top: 0; bottom: 0; width: var(--pm); }
+.mushaf.odd .pg-notes { right: 0; }
+.mushaf.even .pg-notes { left: 0; }
 .pg-notes-title {
-  display: block; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
-  color: #b4232a; text-align: center; padding-top: 2px;
+  display: block; font-size: 9.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  color: #b4232a; text-align: center; padding-top: 12px;
 }
 .pn {
-  position: absolute; left: 0; right: 0; direction: rtl; text-align: center;
-  padding: 2px 4px; border-radius: 6px; line-height: 1.5;
-  background: color-mix(in srgb, #b4232a 7%, transparent); border: 1px solid color-mix(in srgb, #b4232a 22%, transparent);
+  position: absolute; left: 3px; right: 3px; direction: rtl; text-align: center;
+  padding: 1px 2px; border-radius: 5px; line-height: 1.45; overflow-wrap: anywhere;
+  border-inline-start: 2px solid color-mix(in srgb, #b4232a 55%, transparent);
+  background: color-mix(in srgb, #b4232a 6%, transparent);
 }
-.pn .kfgqpc, .pn .kf-hafs { font-size: clamp(13px, 1.9vw, 19px); }
-.pn sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: 10px; color: #b4232a; font-weight: 600; margin-inline-end: 2px; }
+.pn .kfgqpc, .pn .kf-hafs { font-size: max(10px, calc(var(--pg-fs) * .85)); }
+.pn sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: 9px; color: #b4232a; font-weight: 600; margin-inline-end: 1px; }
+@media (min-width: 700px) { .pn { left: 10px; right: 10px; padding: 3px 6px; } .pn sup.qv-n { font-size: 10px; } }
+@media (max-width: 699px) { .pg-notes-title { display: none; } }
 .pg-hint { text-align: center; max-width: 560px; margin: 10px auto 0; }
 .pg-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 14px 0 4px; }
 .pg-go { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }

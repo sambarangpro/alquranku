@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v9'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v10'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -265,6 +265,11 @@ async function renderHome(tab, seq) {
           <a href="#/${k === 'surah' ? '' : k}" class="${k === tab ? 'active' : ''}">${label}${
             k === 'penanda' && penandaCount() ? ` <span class="count">${penandaCount()}</span>` : ''}</a>`).join('')}
       </nav>
+      ${tab !== 'penanda' ? `
+      <div class="seg view-seg" role="group" aria-label="Cara baca">
+        <button type="button" class="${state.settings.view === 'ayat' ? 'active' : ''}" data-act="view-set" data-v="ayat" aria-pressed="${state.settings.view === 'ayat'}" title="Per ayat, dengan terjemahan">${icon('list')} Per ayat</button>
+        <button type="button" class="${state.settings.view === 'halaman' ? 'active' : ''}" data-act="view-set" data-v="halaman" aria-pressed="${state.settings.view === 'halaman'}" title="Per halaman Mushaf Madinah 15 baris">${icon('page')} Per halaman</button>
+      </div>` : ''}
       ${tab === 'surah' ? `
         <label class="search">${icon('search')}
           <input id="q" type="search" placeholder="Cari surah, ketik 2:255 atau hal 50" autocomplete="off" enterkeyhint="go" aria-label="Cari surah">
@@ -286,6 +291,12 @@ async function renderHome(tab, seq) {
     return;
   }
   if (seq !== routeSeq) return;
+  // Mode per halaman: tampilkan nomor halaman awal surah/juz.
+  homePages = null;
+  if (state.settings.view === 'halaman') {
+    try { homePages = (await getLayout('hafs')).where; } catch (e) { homePages = null; }
+    if (seq !== routeSeq) return;
+  }
 
   if (tab === 'juz') return renderJuz(list);
 
@@ -308,13 +319,18 @@ function parseRef(q, list) {
   return { su, a };
 }
 
+let homePages = null; // Map "surah:ayat" → halaman (hanya di mode per halaman)
+const pageTag = (s, a) => {
+  const p = homePages && homePages.get(`${s}:${a}`);
+  return p ? ` · <span class="pg">hal. ${p}</span>` : '';
+};
 function surahRow(s) {
   return `
     <a class="row" href="#/surah/${s.nomor}">
       <span class="badge"><span>${s.nomor}</span></span>
       <span class="row-main">
         <strong>${esc(s.namaLatin)}</strong>
-        <small>${esc(s.arti)} · ${esc(s.tempatTurun)} · ${s.jumlahAyat} ayat</small>
+        <small>${esc(s.arti)} · ${esc(s.tempatTurun)} · ${s.jumlahAyat} ayat${pageTag(s.nomor, 1)}</small>
       </span>
       <span class="row-arab" lang="ar" dir="rtl">${esc(s.nama)}</span>
     </a>`;
@@ -354,7 +370,7 @@ function renderJuz(list) {
         <span class="badge"><span>${i + 1}</span></span>
         <span class="row-main">
           <strong>Juz ${i + 1}</strong>
-          <small>Mulai ${esc(su ? su.namaLatin : 'Surah ' + s)} ayat ${a}</small>
+          <small>Mulai ${esc(su ? su.namaLatin : 'Surah ' + s)} ayat ${a}${pageTag(s, a)}</small>
         </span>
         ${su ? `<span class="row-arab" lang="ar" dir="rtl">${esc(su.nama)}</span>` : ''}
       </a>`;
@@ -490,7 +506,7 @@ function ayatHTML(n, a) {
         ${qv.map((it, k) => `<p><sup class="qv-n">${k + 1}</sup> <span class="${noteIsHafs ? 'kf-hafs' : 'kfgqpc'}" lang="ar" dir="rtl">${esc(it[2])}</span></p>`).join('')}
       </aside>` : '';
   return `
-    <article class="ayat${qv ? ' has-qv' : ''}" id="a${no}" data-ayat="${no}">
+    <article class="ayat${qv ? ' has-qv' : ''}${wb.ok && wb.rec ? ' has-wbm' : ''}" id="a${no}" data-ayat="${no}">
       <div class="ayat-bar">
         <span class="num">${n}:${no}</span>
         <div class="actions">
@@ -571,7 +587,7 @@ async function renderSurah(n, target, seq) {
       <p class="surah-arab" lang="ar" dir="rtl">${esc(d.nama)}</p>
       <h2>${esc(d.namaLatin)}</h2>
       <p class="muted">${esc(d.arti)} · ${esc(d.tempatTurun)} · ${d.jumlahAyat} ayat</p>
-      <div class="seg" role="group" aria-label="Riwayat bacaan">
+      <div class="seg riw-seg" role="group" aria-label="Riwayat bacaan">
         ${Object.keys(RIWAYAH).map((k) => `<button type="button" class="${k === riw ? 'active' : ''}" data-act="riwayah" data-r="${k}" aria-pressed="${k === riw}" title="${esc(RIWAYAH[k])}">${esc(RIWAYAH_SHORT[k])}</button>`).join('')}
       </div>
       ${syubah ? `<p class="hint riw-note">Teks Arab riwayat Syu'bah dari Mujamma' Malik Fahd (KFGQPC).
@@ -704,7 +720,7 @@ async function renderPage(p, seq) {
     if (ln[0] === 'H') {
       const su = nameOf(ln[1]);
       if (!surahsHere.includes(ln[1])) surahsHere.push(ln[1]);
-      return `<div class="ln hdr"><span lang="ar" dir="rtl">سورة ${esc(su ? su.nama : ln[1])}</span></div>`;
+      return `<div class="ln hdr"><span class="sh" lang="ar" dir="rtl">${su ? `<small>${arabDigits(su.jumlahAyat)} آية</small>` : ''}<b>سورة ${esc(su ? su.nama : ln[1])}</b>${su ? `<small>${su.tempatTurun === 'Madinah' ? 'مدنية' : 'مكية'}</small>` : ''}</span></div>`;
     }
     if (ln[0] === 'B') return `<div class="ln bsm ${fontCls}" lang="ar" dir="rtl">${esc(T[0][0])}</div>`;
     let out = '';
@@ -769,8 +785,8 @@ async function renderPage(p, seq) {
         <div class="pg-top"><span>${esc(names)}</span><span>Juz ${juz}</span></div>
         <div class="frame ${fontCls} ${p <= 2 ? 'opening' : ''}" lang="ar" dir="rtl">${html}</div>
         <div class="pg-no">${arabDigits(p)}</div>
+        ${notesHTML}
       </div>
-      ${notesHTML}
     </div>
     ${withNotes ? `<p class="hint pg-hint">${notes.length
       ? `${notes.length} kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat ${inner === 'syubah' ? 'Hafs' : "Syu'bah"}; bacaannya di tepi halaman, sejajar dengan barisnya.`
@@ -801,38 +817,43 @@ async function renderPage(p, seq) {
   fitPage();
 }
 
-// Ukuran huruf dihitung agar baris terpanjang pas selebar bingkai; baris lain direnggangkan.
+// Ukuran halaman tetap seperti mushaf cetak: bingkai berproporsi tetap (tinggi = PAGE_RATIO x lebar),
+// 15 baris sama tinggi, dan ukuran huruf sama di semua halaman. Baris direnggangkan rata kanan-kiri;
+// baris yang sedikit lebih panjang dari rata-rata dikecilkan sendiri agar tetap muat.
+const PAGE_RATIO = 1.5;
+// Lebar baris penuh (em) ≈ persentil ke-90 lebar alami semua baris (diukur: Hafs 18,15; Syu'bah 17,9).
+const LINE_EM = { 'kf-hafs': 18.5, kfgqpc: 18.3 };
 function fitPage() {
   const frame = $('.frame');
-  if (!frame) return;
+  const mp = $('.mpage');
+  const reader = $('#reader');
+  if (!frame || !mp || !reader) return;
   const lines = $$('.ln.txt', frame);
   frame.classList.add('measure');
   frame.style.setProperty('--pg-fs', '20px');
-  const cs = getComputedStyle(frame);
-  const avail = frame.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const mu0 = $('.mushaf');
-  if (mu0) mu0.style.maxWidth = '';
-  const widths = lines.map((l) => l.scrollWidth);
-  const max = Math.max(1, ...widths);
-  const fsW = (20 * avail) / max * 0.995;
-  // Di layar lebar, batasi agar satu halaman muat setinggi layar.
-  const rowsN = $$('.ln', frame).length;
-  const fsH = Math.max(16, (window.innerHeight - 170) / (rowsN * 2.05));
-  const fs = Math.max(9, Math.min(44, fsW, fsH));
-  frame.style.setProperty('--pg-fs', fs.toFixed(2) + 'px');
+  lines.forEach((l) => { l.style.fontSize = ''; });
+  const ems = lines.map((l) => l.scrollWidth / 20);
   frame.classList.remove('measure');
-  const mu = $('.mushaf');
-  if (mu) {
-    mu.style.maxWidth = '';
-    if (fs < fsW * 0.97) {
-      // Persempit halaman agar baris tidak terlalu renggang.
-      const extra = mu.getBoundingClientRect().width - avail;
-      mu.style.maxWidth = Math.ceil((max * fs) / 20 / 0.98 + extra) + 'px';
-      mu.style.marginInline = 'auto';
-    }
-  }
+  frame.style.removeProperty('--pg-fs');
+  const px = (el, ...props) => { const cs = getComputedStyle(el); return props.reduce((t, k) => t + (parseFloat(cs[k]) || 0), 0); };
+  const chrome = px(mp, 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth')
+    + px(frame, 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth', 'marginLeft', 'marginRight');
+  const wrapW = reader.clientWidth - px(reader, 'paddingLeft', 'paddingRight');
+  let fw = Math.min(wrapW - chrome, 620);
+  // Layar lebar: satu halaman utuh muat setinggi layar.
+  if (window.innerWidth >= 700) fw = Math.min(fw, Math.max(320, (window.innerHeight - 200) / PAGE_RATIO));
+  fw = Math.max(150, Math.floor(fw));
+  const lh = (fw * PAGE_RATIO) / 15;
+  const K = LINE_EM[frame.classList.contains('kfgqpc') ? 'kfgqpc' : 'kf-hafs'];
+  const fs = Math.min(fw / K, lh / 1.7);
+  mp.style.setProperty('--fw', fw + 'px');
+  mp.style.setProperty('--lh', lh.toFixed(2) + 'px');
+  mp.style.setProperty('--pg-fs', fs.toFixed(2) + 'px');
   const opening = frame.classList.contains('opening');
-  lines.forEach((l, i) => l.classList.toggle('center', opening || (widths[i] / max) < 0.6));
+  lines.forEach((l, i) => {
+    if (ems[i] * fs > fw) l.style.fontSize = (fw / ems[i]).toFixed(2) + 'px';
+    l.classList.toggle('center', opening || ems[i] * fs < fw * 0.6);
+  });
   placeNotes();
 }
 
@@ -852,7 +873,6 @@ function placeNotes() {
     el.style.top = y + 'px';
     floor = y + el.offsetHeight + 2;
   });
-  box.style.minHeight = floor + 'px';
 }
 let fitTimer = null;
 window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { if (pageCur) fitPage(); }, 120); });
@@ -1254,6 +1274,15 @@ document.addEventListener('click', (e) => {
       break;
     case 'view-page': if (markMode) setMarkMode(false); switchView('halaman'); break;
     case 'view-ayat': switchView('ayat'); break;
+    case 'view-set': {
+      const v = btn.dataset.v;
+      if (v !== 'ayat' && v !== 'halaman') break;
+      state.settings.view = v;
+      saveState();
+      toast(v === 'halaman' ? 'Baca per halaman mushaf (15 baris)' : 'Baca per ayat dengan terjemahan');
+      route();
+      break;
+    }
     case 'ws-close': closeWordSheet(); break;
     case 'ws-waqf': wbToggle('w'); break;
     case 'ws-ibt': wbToggle('i'); break;
