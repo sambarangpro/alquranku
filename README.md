@@ -5,11 +5,17 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 ## Fitur
 - Daftar 114 surah dan 30 juz, pencarian surah (mis. `yasin`, `baqara`), lompat ke ayat (`2:255`)
 - Teks Arab, teks Latin, terjemahan Kemenag RI (Latin/terjemahan bisa disembunyikan)
-- Tiga tampilan riwayat (ganti langsung di halaman surah):
+- Empat tampilan riwayat (ganti langsung di halaman surah):
   - **Hafs**: teks equran.id
   - **Hafs + Syu'bah**: teks Mushaf Madinah (KFGQPC Hafs) dengan kata yang dibaca berbeda pada
     riwayat Syu'bah diberi tanda, dan bacaan Syu'bah di catatan tepi (seperti mushaf cetak)
+  - **Syu'bah + Hafs**: kebalikannya, teks Syu'bah dengan bacaan Hafs di catatan tepi
   - **Syu'bah**: teks penuh riwayat Syu'bah
+- **Tampilan per halaman (Mushaf Madinah 15 baris, 604 halaman)**: baris per baris sama dengan
+  mushaf cetak. Pada mode banding, kata bertanda ada di dalam bingkai dan bacaan riwayat lainnya
+  di tepi luar halaman, sejajar dengan barisnya (halaman ganjil di kanan, genap di kiri).
+  Ganti tampilan lewat ikon halaman/daftar di atas atau di Pengaturan; geser untuk pindah halaman;
+  cari `hal 50` untuk lompat ke halaman.
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat
 - **Tanda waqaf & ibtida' pribadi**: tombol pena di halaman surah, lalu ketuk kata →
   "Waqaf setelah kata ini" / "Ibtida' dari kata ini". Disimpan per kata
@@ -31,6 +37,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   membandingkan kata per kata teks resmi *KFGQPC Hafs v0.18* (`hafs.json`, font `hafs.woff2`) dan
   *Shouba v0.8*. Tanda waqaf diabaikan; perbedaan yang hanya spasi dibuang (36:22, 37:17, 41:51), dan
   2:72 dikecualikan karena hanya perubahan ejaan digital di data Hafs v18. Belum ditinjau ahli qira'at.
+
+- **Tata letak 15 baris** (`pages-hafs.json`, `pages-syubah.json`): nomor halaman & baris tiap kata
+  dari paket [quran-qcf4](https://www.npmjs.com/package/quran-qcf4) (Mushaf Madinah, KFGQPC), lalu
+  diverifikasi: halaman serta baris awal/akhir **semua 6.236 ayat** sama dengan kolom
+  `page`/`line_start`/`line_end` resmi KFGQPC Hafs v18 dan Shouba v0.8 (kedua riwayat sama tata letaknya).
+  Pemisahan kata yang beda antar-sumber (15:7, 27:20, 36:22, 37:17, 41:51) disejajarkan per huruf.
+- **Tanda perbedaan Hafs** (`beda-hafs.json`): kebalikan `beda-syubah.json`, untuk mode Syu'bah + Hafs.
 
 ## Menjalankan di komputer
 ```powershell
