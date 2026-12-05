@@ -57,6 +57,9 @@ function loadState() {
   return {
     settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) },
     bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
+    // Tanda waqaf & ibtida' pribadi: { "surah:ayat": { n, src, w: [idx], i: [idx], t } }
+    // idx = urutan kata (0..n-1) dalam teks ayat; n = jumlah kata saat ditandai.
+    wb: raw.wb && typeof raw.wb === 'object' ? raw.wb : {},
     lastRead: raw.lastRead || null,
     updatedAt: raw.updatedAt || 0,
   };
@@ -88,6 +91,7 @@ const ICONS = {
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
 };
 const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -194,7 +198,8 @@ function route() {
     if (n >= 1 && n <= 114) return renderSurah(n, a, seq);
   }
   current = null;
-  const tab = ['juz', 'penanda'].includes(parts[0]) ? parts[0] : 'surah';
+  if (markMode) setMarkMode(false);
+  const tab =['juz', 'penanda'].includes(parts[0]) ? parts[0] : 'surah';
   renderHome(tab, seq);
 }
 window.addEventListener('hashchange', route);
@@ -227,7 +232,7 @@ async function renderHome(tab, seq) {
       <nav class="tabs">
         ${Object.entries(tabs).map(([k, label]) => `
           <a href="#/${k === 'surah' ? '' : k}" class="${k === tab ? 'active' : ''}">${label}${
-            k === 'penanda' && state.bookmarks.length ? ` <span class="count">${state.bookmarks.length}</span>` : ''}</a>`).join('')}
+            k === 'penanda' && penandaCount() ? ` <span class="count">${penandaCount()}</span>` : ''}</a>`).join('')}
       </nav>
       ${tab === 'surah' ? `
         <label class="search">${icon('search')}
@@ -315,11 +320,29 @@ function renderJuz(list) {
 
 function renderBookmarks() {
   const items = [...state.bookmarks].sort((x, y) => (y.t || 0) - (x.t || 0));
-  if (!items.length) {
-    $('#list').innerHTML = `<div class="empty"><p>Belum ada penanda.<br>Ketuk ikon ${icon('bookmark')} pada ayat untuk menandainya.</p></div>`;
+  const wbItems = Object.entries(state.wb)
+    .map(([k, r]) => { const [s, a] = k.split(':').map(Number); return { s, a, ...r }; })
+    .sort((x, y) => (y.t || 0) - (x.t || 0));
+  const list = $('#list');
+  if (!items.length && !wbItems.length) {
+    list.innerHTML = `<div class="empty"><p>Belum ada penanda.<br>Ketuk ikon ${icon('bookmark')} pada ayat untuk menandainya,
+      atau ikon ${icon('pen')} di halaman surah untuk memberi tanda waqaf &amp; ibtida'.</p></div>`;
     return;
   }
-  $('#list').innerHTML = items.map((b) => `
+  const wbHTML = wbItems.length ? `
+    <div class="list-label">Waqaf &amp; ibtida'</div>
+    ${wbItems.map((r) => `
+    <div class="bm-row">
+      <a class="row" href="#/surah/${r.s}/${r.a}">
+        <span class="badge"><span>${r.s}</span></span>
+        <span class="row-main">
+          <strong>${esc(r.nm || 'Surah ' + r.s)} : ${r.a}</strong>
+          <small>${r.w.length} waqaf · ${r.i.length} ibtida'</small>
+        </span>
+      </a>
+      <button class="icon-btn" data-act="wb-del" data-k="${r.s}:${r.a}" aria-label="Hapus tanda waqaf dan ibtida'">${icon('trash')}</button>
+    </div>`).join('')}` : '';
+  list.innerHTML = (items.length ? '<div class="list-label">Penanda ayat</div>' : '') + items.map((b) => `
     <div class="bm-row">
       <a class="row" href="#/surah/${b.surah}/${b.ayat}">
         <span class="badge"><span>${b.surah}</span></span>
@@ -329,7 +352,7 @@ function renderBookmarks() {
         </span>
       </a>
       <button class="icon-btn" data-act="bm-del" data-s="${b.surah}" data-a="${b.ayat}" aria-label="Hapus penanda">${icon('trash')}</button>
-    </div>`).join('');
+    </div>`).join('') + wbHTML;
 }
 
 /* ---------------- Baca surah ---------------- */
@@ -344,23 +367,44 @@ function arabText(n, a) {
   return a.teksArab;
 }
 
-// Teks Hafs dengan kata yang berbeda pada riwayat Syu'bah dibungkus <mark>.
-// Pemisah (spasi/nbsp) dipertahankan apa adanya.
-function markedHafs(text, items) {
+/* ---------------- Waqaf & ibtida' pribadi ---------------- */
+// "Kata" = potongan yang berisi huruf Arab (tanda waqaf/juz yang berdiri sendiri tidak dihitung).
+const isWordTok = (t) => /[ء-غف-يٱ-ۓ]/.test(t);
+const wordCount = (text) => text.split(/[  ]+/).filter(isWordTok).length;
+const textSrc = () => (current && (current.kfHafs || current.syubah) ? 'kf' : 'eq');
+let markMode = false;
+
+// Tanda untuk ayat ini, hanya bila jumlah kata cocok dengan teks yang sedang tampil.
+function wbFor(s, a, text) {
+  const r = state.wb[`${s}:${a}`];
+  if (!r) return { rec: null, ok: true };
+  return { rec: r, ok: r.n === wordCount(text) };
+}
+
+// Teks ayat → HTML. Pemisah (spasi/nbsp) dipertahankan apa adanya.
+// qv: tanda beda riwayat Syu'bah (indeks potongan); wb: tanda waqaf/ibtida' (indeks kata).
+function renderArab(text, qv, wb) {
   const parts = text.split(/([  ])/);
-  const starts = new Map(items.map((it, k) => [it[0], { len: it[1], n: k + 1 }]));
-  let w = -1;
+  const starts = new Map((qv || []).map((it, k) => [it[0], { len: it[1], n: k + 1 }]));
+  const waqf = new Set(wb ? wb.w : []);
+  const ibt = new Set(wb ? wb.i : []);
+  let raw = -1;
+  let wi = -1;
   let closeAt = -1;
   let closeN = 0;
   let html = '';
   for (const p of parts) {
     if (p === ' ' || p === ' ') { html += p === ' ' ? ' ' : '&nbsp;'; continue; }
     if (!p) continue;
-    w++;
-    const st = starts.get(w);
-    if (st) { html += `<mark class="qv" data-n="${st.n}">`; closeAt = w + st.len - 1; closeN = st.n; }
-    html += esc(p);
-    if (w === closeAt) { html += `</mark><sup class="qv-n">${closeN}</sup>`; closeAt = -1; }
+    raw++;
+    const isW = isWordTok(p);
+    if (isW) wi++;
+    const st = starts.get(raw);
+    if (st) { html += `<mark class="qv" data-n="${st.n}">`; closeAt = raw + st.len - 1; closeN = st.n; }
+    if (isW && ibt.has(wi)) html += '<span class="wb-i" title="Ibtida\'">ابتداء</span>';
+    html += isW ? `<span class="w" data-w="${wi}">${esc(p)}</span>` : esc(p);
+    if (raw === closeAt) { html += `</mark><sup class="qv-n">${closeN}</sup>`; closeAt = -1; }
+    if (isW && waqf.has(wi)) html += '<span class="wb-w" title="Waqaf">وقف</span>';
   }
   return html;
 }
@@ -371,10 +415,15 @@ function ayatHTML(n, a) {
   const syb = current && current.syubah;
   const kf = current && current.kfHafs;
   const qv = kf && current.beda ? current.beda[`${n}:${no}`] : null;
+  const text = arabText(n, a);
+  const wb = wbFor(n, no, text);
+  const body = renderArab(text, qv, wb.ok && wb.rec ? wb.rec : null);
   let arab;
-  if (syb) arab = `${esc(arabText(n, a))}&nbsp;<span class="end kfgqpc">${kfgqpcMark(no)}</span>`;
-  else if (kf) arab = `${qv ? markedHafs(kf[no - 1], qv) : esc(kf[no - 1])}&nbsp;<span class="end kf-hafs">${kfgqpcMark(no)}</span>`;
-  else arab = `${esc(a.teksArab)} <span class="end">﴿${arabDigits(no)}﴾</span>`;
+  if (syb) arab = `${body}&nbsp;<span class="end kfgqpc">${kfgqpcMark(no)}</span>`;
+  else if (kf) arab = `${body}&nbsp;<span class="end kf-hafs">${kfgqpcMark(no)}</span>`;
+  else arab = `${body} <span class="end">﴿${arabDigits(no)}﴾</span>`;
+  const wbWarn = wb.rec && !wb.ok
+    ? '<p class="hint wb-warn">Tanda waqaf/ibtida\' ayat ini dibuat di tampilan riwayat lain (susunan kata berbeda), jadi tidak ditampilkan di sini.</p>' : '';
   const notes = qv ? `
       <aside class="qv-notes" aria-label="Bacaan riwayat Syu'bah">
         <span class="qv-title">Syu'bah</span>
@@ -391,7 +440,7 @@ function ayatHTML(n, a) {
       </div>
       <div class="arab-wrap">
         <p class="arab" lang="ar" dir="rtl">${arab}</p>${notes}
-      </div>
+      </div>${wbWarn}
       ${syb ? '' : `<p class="latin">${esc(a.teksLatin)}</p>`}
       <p class="trans">${esc(a.teksIndonesia)}</p>
     </article>`;
@@ -402,6 +451,7 @@ async function renderSurah(n, target, seq) {
     <header class="topbar">
       <a class="icon-btn" href="#/" aria-label="Kembali ke daftar surah">${icon('back')}</a>
       <div class="top-title"><h1 id="tt">Surah ${n}</h1><p id="ts"></p></div>
+      <button class="icon-btn ${markMode ? 'on' : ''}" data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'">${icon('pen')}</button>
       <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
     </header>
     <main class="wrap" id="reader"><div class="loading">Memuat surah…</div></main>`;
@@ -511,6 +561,107 @@ function watchReading(n, d) {
     }, 800);
   }, { rootMargin: '-80px 0px -65% 0px' });
   $$('.ayat').forEach((el) => readObserver.observe(el));
+}
+
+const penandaCount = () => state.bookmarks.length + Object.keys(state.wb).length;
+
+function setMarkMode(on) {
+  markMode = on;
+  document.documentElement.classList.toggle('mark-mode', on);
+  const b = $('[data-act="mark-mode"].icon-btn');
+  if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  let bar = $('#mark-bar');
+  if (on && !bar) {
+    bar = document.createElement('div');
+    bar.id = 'mark-bar';
+    bar.className = 'mark-bar';
+    bar.innerHTML = `<span>Mode tandai: ketuk kata untuk memberi tanda
+      <b class="wb-w">وقف</b> waqaf atau <b class="wb-i">ابتداء</b> ibtida'.</span>
+      <button type="button" class="btn" data-act="mark-mode">Selesai</button>`;
+    document.body.appendChild(bar);
+  }
+  if (bar) bar.hidden = !on;
+  document.body.classList.toggle('has-bar', on);
+  closeWordSheet();
+}
+
+let wsTarget = null;
+function closeWordSheet() {
+  const sh = $('#word-sheet');
+  if (sh) sh.hidden = true;
+  document.body.classList.remove('ws-open');
+  $$('.w.sel').forEach((e) => e.classList.remove('sel'));
+  wsTarget = null;
+}
+
+function openWordSheet(wordEl) {
+  const ay = wordEl.closest('.ayat');
+  const no = +ay.dataset.ayat;
+  const wi = +wordEl.dataset.w;
+  const n = current.n;
+  const text = arabText(n, current.data.ayat[no - 1]);
+  const cnt = wordCount(text);
+  const rec = state.wb[`${n}:${no}`];
+  const ok = !rec || rec.n === cnt;
+  const hasW = ok && rec && rec.w.includes(wi);
+  const hasI = ok && rec && rec.i.includes(wi);
+  wsTarget = { no, wi, cnt };
+  $$('.w.sel').forEach((e) => e.classList.remove('sel'));
+  wordEl.classList.add('sel');
+  let sh = $('#word-sheet');
+  if (!sh) {
+    sh = document.createElement('div');
+    sh.id = 'word-sheet';
+    sh.className = 'word-sheet';
+    sh.setAttribute('role', 'dialog');
+    sh.setAttribute('aria-label', "Tandai waqaf atau ibtida'");
+    document.body.appendChild(sh);
+  }
+  const fontCls = current.syubah ? 'kfgqpc' : current.kfHafs ? 'kf-hafs' : 'arab-font';
+  sh.innerHTML = `
+    <div class="ws-head">
+      <span class="ws-word ${fontCls}" lang="ar" dir="rtl">${esc(wordEl.textContent)}</span>
+      <small>${esc(current.data.namaLatin)} ${n}:${no} · kata ke-${wi + 1}</small>
+      <button type="button" class="icon-btn" data-act="ws-close" aria-label="Tutup">${icon('close')}</button>
+    </div>
+    ${ok ? '' : '<p class="hint">Ayat ini punya tanda dari tampilan riwayat lain. Menambah tanda di sini akan menggantinya.</p>'}
+    <div class="ws-btns">
+      <button type="button" class="btn ws-w ${hasW ? 'on' : ''}" data-act="ws-waqf"><b class="wb-w">وقف</b> ${hasW ? 'Hapus waqaf' : 'Waqaf setelah kata ini'}</button>
+      <button type="button" class="btn ws-i ${hasI ? 'on' : ''}" data-act="ws-ibt"><b class="wb-i">ابتداء</b> ${hasI ? "Hapus ibtida'" : "Ibtida' dari kata ini"}</button>
+    </div>
+    ${rec && ok && (rec.w.length || rec.i.length) ? '<button type="button" class="btn ghost" data-act="ws-clear">Hapus semua tanda di ayat ini</button>' : ''}`;
+  sh.hidden = false;
+  document.body.classList.add('ws-open');
+}
+
+function rerenderAyat(no) {
+  const el = $('#a' + no);
+  if (!el || !current) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = ayatHTML(current.n, current.data.ayat[no - 1]);
+  const fresh = tmp.firstElementChild;
+  el.replaceWith(fresh);
+  if (readObserver) readObserver.observe(fresh);
+}
+
+function wbToggle(kind) {
+  if (!wsTarget || !current) return;
+  const { no, wi, cnt } = wsTarget;
+  const key = `${current.n}:${no}`;
+  let rec = state.wb[key];
+  if (!rec || rec.n !== cnt) rec = { n: cnt, w: [], i: [] };
+  const arr = rec[kind];
+  const k = arr.indexOf(wi);
+  if (k >= 0) arr.splice(k, 1); else { arr.push(wi); arr.sort((x, y) => x - y); }
+  rec.src = textSrc();
+  rec.nm = current.data.namaLatin;
+  rec.t = Date.now();
+  if (!rec.w.length && !rec.i.length) delete state.wb[key]; else state.wb[key] = rec;
+  saveState();
+  const label = kind === 'w' ? 'Waqaf' : "Ibtida'";
+  toast(k >= 0 ? `${label} dihapus` : `${label} ditandai`);
+  closeWordSheet();
+  rerenderAyat(no);
 }
 
 function toggleBookmark(d, no) {
@@ -680,7 +831,7 @@ async function downloadAll(btn) {
 function exportBackup() {
   const payload = {
     app: 'alquranku', version: 1, exportedAt: new Date().toISOString(),
-    bookmarks: state.bookmarks, lastRead: state.lastRead, settings: state.settings,
+    bookmarks: state.bookmarks, wb: state.wb, lastRead: state.lastRead, settings: state.settings,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -707,9 +858,20 @@ async function importBackup(e) {
       if (!map.has(key) || (b.t || 0) > (map.get(key).t || 0)) map.set(key, b);
     });
     state.bookmarks = [...map.values()];
+    let wbAdded = 0;
+    if (data.wb && typeof data.wb === 'object') {
+      for (const [k, r] of Object.entries(data.wb)) {
+        if (!/^\d{1,3}:\d{1,3}$/.test(k) || !r || !Number.isInteger(r.n) || !Array.isArray(r.w) || !Array.isArray(r.i)) continue;
+        const mine = state.wb[k];
+        if (!mine) wbAdded++;
+        if (!mine || (r.t || 0) > (mine.t || 0)) {
+          state.wb[k] = { n: r.n, src: r.src, nm: r.nm, t: r.t || 0, w: r.w.filter(Number.isInteger), i: r.i.filter(Number.isInteger) };
+        }
+      }
+    }
     if (data.lastRead && (!state.lastRead || (data.lastRead.t || 0) > (state.lastRead.t || 0))) state.lastRead = data.lastRead;
     saveState();
-    toast(`Cadangan diimpor (${added} penanda baru)`);
+    toast(`Cadangan diimpor (${added} penanda, ${wbAdded} ayat bertanda waqaf/ibtida' baru)`);
     if (!current) route();
   } catch (err) {
     toast('File cadangan tidak valid');
@@ -719,6 +881,10 @@ async function importBackup(e) {
 
 /* ---------------- Aksi (delegasi klik) ---------------- */
 document.addEventListener('click', (e) => {
+  if (markMode && current) {
+    const w = e.target.closest('.arab .w');
+    if (w) { openWordSheet(w); return; }
+  }
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act;
@@ -749,6 +915,27 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'copy': if (current) copyAyat(current.data, no); break;
+    case 'mark-mode':
+      setMarkMode(!markMode);
+      break;
+    case 'ws-close': closeWordSheet(); break;
+    case 'ws-waqf': wbToggle('w'); break;
+    case 'ws-ibt': wbToggle('i'); break;
+    case 'ws-clear': {
+      if (!wsTarget || !current) break;
+      const { no: ayNo } = wsTarget;
+      delete state.wb[`${current.n}:${ayNo}`];
+      saveState();
+      closeWordSheet();
+      rerenderAyat(ayNo);
+      toast('Tanda di ayat ini dihapus');
+      break;
+    }
+    case 'wb-del':
+      delete state.wb[btn.dataset.k];
+      saveState();
+      route();
+      break;
     case 'bm-del': {
       const s = +btn.dataset.s;
       const a = +btn.dataset.a;

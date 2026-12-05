@@ -11,9 +11,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     riwayat Syu'bah diberi tanda, dan bacaan Syu'bah di catatan tepi (seperti mushaf cetak)
   - **Syu'bah**: teks penuh riwayat Syu'bah
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat
+- **Tanda waqaf & ibtida' pribadi**: tombol pena di halaman surah, lalu ketuk kata →
+  "Waqaf setelah kata ini" / "Ibtida' dari kata ini". Disimpan per kata
+  (`wb["surah:ayat"] = {n, w, i, src, nm, t}`; `n` = jumlah kata ayat saat ditandai, supaya tanda
+  tidak bergeser bila teks riwayat lain punya jumlah kata berbeda), tampil di tab Penanda, ikut cadangan
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - Simpan semua surah ke perangkat untuk dibaca offline
-- Ekspor/impor cadangan penanda (JSON)
+- Ekspor/impor cadangan penanda dan tanda waqaf/ibtida' (JSON)
 
 ## Sumber data
 - **Riwayat Hafs:** teks Arab, Latin, dan terjemahan dari [equran.id](https://equran.id) API v2,
