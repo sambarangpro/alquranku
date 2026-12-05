@@ -45,6 +45,10 @@ Lalu buka http://localhost:5510
 - `sw.js`: service worker (mode offline)
 - `manifest.webmanifest`, ikon `icon*.png`/`icon.svg`: supaya bisa dipasang sebagai aplikasi
 
+## Hak cipta
+Copyright © 2026 Sambarang Production — untuk aplikasi ini (kode dan tampilan).
+Teks Al-Qur'an, teks Latin, terjemahan, dan font tetap milik sumbernya masing-masing (lihat *Sumber data*).
+
 ## Rencana berikutnya
 - Audio murattal per ayat (data sudah tersedia di equran.id)
 - Sinkronisasi antar perangkat. Semua data pengguna sudah disimpan di satu objek

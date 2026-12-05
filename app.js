@@ -11,6 +11,8 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
+const APP_VERSION = 'v6'; // samakan dengan VERSION di sw.js
+const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
 
@@ -239,6 +241,10 @@ async function renderHome(tab, seq) {
           <input id="q" type="search" placeholder="Cari surah, atau ketik 2:255" autocomplete="off" enterkeyhint="go" aria-label="Cari surah">
         </label>` : ''}
       <div id="list" class="list"><div class="loading">Memuat…</div></div>
+      <footer class="app-foot">
+        <p>${COPYRIGHT}</p>
+        <p>Teks &amp; terjemahan: equran.id · Riwayat Syu'bah &amp; Mushaf Madinah: KFGQPC</p>
+      </footer>
     </main>`;
   window.scrollTo(0, 0);
 
@@ -753,6 +759,7 @@ function openSettings() {
       <p class="source">Teks Hafs, Latin &amp; terjemahan Kemenag RI:
         <a href="https://equran.id" target="_blank" rel="noopener">equran.id</a>.
         Teks Mushaf Madinah Hafs &amp; Syu'bah: KFGQPC Uthmanic Hafs v0.18 &amp; Shouba v0.8 (Mujamma' Malik Fahd).</p>
+      <p class="copyright">Al-Qur'anku ${APP_VERSION}<br>${COPYRIGHT}</p>
     </form>`;
 
   const form = $('#settings-form', dlg);
