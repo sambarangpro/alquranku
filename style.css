@@ -349,8 +349,8 @@ mark.qv {
 .mushaf { --mw: 74px; display: grid; direction: ltr; gap: 6px; align-items: start; grid-template-columns: 1fr; }
 .mushaf.has-notes.odd { grid-template-columns: minmax(0, 1fr) var(--mw); }   /* halaman kanan: tepi luar di kanan */
 .mushaf.has-notes.even { grid-template-columns: var(--mw) minmax(0, 1fr); }  /* halaman kiri: tepi luar di kiri */
-.mushaf.odd .mpage, .mushaf.even .pg-notes { grid-column: 1; grid-row: 1; }
-.mushaf.odd .pg-notes, .mushaf.even .mpage { grid-column: 2; grid-row: 1; }
+.mushaf.has-notes.odd .mpage, .mushaf.has-notes.even .pg-notes { grid-column: 1; grid-row: 1; }
+.mushaf.has-notes.odd .pg-notes, .mushaf.has-notes.even .mpage { grid-column: 2; grid-row: 1; }
 @media (min-width: 700px) { .mushaf { --mw: 150px; } }
 .mpage {
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
