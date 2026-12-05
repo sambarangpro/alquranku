@@ -147,7 +147,7 @@ h1, h2, h3 { margin: 0; }
 .continue .ic { grid-column: 2; grid-row: 1 / span 3; }
 
 .tabs {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
   padding: 4px; margin-bottom: 12px;
   background: var(--accent-soft); border-radius: 12px;
 }
@@ -497,6 +497,77 @@ dialog#settings::backdrop { background: rgba(0, 0, 0, .45); }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .progress { height: 8px; border-radius: 99px; background: var(--accent-soft); overflow: hidden; margin: 8px 0; }
 .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+
+/* ---------- Hafalan ---------- */
+.hf-seg { display: flex; width: max-content; margin: 0 auto 4px; }
+.hf-desc { text-align: center; margin: 0 0 8px; }
+/* Kata tersembunyi: tetap memakan tempat agar tata letak baris sama dengan mushaf. */
+.frame .pw.hid { color: transparent; }
+.frame .pw.hid::after {
+  content: ""; position: absolute; left: 6%; right: 6%; bottom: 22%;
+  border-bottom: 1.5px dotted color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.frame .pw.cur { background: color-mix(in srgb, var(--gold) 30%, transparent); box-shadow: 0 0 0 2px var(--gold); }
+.frame .pw.cur::after { border-bottom-color: var(--gold); }
+.frame .pw.ok { animation: hf-in .35s ease-out; }
+.frame .pw.miss { color: #b4232a; animation: hf-in .35s ease-out; }
+:root[data-theme="dark"] .frame .pw.miss { color: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .frame .pw.miss { color: #ff8a80; } }
+@keyframes hf-in { from { opacity: 0; } to { opacity: 1; } }
+body.quiz-on { padding-bottom: 210px; }
+.quiz {
+  position: fixed; z-index: 20; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: min(640px, 100%); box-sizing: border-box;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  background: var(--surface); border: 1px solid var(--line); border-bottom: 0;
+  border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.12);
+}
+.qz-bar { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 8px; }
+#qz-prog { font-weight: 600; }
+#qz-prog { white-space: nowrap; }
+.qz-stat { color: var(--muted); flex: 1; white-space: nowrap; display: flex; gap: 10px; }
+.qz-stat .ic { width: 14px; height: 14px; vertical-align: -2px; }
+.btn.sm { padding: 6px 10px; font-size: 13px; border-radius: 10px; }
+.qz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qz-opt {
+  position: relative; min-height: 64px; padding: 4px 10px;
+  font: inherit; font-size: 30px; line-height: 1.6; color: var(--text);
+  background: var(--bg); border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer;
+}
+.qz-opt:hover { border-color: var(--accent); }
+.qz-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qz-opt.no { border-color: #b4232a; color: #b4232a; opacity: .55; text-decoration: line-through; cursor: default; }
+.qz-opt.hint { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 22%, var(--bg)); box-shadow: 0 0 0 2px var(--gold); }
+.qz-k {
+  position: absolute; top: 4px; left: 6px; font: 600 10px/1 Inter, system-ui, sans-serif; color: var(--muted);
+}
+.qz-done { text-align: center; padding: 4px 0; }
+.qz-done strong { font-size: 18px; color: var(--accent); }
+.qz-done p { margin: 6px 0 12px; font-size: 14px; }
+.qz-actions { display: flex; gap: 8px; justify-content: center; }
+@media (max-width: 480px) {
+  .qz-opt { font-size: 25px; min-height: 56px; }
+  .qz-k { display: none; }
+  body.quiz-on { padding-bottom: 190px; }
+}
+/* Beranda: menu hafalan */
+.hf-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  padding: 14px; margin-bottom: 12px;
+}
+.hf-card h2 { font-size: 16px; margin: 0 0 4px; }
+.hf-card p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+.hf-card .seg { margin-bottom: 10px; }
+.hf-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hf-form input, .hf-form select {
+  padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--text); font: inherit;
+}
+.hf-form input { width: 84px; }
+.hf-form select { flex: 1; min-width: 150px; }
+.hf-score { display: flex; gap: 6px; flex-wrap: wrap; }
+.hf-score span { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.hf-score span.full { background: var(--accent); color: #fff; }
 
 /* ---------- Toast ---------- */
 .toast {

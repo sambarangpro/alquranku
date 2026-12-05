@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v10'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v11'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -62,6 +62,7 @@ const DEFAULT_SETTINGS = {
   showLatin: true,
   showTrans: true,
   theme: 'auto',
+  hfLevel: 'mudah', // tingkat hafalan: 'mudah' | 'sedang' | 'sulit'
 };
 
 function loadState() {
@@ -70,12 +71,16 @@ function loadState() {
   raw = raw && typeof raw === 'object' ? raw : {};
   const settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
   if (!['ayat', 'halaman'].includes(settings.view)) settings.view = 'ayat';
+  if (!['mudah', 'sedang', 'sulit'].includes(settings.hfLevel)) settings.hfLevel = 'mudah';
   return {
     settings,
     bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
     // Tanda waqaf & ibtida' pribadi: { "surah:ayat": { n, src, w: [idx], i: [idx], t } }
     // idx = urutan kata (0..n-1) dalam teks ayat; n = jumlah kata saat ditandai.
     wb: raw.wb && typeof raw.wb === 'object' ? raw.wb : {},
+    // Kemajuan hafalan: { "halaman": { mudah|sedang|sulit: { best, last, t } } } (nilai dalam persen)
+    hafalan: raw.hafalan && typeof raw.hafalan === 'object' ? raw.hafalan : {},
+    lastHafal: Number.isInteger(raw.lastHafal) ? raw.lastHafal : 0,
     lastRead: raw.lastRead || null,
     updatedAt: raw.updatedAt || 0,
   };
@@ -110,6 +115,8 @@ const ICONS = {
   pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   page: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8.5 7h7M8.5 10.5h7M8.5 14h7M8.5 17.5h4"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
 };
 const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -209,6 +216,7 @@ let lastReadTimer = null;
 
 function route() {
   const seq = ++routeSeq;
+  stopQuiz();
   if (readObserver) { readObserver.disconnect(); readObserver = null; }
   clearTimeout(lastReadTimer);
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -229,8 +237,12 @@ function route() {
       return renderPage(p, seq);
     }
   }
+  if (parts[0] === 'hafalan' && parts[1]) {
+    const p = parseInt(parts[1], 10);
+    if (p >= 1 && p <= 604) return renderPage(p, seq, true);
+  }
   pageCur = null;
-  const tab =['juz', 'penanda'].includes(parts[0]) ? parts[0] : 'surah';
+  const tab = ['juz', 'penanda', 'hafalan'].includes(parts[0]) ? parts[0] : 'surah';
   renderHome(tab, seq);
 }
 window.addEventListener('hashchange', route);
@@ -243,7 +255,7 @@ function errorBox(msg) {
 async function renderHome(tab, seq) {
   document.title = "Al-Qur'anku";
   const lr = state.lastRead;
-  const tabs = { surah: 'Surah', juz: 'Juz', penanda: 'Penanda' };
+  const tabs = { surah: 'Surah', juz: 'Juz', hafalan: 'Hafalan', penanda: 'Penanda' };
   app.innerHTML = `
     <header class="topbar">
       <div class="brand">
@@ -265,7 +277,7 @@ async function renderHome(tab, seq) {
           <a href="#/${k === 'surah' ? '' : k}" class="${k === tab ? 'active' : ''}">${label}${
             k === 'penanda' && penandaCount() ? ` <span class="count">${penandaCount()}</span>` : ''}</a>`).join('')}
       </nav>
-      ${tab !== 'penanda' ? `
+      ${tab === 'surah' || tab === 'juz' ? `
       <div class="seg view-seg" role="group" aria-label="Cara baca">
         <button type="button" class="${state.settings.view === 'ayat' ? 'active' : ''}" data-act="view-set" data-v="ayat" aria-pressed="${state.settings.view === 'ayat'}" title="Per ayat, dengan terjemahan">${icon('list')} Per ayat</button>
         <button type="button" class="${state.settings.view === 'halaman' ? 'active' : ''}" data-act="view-set" data-v="halaman" aria-pressed="${state.settings.view === 'halaman'}" title="Per halaman Mushaf Madinah 15 baris">${icon('page')} Per halaman</button>
@@ -283,6 +295,7 @@ async function renderHome(tab, seq) {
   window.scrollTo(0, 0);
 
   if (tab === 'penanda') return renderBookmarks();
+  if (tab === 'hafalan') return renderHafalanHome(seq);
 
   let list;
   try { list = await getJSON('/surat'); }
@@ -375,6 +388,53 @@ function renderJuz(list) {
         ${su ? `<span class="row-arab" lang="ar" dir="rtl">${esc(su.nama)}</span>` : ''}
       </a>`;
   }).join('');
+}
+
+async function renderHafalanHome(seq) {
+  const level = HF_LEVELS[state.settings.hfLevel] ? state.settings.hfLevel : 'mudah';
+  const startP = state.lastHafal || (state.lastRead && state.lastRead.page) || 1;
+  const box = $('#list');
+  box.classList.remove('list');
+  box.innerHTML = `
+    <div class="hf-card">
+      <h2>Hafalan per halaman</h2>
+      <p>Semua kata di halaman disembunyikan, hanya nomor ayat yang tampil. Lengkapi ayat kata demi kata
+        dengan memilih kata berikutnya dari pilihan di bawah.</p>
+      <div class="seg hf-seg" role="group" aria-label="Tingkat kesulitan">
+        ${Object.entries(HF_LEVELS).map(([k, v]) => `<button type="button" class="${k === level ? 'active' : ''}" data-act="hf-level" data-l="${k}" aria-pressed="${k === level}">${esc(v.label)}</button>`).join('')}
+      </div>
+      <p>${esc(HF_LEVELS[level].desc)}.</p>
+      <div class="hf-form">
+        <label>Hal. <input id="hf-page" type="number" min="1" max="604" value="${startP}" inputmode="numeric" aria-label="Nomor halaman"></label>
+        <select id="hf-surah" aria-label="Atau pilih surah"><option value="">… atau pilih surah</option></select>
+        <button type="button" class="btn primary" data-act="hf-start">${icon('target')} Mulai</button>
+      </div>
+    </div>
+    <div id="hf-progress"></div>`;
+  const pg = $('#hf-page');
+  pg.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act="hf-start"]').click(); });
+
+  // Riwayat kemajuan
+  const items = Object.entries(state.hafalan)
+    .map(([p, r]) => ({ p: +p, r, t: Math.max(0, ...Object.values(r).map((x) => x.t || 0)) }))
+    .sort((a, b) => b.t - a.t);
+  if (items.length) {
+    $('#hf-progress').innerHTML = `<div class="list"><div class="list-label">Kemajuan hafalan (nilai terbaik)</div>${items.map(({ p, r }) => `
+      <a class="row" href="#/hafalan/${p}">
+        <span class="badge"><span>${p}</span></span>
+        <span class="row-main">
+          <strong>Halaman ${p}</strong>
+          <span class="hf-score">${Object.keys(HF_LEVELS).filter((k) => r[k]).map((k) => `<span class="${r[k].best === 100 ? 'full' : ''}">${HF_LEVELS[k].label} ${r[k].best}%</span>`).join('')}</span>
+        </span>
+      </a>`).join('')}</div>`;
+  }
+
+  let list = null, where = null;
+  try { [list, where] = await Promise.all([getJSON('/surat'), getLayout('hafs').then((l) => l.where)]); } catch (e) { return; }
+  if (seq !== routeSeq) return;
+  const sel = $('#hf-surah');
+  sel.insertAdjacentHTML('beforeend', list.map((s) => `<option value="${where.get(`${s.nomor}:1`) || ''}">${s.nomor}. ${esc(s.namaLatin)} (hal. ${where.get(`${s.nomor}:1`) || '?'})</option>`).join(''));
+  sel.addEventListener('change', () => { if (sel.value) pg.value = sel.value; });
 }
 
 function renderBookmarks() {
@@ -682,18 +742,24 @@ async function openPageFor(n, a, seq) {
   location.replace(`#/hal/${p}`);
 }
 
-async function renderPage(p, seq) {
+// hafal = true: mode hafalan — semua kata disembunyikan, hanya nomor ayat yang terlihat.
+async function renderPage(p, seq, hafal = false) {
   const riw = RIWAYAH[state.settings.riwayah] ? state.settings.riwayah : 'hafs';
   const inner = innerIsSyubah(riw) ? 'syubah' : 'hafs';
   const fontCls = inner === 'syubah' ? 'kfgqpc' : 'kf-hafs';
   const noteCls = inner === 'syubah' ? 'kf-hafs' : 'kfgqpc';
-  const withNotes = riw === 'banding' || riw === 'bandingS';
-  document.title = `Halaman ${p} — Al-Qur'anku`;
+  const withNotes = !hafal && (riw === 'banding' || riw === 'bandingS');
+  const base = hafal ? '#/hafalan/' : '#/hal/';
+  stopQuiz();
+  document.title = `${hafal ? 'Hafalan · ' : ''}Halaman ${p} — Al-Qur'anku`;
   app.innerHTML = `
     <header class="topbar">
-      <a class="icon-btn" href="#/" aria-label="Kembali ke daftar surah">${icon('back')}</a>
-      <div class="top-title"><h1 id="tt">Halaman ${p}</h1><p id="ts"></p></div>
-      <button class="icon-btn" data-act="view-ayat" aria-label="Tampilan per ayat dengan terjemahan" title="Tampilan per ayat (dengan terjemahan)">${icon('list')}</button>
+      <a class="icon-btn" href="${hafal ? '#/hafalan' : '#/'}" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1 id="tt">${hafal ? 'Hafalan · ' : ''}Halaman ${p}</h1><p id="ts"></p></div>
+      ${hafal
+        ? `<a class="icon-btn" href="#/hal/${p}" aria-label="Buka halaman ini (keluar dari hafalan)" title="Buka halaman (keluar hafalan)">${icon('page')}</a>`
+        : `<a class="icon-btn" href="#/hafalan/${p}" aria-label="Hafalan halaman ini" title="Hafalan halaman ini">${icon('target')}</a>
+      <button class="icon-btn" data-act="view-ayat" aria-label="Tampilan per ayat dengan terjemahan" title="Tampilan per ayat (dengan terjemahan)">${icon('list')}</button>`}
       <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
     </header>
     <main class="page-wrap" id="reader"><div class="loading">Memuat halaman…</div></main>`;
@@ -715,6 +781,7 @@ async function renderPage(p, seq) {
   const surahsHere = [];
   const notes = []; // { line, n, text }
   let noteN = 0;
+  const quizWords = []; // mode hafalan: urutan kata yang harus dilengkapi
   const html = rows.map((ln, li) => {
     if (!ln) return '<div class="ln"></div>';
     if (ln[0] === 'H') {
@@ -731,7 +798,7 @@ async function renderPage(p, seq) {
       const qv = beda ? beda[`${s}:${a}`] || [] : [];
       // Tanda waqaf/ibtida' pribadi (hanya bila susunan kata cocok dengan teks yang tampil).
       const wbr = wbFor(s, a, T[s - 1][a - 1]);
-      const badges = wbBadges(wbr.ok ? wbr.rec : null);
+      const badges = wbBadges(!hafal && wbr.ok ? wbr.rec : null);
       let wi = toks.slice(0, from).filter(isWordTok).length - 1;
       for (let r = from; r <= to; r++) {
         const t = toks[r];
@@ -743,6 +810,11 @@ async function renderPage(p, seq) {
           wi++;
           const bd = badges.get(wi);
           if (bd) { sup += `<span class="wbs">${bd}</span>`; cls += ' has-wb'; }
+          if (hafal) {
+            out += `<span class="pw hid" data-k="${s}:${a}" data-q="${quizWords.length}">${esc(t)}</span>`;
+            quizWords.push({ t, s, a });
+            continue;
+          }
         }
         if (q) {
           cls += ' qv';
@@ -763,12 +835,15 @@ async function renderPage(p, seq) {
     const nx = L.p.slice(p).flat().find((x) => x && Array.isArray(x[0]));
     first = nx ? nx[0].slice(0, 2) : [114, 1];
   }
-  pageCur = { p, first };
+  pageCur = { p, first, hafal };
   const juz = juzOf(first[0], first[1]);
   const names = surahsHere.map((s) => (nameOf(s) ? nameOf(s).namaLatin : `Surah ${s}`)).join(' · ');
   $('#ts').textContent = `${names} · Juz ${juz}`;
-  state.lastRead = { surah: first[0], ayat: first[1], namaLatin: nameOf(first[0]) ? nameOf(first[0]).namaLatin : `Surah ${first[0]}`, page: p, t: Date.now() };
-  saveState();
+  if (!hafal) {
+    state.lastRead = { surah: first[0], ayat: first[1], namaLatin: nameOf(first[0]) ? nameOf(first[0]).namaLatin : `Surah ${first[0]}`, page: p, t: Date.now() };
+    saveState();
+  }
+  const level = HF_LEVELS[state.settings.hfLevel] ? state.settings.hfLevel : 'mudah';
 
   const odd = p % 2 === 1;
   const notesHTML = withNotes ? `
@@ -777,10 +852,15 @@ async function renderPage(p, seq) {
       ${notes.map((x) => `<div class="pn" data-line="${x.line}"><sup class="qv-n">${x.n}</sup><span class="${noteCls}" lang="ar" dir="rtl">${esc(x.text)}</span></div>`).join('')}
     </aside>` : '';
   $('#reader').innerHTML = `
+    ${hafal ? `
+    <div class="seg hf-seg" role="group" aria-label="Tingkat kesulitan">
+      ${Object.entries(HF_LEVELS).map(([k, v]) => `<button type="button" class="${k === level ? 'active' : ''}" data-act="hf-level" data-l="${k}" aria-pressed="${k === level}" title="${esc(v.desc)}">${esc(v.label)}</button>`).join('')}
+    </div>
+    <p class="hint hf-desc">${esc(HF_LEVELS[level].desc)} · Riwayat ${esc(RIWAYAH_SHORT[inner])}</p>` : `
     <div class="seg pg-seg" role="group" aria-label="Riwayat bacaan">
       ${Object.keys(RIWAYAH).map((k) => `<button type="button" class="${k === riw ? 'active' : ''}" data-act="riwayah" data-r="${k}" aria-pressed="${k === riw}" title="${esc(RIWAYAH[k])}">${esc(RIWAYAH_SHORT[k])}</button>`).join('')}
-    </div>
-    <div class="mushaf ${odd ? 'odd' : 'even'} ${withNotes ? 'has-notes' : ''}" style="--rows:${rows.length}">
+    </div>`}
+    <div class="mushaf ${odd ? 'odd' : 'even'} ${withNotes ? 'has-notes' : ''} ${hafal ? 'hafal' : ''}" style="--rows:${rows.length}">
       <div class="mpage">
         <div class="pg-top"><span>${esc(names)}</span><span>Juz ${juz}</span></div>
         <div class="frame ${fontCls} ${p <= 2 ? 'opening' : ''}" lang="ar" dir="rtl">${html}</div>
@@ -792,18 +872,18 @@ async function renderPage(p, seq) {
       ? `${notes.length} kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat ${inner === 'syubah' ? 'Hafs' : "Syu'bah"}; bacaannya di tepi halaman, sejajar dengan barisnya.`
       : `Tidak ada perbedaan bacaan ${inner === 'syubah' ? 'Hafs' : "Syu'bah"} di halaman ini.`}</p>` : ''}
     <nav class="pg-nav">
-      ${p < 604 ? `<a class="btn" href="#/hal/${p + 1}" aria-label="Halaman berikutnya">${icon('chev-left')} ${p + 1}</a>` : '<span></span>'}
+      ${p < 604 ? `<a class="btn" href="${base}${p + 1}" aria-label="Halaman berikutnya">${icon('chev-left')} ${p + 1}</a>` : '<span></span>'}
       <label class="pg-go">Hal. <input id="pg-input" type="number" min="1" max="604" value="${p}" inputmode="numeric" aria-label="Lompat ke halaman"></label>
-      ${p > 1 ? `<a class="btn" href="#/hal/${p - 1}" aria-label="Halaman sebelumnya">${p - 1} ${icon('chev-right')}</a>` : '<span></span>'}
+      ${p > 1 ? `<a class="btn" href="${base}${p - 1}" aria-label="Halaman sebelumnya">${p - 1} ${icon('chev-right')}</a>` : '<span></span>'}
     </nav>
-    <p class="source">Tata letak Mushaf Madinah 15 baris; teks ${inner === 'syubah' ? "Syu'bah: KFGQPC Shouba v0.8" : 'Hafs: KFGQPC Hafs v0.18'}
-      (Mujamma' Malik Fahd). Untuk terjemahan, ketuk ${icon('list')} (tampilan per ayat).</p>`;
+    ${hafal ? '' : `<p class="source">Tata letak Mushaf Madinah 15 baris; teks ${inner === 'syubah' ? "Syu'bah: KFGQPC Shouba v0.8" : 'Hafs: KFGQPC Hafs v0.18'}
+      (Mujamma' Malik Fahd). Untuk terjemahan, ketuk ${icon('list')} (tampilan per ayat).</p>`}`;
   window.scrollTo(0, 0);
 
   const go = $('#pg-input');
   go.addEventListener('change', () => {
     const v = Math.min(604, Math.max(1, parseInt(go.value, 10) || p));
-    if (v !== p) location.hash = `#/hal/${v}`;
+    if (v !== p) location.hash = `${base}${v}`;
   });
   if (pageFocus) {
     const k = pageFocus;
@@ -815,6 +895,7 @@ async function renderPage(p, seq) {
   try { await document.fonts.load(`20px "${inner === 'syubah' ? 'KFGQPC Shouba' : 'KFGQPC Hafs'}"`); } catch (e) { /* abaikan */ }
   if (seq !== routeSeq) return;
   fitPage();
+  if (hafal) startQuiz({ p, inner, fontCls, level, words: quizWords, T });
 }
 
 // Ukuran halaman tetap seperti mushaf cetak: bingkai berproporsi tetap (tinggi = PAGE_RATIO x lebar),
@@ -880,7 +961,8 @@ window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = set
 // Geser ke kanan = halaman berikutnya (arah baca mushaf), ke kiri = sebelumnya.
 let touchX = null, touchY = null;
 document.addEventListener('touchstart', (e) => {
-  if (!pageCur || e.touches.length !== 1) { touchX = null; return; }
+  // Mode hafalan: geser dimatikan agar tidak pindah halaman tanpa sengaja.
+  if (!pageCur || pageCur.hafal || e.touches.length !== 1) { touchX = null; return; }
   touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
 }, { passive: true });
 document.addEventListener('touchend', (e) => {
@@ -894,9 +976,222 @@ document.addEventListener('touchend', (e) => {
 }, { passive: true });
 document.addEventListener('keydown', (e) => {
   if (!pageCur || e.target.closest('input, select, textarea') || $('dialog[open]')) return;
+  if (pageCur.hafal) {
+    if (/^[1-4]$/.test(e.key)) quizPick(+e.key - 1);
+    else if (e.key === 'h' || e.key === 'H' || e.key === '?') quizHint();
+    return;
+  }
   if (e.key === 'ArrowLeft' && pageCur.p < 604) location.hash = `#/hal/${pageCur.p + 1}`;
   if (e.key === 'ArrowRight' && pageCur.p > 1) location.hash = `#/hal/${pageCur.p - 1}`;
 });
+
+/* ---------------- Hafalan (melengkapi ayat) ----------------
+   Semua kata di halaman disembunyikan; pengguna memilih kata berikutnya dari 4 pilihan. */
+const HF_LEVELS = {
+  mudah: { label: 'Mudah', desc: 'Pilihan berupa kata yang berbeda' },
+  sedang: { label: 'Sedang', desc: 'Pilihan berbeda huruf (huruf yang mirip bentuknya)' },
+  sulit: { label: 'Sulit', desc: 'Pilihan berbeda harakat atau tanda baca' },
+};
+const HF_WAQF = /[ۖ-ۜ۞۩]/g; // tanda waqaf/juz/sajdah: tidak ikut ditebak
+const HF_MARKS = /[ً-ٰٟۖ-ࣰۭ-ࣳـ]/g; // harakat & tanda baca Al-Qur'an
+const hfDisp = (w) => w.replace(HF_WAQF, '');
+const hfSkel = (w) => w.replace(HF_WAQF, '').replace(HF_MARKS, '');
+// Huruf yang mirip bentuknya (untuk tingkat sedang).
+// Kelompok utama = beda titik; kelompok cadangan (alif/hamzah) dipakai bila kurang.
+const HF_LOOK = ['بتثني', 'جحخ', 'دذ', 'رز', 'سش', 'صض', 'طظ', 'عغ', 'فق', 'يئ'];
+const HF_LOOK2 = ['اأإٱ', 'وؤ'];
+const HF_HARAKAT = [['َ', 'ُ', 'ِ'], ['ً', 'ٌ', 'ٍ'], ['ࣰ', 'ࣱ', 'ࣲ']];
+const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+
+const hfCorpusCache = {};
+function hfCorpus(inner, T) {
+  if (hfCorpusCache[inner]) return hfCorpusCache[inner];
+  const forms = new Set();
+  for (const su of T) for (const ay of su) for (const t of ay.split(/[  ]+/)) if (isWordTok(t)) forms.add(hfDisp(t));
+  const bySkel = new Map();
+  const all = [...forms];
+  for (const f of all) { const k = hfSkel(f); if (!bySkel.has(k)) bySkel.set(k, []); bySkel.get(k).push(f); }
+  return (hfCorpusCache[inner] = { all, bySkel });
+}
+
+// Tingkat sedang: ganti satu huruf dengan huruf yang mirip; harakat tetap.
+function hfLetterSwaps(w, groups = HF_LOOK) {
+  const chars = [...w];
+  const out = [];
+  const isLetter = (c) => /[ء-يٱ]/.test(c);
+  const lastL = chars.reduce((k, c, i) => (isLetter(c) ? i : k), -1);
+  const put = (i, r) => out.push(chars.slice(0, i).join('') + r + chars.slice(i + 1).join(''));
+  chars.forEach((c, i) => {
+    // ta marbuthah & alif maqshurah hanya di akhir kata
+    if (groups === HF_LOOK && i === lastL && (c === 'ه' || c === 'ة')) put(i, c === 'ه' ? 'ة' : 'ه');
+    if (groups === HF_LOOK && i === lastL && c === 'ى') put(i, 'ي');
+    const g = groups.find((x) => x.includes(c));
+    if (!g) return;
+    for (const r of g) if (r !== c) put(i, r);
+  });
+  return out;
+}
+// Tingkat sulit: ubah satu harakat (fathah/dhammah/kasrah, tanwin), hapus syaddah, sukun jadi fathah.
+function hfMarkSwaps(w) {
+  const chars = [...w];
+  const out = [];
+  const put = (i, r) => out.push(chars.slice(0, i).join('') + r + chars.slice(i + 1).join(''));
+  chars.forEach((c, i) => {
+    const g = HF_HARAKAT.find((x) => x.includes(c));
+    if (g) g.forEach((r) => { if (r !== c) put(i, r); });
+    else if (c === 'ّ') put(i, '');
+    else if (c === 'ْ' || c === 'ۡ') put(i, 'َ');
+  });
+  return out;
+}
+
+function hfOptions(word, level, ctx) {
+  const ans = hfDisp(word);
+  const sk = hfSkel(ans);
+  const picked = new Set([ans]);
+  const res = [];
+  const take = (cands, n) => {
+    for (const c of shuffle([...new Set(cands)])) {
+      if (res.length >= n) break;
+      if (!c || picked.has(c) || !/[ء-ي]/.test(hfSkel(c))) continue;
+      picked.add(c); res.push(c);
+    }
+  };
+  const different = () => {
+    const len = sk.length;
+    const near = (f) => hfSkel(f) !== sk && Math.abs(hfSkel(f).length - len) <= 2;
+    take(ctx.pageForms.filter(near), 3);
+    if (res.length < 3) take(Array.from({ length: 60 }, () => ctx.corpus.all[Math.floor(Math.random() * ctx.corpus.all.length)]).filter(near), 3);
+    if (res.length < 3) take(ctx.corpus.all.slice(0, 200).filter((f) => hfSkel(f) !== sk), 3);
+  };
+  if (level === 'sulit') {
+    take((ctx.corpus.bySkel.get(sk) || []).filter((f) => f !== ans), 2); // bentuk nyata dalam Al-Qur'an
+    take(hfMarkSwaps(ans), 3);
+    if (res.length < 3) take(hfLetterSwaps(ans), 3);
+  } else if (level === 'sedang') {
+    take(hfLetterSwaps(ans), 3);
+    if (res.length < 3) { // kata lain dalam Al-Qur'an yang berbeda tepat satu huruf (mis. أَمۡ → لَمۡ)
+      const a = [...sk];
+      take(ctx.corpus.all.filter((f) => {
+        const b = [...hfSkel(f)];
+        return b.length === a.length && b.reduce((d, c, i) => d + (c !== a[i]), 0) === 1;
+      }), 3);
+    }
+    if (res.length < 3) take(hfLetterSwaps(ans, HF_LOOK2), 3);
+  }
+  if (res.length < 3) different();
+  return shuffle([ans, ...res]);
+}
+
+let quiz = null;
+function stopQuiz() {
+  quiz = null;
+  document.body.classList.remove('quiz-on');
+}
+
+function startQuiz({ p, inner, fontCls, level, words, T }) {
+  if (!words.length) return;
+  const corpus = hfCorpus(inner, T);
+  const pageForms = [...new Set(words.map((w) => hfDisp(w.t)))];
+  quiz = { p, level, words, i: 0, wrong: 0, hints: 0, firstOk: 0, cur: { wrong: false, hint: false }, ctx: { corpus, pageForms }, opts: [] };
+  state.lastHafal = p;
+  saveState();
+  app.insertAdjacentHTML('beforeend', `
+    <section id="quiz" class="quiz" aria-label="Pilih kata berikutnya">
+      <div class="qz-bar">
+        <span id="qz-prog"></span>
+        <span id="qz-stat" class="qz-stat"></span>
+        <button type="button" class="btn sm" data-act="hf-hint" title="Tunjukkan jawaban (H)">${icon('bulb')} Bantuan</button>
+      </div>
+      <div id="qz-opts" class="qz-opts ${fontCls}" lang="ar" dir="rtl"></div>
+    </section>`);
+  document.body.classList.add('quiz-on');
+  quizShow();
+}
+
+function quizEl(i) { return $(`.pw[data-q="${i}"]`); }
+
+function quizShow() {
+  if (!quiz) return;
+  const q = quiz;
+  $$('.pw.cur').forEach((el) => el.classList.remove('cur'));
+  if (q.i >= q.words.length) return quizDone();
+  const w = q.words[q.i];
+  q.cur = { wrong: false, hint: false };
+  q.opts = hfOptions(w.t, q.level, q.ctx);
+  q.ans = hfDisp(w.t);
+  $('#qz-prog').textContent = `${q.i + 1}/${q.words.length} · QS ${w.s}:${w.a}`;
+  quizStat();
+  $('#qz-opts').innerHTML = q.opts.map((o, i) => `<button type="button" class="qz-opt" data-act="hf-pick" data-i="${i}"><span class="qz-k">${i + 1}</span>${esc(o)}</button>`).join('');
+  const el = quizEl(q.i);
+  if (el) {
+    el.classList.add('cur');
+    const r = el.getBoundingClientRect();
+    const panel = $('#quiz').getBoundingClientRect();
+    if (r.bottom > panel.top - 12 || r.top < 70) window.scrollBy({ top: r.top - Math.max(80, (panel.top - r.height) / 2), behavior: 'smooth' });
+  }
+}
+
+function quizReveal() {
+  const q = quiz;
+  const el = quizEl(q.i);
+  if (el) { el.classList.remove('hid', 'cur'); el.classList.add(q.cur.wrong || q.cur.hint ? 'miss' : 'ok'); }
+  if (!q.cur.wrong && !q.cur.hint) q.firstOk++;
+  q.i++;
+}
+
+function quizPick(i) {
+  const q = quiz;
+  if (!q || q.i >= q.words.length || !q.opts[i]) return;
+  const b = $(`#qz-opts .qz-opt[data-i="${i}"]`);
+  if (q.opts[i] === q.ans) {
+    quizReveal();
+    quizShow();
+  } else if (b && !b.disabled) {
+    b.disabled = true;
+    b.classList.add('no');
+    if (!q.cur.wrong) { q.cur.wrong = true; }
+    q.wrong++;
+    quizStat();
+    if (navigator.vibrate) navigator.vibrate(60);
+  }
+}
+
+function quizHint() {
+  const q = quiz;
+  if (!q || q.i >= q.words.length || q.cur.hint) return;
+  q.cur.hint = true;
+  q.hints++;
+  const i = q.opts.indexOf(q.ans);
+  const b = $(`#qz-opts .qz-opt[data-i="${i}"]`);
+  if (b) b.classList.add('hint');
+  quizStat();
+}
+function quizStat() {
+  $('#qz-stat').innerHTML = `<span title="Pilihan salah">✗ ${quiz.wrong}</span><span title="Bantuan dipakai">${icon('bulb')}${quiz.hints}</span>`;
+}
+
+function quizDone() {
+  const q = quiz;
+  const n = q.words.length;
+  const pct = Math.round((q.firstOk / n) * 100);
+  const rec = state.hafalan[q.p] || (state.hafalan[q.p] = {});
+  const prev = rec[q.level];
+  const isBest = !prev || pct > prev.best;
+  rec[q.level] = { best: Math.max(pct, prev ? prev.best : 0), last: pct, t: Date.now() };
+  saveState();
+  const msg = pct === 100 ? 'Masya Allah, sempurna!' : pct >= 90 ? 'Bagus sekali!' : pct >= 70 ? 'Bagus, terus ulangi.' : 'Terus semangat, ulangi lagi.';
+  $('#quiz').innerHTML = `
+    <div class="qz-done">
+      <strong>${msg}</strong>
+      <p>Benar tanpa salah: <b>${q.firstOk}/${n}</b> kata (${pct}%) · Salah ${q.wrong} · Bantuan ${q.hints}
+        · ${esc(HF_LEVELS[q.level].label)}${isBest && prev ? ' · <b>rekor baru</b>' : prev ? ` · terbaik ${prev.best}%` : ''}</p>
+      <div class="qz-actions">
+        <button type="button" class="btn" data-act="hf-restart">Ulangi</button>
+        ${q.p < 604 ? `<a class="btn primary" href="#/hafalan/${q.p + 1}">Halaman ${q.p + 1} ${icon('chev-left')}</a>` : ''}
+      </div>
+    </div>`;
+}
 
 function switchView(view) {
   state.settings.view = view;
@@ -1185,7 +1480,7 @@ async function downloadAll(btn) {
 function exportBackup() {
   const payload = {
     app: 'alquranku', version: 1, exportedAt: new Date().toISOString(),
-    bookmarks: state.bookmarks, wb: state.wb, lastRead: state.lastRead, settings: state.settings,
+    bookmarks: state.bookmarks, wb: state.wb, hafalan: state.hafalan, lastRead: state.lastRead, settings: state.settings,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1220,6 +1515,17 @@ async function importBackup(e) {
         if (!mine) wbAdded++;
         if (!mine || (r.t || 0) > (mine.t || 0)) {
           state.wb[k] = { n: r.n, src: r.src, nm: r.nm, t: r.t || 0, w: r.w.filter(Number.isInteger), i: r.i.filter(Number.isInteger) };
+        }
+      }
+    }
+    if (data.hafalan && typeof data.hafalan === 'object') {
+      for (const [pg, lv] of Object.entries(data.hafalan)) {
+        if (!/^\d{1,3}$/.test(pg) || !lv || typeof lv !== 'object') continue;
+        const mine = state.hafalan[pg] || (state.hafalan[pg] = {});
+        for (const k of Object.keys(HF_LEVELS)) {
+          const r = lv[k];
+          if (!r || typeof r.best !== 'number') continue;
+          if (!mine[k] || r.best > mine[k].best) mine[k] = { best: r.best, last: r.last ?? r.best, t: r.t || 0 };
         }
       }
     }
@@ -1307,6 +1613,23 @@ document.addEventListener('click', (e) => {
       state.bookmarks = state.bookmarks.filter((b) => !(b.surah === s && b.ayat === a));
       saveState();
       route();
+      break;
+    }
+    case 'hf-level': {
+      const l = btn.dataset.l;
+      if (!HF_LEVELS[l]) break;
+      state.settings.hfLevel = l;
+      saveState();
+      route(); // mulai ulang dengan tingkat baru
+      break;
+    }
+    case 'hf-pick': quizPick(+btn.dataset.i); break;
+    case 'hf-hint': quizHint(); break;
+    case 'hf-restart': route(); break;
+    case 'hf-start': {
+      const v = parseInt(($('#hf-page') || {}).value, 10);
+      if (v >= 1 && v <= 604) location.hash = `#/hafalan/${v}`;
+      else toast('Isi nomor halaman 1–604');
       break;
     }
     case 'download-all': downloadAll(btn); break;

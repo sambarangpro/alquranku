@@ -18,6 +18,16 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   15 baris sama tinggi, dan ukuran huruf sama di semua halaman (lebar baris standar 18,5 em, diukur dari data).
   Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat ikon halaman/daftar di atas atau di Pengaturan; geser untuk pindah halaman;
   cari `hal 50` untuk lompat ke halaman.
+- **Hafalan per halaman** (tab Hafalan di beranda, atau ikon target di halaman mushaf): semua kata
+  disembunyikan, hanya nomor ayat yang tampil. Lengkapi ayat kata demi kata dengan memilih dari 4 pilihan
+  (tombol 1–4 di keyboard, H = bantuan). Tingkat:
+  - **Mudah**: pengecoh berupa kata lain
+  - **Sedang**: pengecoh beda satu huruf (huruf mirip yang beda titik, mis. ب/ت/ث/ن/ي, ج/ح/خ;
+    atau kata Al-Qur'an lain yang beda satu huruf)
+  - **Sulit**: pengecoh beda harakat/tanda baca (bentuk lain kata yang sama dalam Al-Qur'an, atau
+    harakat/tanwin ditukar, syaddah dihapus, sukun jadi fathah)
+  Kata yang salah atau memakai bantuan ditandai merah. Nilai (persen kata benar tanpa salah) disimpan per
+  halaman & tingkat (`hafalan["hal"] = {mudah: {best, last, t}}`) dan ikut cadangan.
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat
 - **Tanda waqaf & ibtida' pribadi**: tombol pena di halaman surah, lalu ketuk kata →
   "Waqaf setelah kata ini" / "Ibtida' dari kata ini". Tanda tampil kecil di atas kata
