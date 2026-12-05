@@ -31,8 +31,9 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat
 - **Tanda waqaf & ibtida' pribadi**: tombol pena di halaman surah atau di halaman mushaf
   (mode tandai tetap aktif saat pindah halaman), lalu ketuk kata →
-  "Waqaf setelah kata ini" / "Ibtida' dari kata ini". Tanda tampil kecil di atas kata
-  (tidak menyela teks) dan bernomor urut per ayat. Disimpan per kata
+  "Waqaf setelah kata ini" / "Ibtida' dari kata ini". Tanda tampil kecil di atas batas kata
+  (waqaf di ujung akhir kata, ibtida' di awal kata) supaya tidak menutupi huruf dan harakat, dan
+  bernomor urut per ayat. Di halaman mushaf berupa bulatan bernomor (oranye = waqaf, hijau = ibtida'). Disimpan per kata
   (`wb["surah:ayat"] = {n, w, i, src, nm, t}`; `n` = jumlah kata ayat saat ditandai, supaya tanda
   tidak bergeser bila teks riwayat lain punya jumlah kata berbeda), tampil di tab Penanda, ikut cadangan
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap

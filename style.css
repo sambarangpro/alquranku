@@ -413,20 +413,34 @@ mark.qv {
 .frame sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: max(9px, .38em); color: #b4232a; vertical-align: super; margin-inline-start: 1px; }
 /* Tanda waqaf/ibtida' pribadi: melayang di atas kata (tidak menyela teks), bernomor per ayat */
 .w.has-wb, .frame .pw.has-wb { position: relative; }
+/* Diletakkan di batas kata (celah antarkata), bukan di tengah kata, agar tidak menutupi huruf & harakat:
+   ibtida' di awal kata (kanan), waqaf di akhir kata (kiri). */
 .wbs {
-  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  position: absolute; bottom: calc(100% + 2px);
   display: flex; gap: 2px; direction: rtl; z-index: 1; pointer-events: none; white-space: nowrap;
 }
+.wbs-i { right: 0; }
+.wbs-w { left: 0; }
 .wbm {
   font-family: 'Amiri Quran', 'Scheherazade New', serif; font-weight: 400;
   font-size: 11px; line-height: 1; padding: 1px 4px 2px; border-radius: 4px; color: #fff;
 }
+.wbm b { font-weight: 400; }
 .wbm sub { font-size: .8em; vertical-align: baseline; margin-inline-start: 1px; opacity: .9; }
 .wbm.wb-w { background: #c2410c; }
 .wbm.wb-i { background: #15803d; }
-.w.has-wb, .frame .pw.has-wb { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 3px; }
-.frame .wbs { bottom: auto; top: .1em; }
-.frame .wbm { font-size: max(8px, .34em); padding: 0 3px 1px; }
+.w.has-wb { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 3px; }
+/* Halaman mushaf: baris rapat, jadi tanda berupa bulatan kecil bernomor di celah antarkata, di pucuk baris. */
+.frame .wbs { bottom: auto; top: 0; }
+.frame .wbs-i { right: -.12em; }
+.frame .wbs-w { left: -.12em; }
+.frame .wbm {
+  display: grid; place-items: center; min-width: max(11px, .5em); height: max(11px, .5em); box-sizing: border-box;
+  padding: 0 2px; border-radius: 99px; font-family: Inter, system-ui, sans-serif; font-size: max(8px, .34em); line-height: 1;
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
+.frame .wbm b { display: none; }
+.frame .wbm sub { font-size: 1em; margin: 0; opacity: 1; }
 .pg-no { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
 /* Catatan tepi di margin luar kertas: kanan untuk halaman ganjil, kiri untuk halaman genap */
 .pg-notes { position: absolute; top: 0; bottom: 0; width: var(--pm); }

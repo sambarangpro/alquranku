@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v12'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v13'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -502,19 +502,24 @@ function wbFor(s, a, text) {
   return { rec: r, ok: r.n === wordCount(text) };
 }
 
-// Tanda waqaf/ibtida' diletakkan di atas kata (tidak menyela teks) dan diberi nomor
-// urut kecil per ayat, sesuai urutan baca: ibtida' dihitung sebelum waqaf pada kata yang sama.
+// Tanda waqaf/ibtida' bernomor urut kecil per ayat, sesuai urutan baca (ibtida' sebelum waqaf
+// pada kata yang sama). Supaya tidak menutupi huruf & harakat, tanda diletakkan di batas kata:
+// ibtida' di awal kata (sisi kanan), waqaf di akhir kata (sisi kiri). Hasil: HTML siap pakai per kata.
 function wbBadges(rec) {
   const m = new Map();
   if (!rec) return m;
+  const parts = new Map(); // w → { i: html, w: html }
   const list = [...rec.i.map((w) => [w, 0]), ...rec.w.map((w) => [w, 1])].sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   list.forEach(([w, k], idx) => {
     const n = arabDigits(idx + 1);
-    const html = k === 0
-      ? `<span class="wbm wb-i" title="Ibtida' ${idx + 1}">ابتداء<sub>${n}</sub></span>`
-      : `<span class="wbm wb-w" title="Waqaf ${idx + 1}">وقف<sub>${n}</sub></span>`;
-    m.set(w, (m.get(w) || '') + html);
+    const p = parts.get(w) || { i: '', w: '' };
+    if (k === 0) p.i += `<span class="wbm wb-i" title="Ibtida' ${idx + 1}"><b>ابتداء</b><sub>${n}</sub></span>`;
+    else p.w += `<span class="wbm wb-w" title="Waqaf ${idx + 1}"><b>وقف</b><sub>${n}</sub></span>`;
+    parts.set(w, p);
   });
+  for (const [w, p] of parts) {
+    m.set(w, (p.i ? `<span class="wbs wbs-i">${p.i}</span>` : '') + (p.w ? `<span class="wbs wbs-w">${p.w}</span>` : ''));
+  }
   return m;
 }
 
@@ -539,7 +544,7 @@ function renderArab(text, qv, wb) {
     if (st) { html += `<mark class="qv" data-n="${st.n}">`; closeAt = raw + st.len - 1; closeN = st.n; }
     const bd = isW ? badges.get(wi) : '';
     html += isW
-      ? `<span class="w${bd ? ' has-wb' : ''}" data-w="${wi}" data-t="${esc(p)}">${esc(p)}${bd ? `<span class="wbs">${bd}</span>` : ''}</span>`
+      ? `<span class="w${bd ? ' has-wb' : ''}" data-w="${wi}" data-t="${esc(p)}">${esc(p)}${bd || ''}</span>`
       : esc(p);
     if (raw === closeAt) { html += `</mark><sup class="qv-n">${closeN}</sup>`; closeAt = -1; }
   }
@@ -814,7 +819,7 @@ async function renderPage(p, seq, hafal = false) {
           wi++;
           wAttr = ` data-w="${wi}" data-t="${esc(t)}"`;
           const bd = badges.get(wi);
-          if (bd) { sup += `<span class="wbs">${bd}</span>`; cls += ' has-wb'; }
+          if (bd) { sup += bd; cls += ' has-wb'; }
           if (hafal) {
             out += `<span class="pw hid" data-k="${s}:${a}" data-q="${quizWords.length}">${esc(t)}</span>`;
             quizWords.push({ t, s, a });
@@ -1313,11 +1318,10 @@ function refreshPageBadges(s, a) {
   const wbr = wbFor(s, a, pageCur.T[s - 1][a - 1]);
   const badges = wbBadges(wbr.ok ? wbr.rec : null);
   els.forEach((el) => {
-    const old = $('.wbs', el);
-    if (old) old.remove();
+    $$('.wbs', el).forEach((x) => x.remove());
     const bd = badges.get(+el.dataset.w);
     el.classList.toggle('has-wb', !!bd);
-    if (bd) el.insertAdjacentHTML('afterbegin', `<span class="wbs">${bd}</span>`);
+    if (bd) el.insertAdjacentHTML('beforeend', bd);
   });
 }
 function afterWbChange(t) {
