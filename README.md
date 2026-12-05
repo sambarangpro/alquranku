@@ -14,11 +14,12 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 - **Tampilan per halaman (Mushaf Madinah 15 baris, 604 halaman)**: baris per baris sama dengan
   mushaf cetak. Pada mode banding, kata bertanda ada di dalam bingkai dan bacaan riwayat lainnya
   di tepi luar halaman, sejajar dengan barisnya (halaman ganjil di kanan, genap di kiri).
-  Ganti tampilan lewat ikon halaman/daftar di atas atau di Pengaturan; geser untuk pindah halaman;
+  Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat ikon halaman/daftar di atas atau di Pengaturan; geser untuk pindah halaman;
   cari `hal 50` untuk lompat ke halaman.
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat
 - **Tanda waqaf & ibtida' pribadi**: tombol pena di halaman surah, lalu ketuk kata →
-  "Waqaf setelah kata ini" / "Ibtida' dari kata ini". Disimpan per kata
+  "Waqaf setelah kata ini" / "Ibtida' dari kata ini". Tanda tampil kecil di atas kata
+  (tidak menyela teks) dan bernomor urut per ayat. Disimpan per kata
   (`wb["surah:ayat"] = {n, w, i, src, nm, t}`; `n` = jumlah kata ayat saat ditandai, supaya tanda
   tidak bergeser bila teks riwayat lain punya jumlah kata berbeda), tampil di tab Penanda, ikut cadangan
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap

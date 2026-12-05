@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v8'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v9'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -424,13 +424,28 @@ function wbFor(s, a, text) {
   return { rec: r, ok: r.n === wordCount(text) };
 }
 
+// Tanda waqaf/ibtida' diletakkan di atas kata (tidak menyela teks) dan diberi nomor
+// urut kecil per ayat, sesuai urutan baca: ibtida' dihitung sebelum waqaf pada kata yang sama.
+function wbBadges(rec) {
+  const m = new Map();
+  if (!rec) return m;
+  const list = [...rec.i.map((w) => [w, 0]), ...rec.w.map((w) => [w, 1])].sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  list.forEach(([w, k], idx) => {
+    const n = arabDigits(idx + 1);
+    const html = k === 0
+      ? `<span class="wbm wb-i" title="Ibtida' ${idx + 1}">ابتداء<sub>${n}</sub></span>`
+      : `<span class="wbm wb-w" title="Waqaf ${idx + 1}">وقف<sub>${n}</sub></span>`;
+    m.set(w, (m.get(w) || '') + html);
+  });
+  return m;
+}
+
 // Teks ayat → HTML. Pemisah (spasi/nbsp) dipertahankan apa adanya.
 // qv: tanda beda riwayat Syu'bah (indeks potongan); wb: tanda waqaf/ibtida' (indeks kata).
 function renderArab(text, qv, wb) {
   const parts = text.split(/([  ])/);
   const starts = new Map((qv || []).map((it, k) => [it[0], { len: it[1], n: k + 1 }]));
-  const waqf = new Set(wb ? wb.w : []);
-  const ibt = new Set(wb ? wb.i : []);
+  const badges = wbBadges(wb);
   let raw = -1;
   let wi = -1;
   let closeAt = -1;
@@ -444,10 +459,11 @@ function renderArab(text, qv, wb) {
     if (isW) wi++;
     const st = starts.get(raw);
     if (st) { html += `<mark class="qv" data-n="${st.n}">`; closeAt = raw + st.len - 1; closeN = st.n; }
-    if (isW && ibt.has(wi)) html += '<span class="wb-i" title="Ibtida\'">ابتداء</span>';
-    html += isW ? `<span class="w" data-w="${wi}">${esc(p)}</span>` : esc(p);
+    const bd = isW ? badges.get(wi) : '';
+    html += isW
+      ? `<span class="w${bd ? ' has-wb' : ''}" data-w="${wi}" data-t="${esc(p)}">${esc(p)}${bd ? `<span class="wbs">${bd}</span>` : ''}</span>`
+      : esc(p);
     if (raw === closeAt) { html += `</mark><sup class="qv-n">${closeN}</sup>`; closeAt = -1; }
-    if (isW && waqf.has(wi)) html += '<span class="wb-w" title="Waqaf">وقف</span>';
   }
   return html;
 }
@@ -697,18 +713,27 @@ async function renderPage(p, seq) {
       if (!surahsHere.includes(s)) surahsHere.push(s);
       const toks = T[s - 1][a - 1].split(/[  ]/);
       const qv = beda ? beda[`${s}:${a}`] || [] : [];
+      // Tanda waqaf/ibtida' pribadi (hanya bila susunan kata cocok dengan teks yang tampil).
+      const wbr = wbFor(s, a, T[s - 1][a - 1]);
+      const badges = wbBadges(wbr.ok ? wbr.rec : null);
+      let wi = toks.slice(0, from).filter(isWordTok).length - 1;
       for (let r = from; r <= to; r++) {
         const t = toks[r];
         if (!t) continue;
         const q = qv.find((it) => r >= it[0] && r < it[0] + it[1]);
         let cls = 'pw';
         let sup = '';
+        if (isWordTok(t)) {
+          wi++;
+          const bd = badges.get(wi);
+          if (bd) { sup += `<span class="wbs">${bd}</span>`; cls += ' has-wb'; }
+        }
         if (q) {
           cls += ' qv';
           if (r === q[0] + q[1] - 1) {
             noteN++;
             notes.push({ line: li, n: noteN, text: q[2] });
-            sup = `<sup class="qv-n">${noteN}</sup>`;
+            sup += `<sup class="qv-n">${noteN}</sup>`;
           }
         }
         out += `<span class="${cls}" data-k="${s}:${a}">${esc(t)}${sup}</span>`;
@@ -925,7 +950,7 @@ function openWordSheet(wordEl) {
   const fontCls = current.syubah ? 'kfgqpc' : current.kfHafs ? 'kf-hafs' : 'arab-font';
   sh.innerHTML = `
     <div class="ws-head">
-      <span class="ws-word ${fontCls}" lang="ar" dir="rtl">${esc(wordEl.textContent)}</span>
+      <span class="ws-word ${fontCls}" lang="ar" dir="rtl">${esc(wordEl.dataset.t || wordEl.textContent)}</span>
       <small>${esc(current.data.namaLatin)} ${n}:${no} · kata ke-${wi + 1}</small>
       <button type="button" class="icon-btn" data-act="ws-close" aria-label="Tutup">${icon('close')}</button>
     </div>

@@ -381,6 +381,22 @@ mark.qv {
 :root[data-theme="dark"] .frame .pw.qv { color: #ff8a80; text-decoration-color: #ff8a80; }
 @media (prefers-color-scheme: dark) { :root[data-theme="auto"] .frame .pw.qv { color: #ff8a80; text-decoration-color: #ff8a80; } }
 .frame sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: max(9px, .38em); color: #b4232a; vertical-align: super; margin-inline-start: 1px; }
+/* Tanda waqaf/ibtida' pribadi: melayang di atas kata (tidak menyela teks), bernomor per ayat */
+.w.has-wb, .frame .pw.has-wb { position: relative; }
+.wbs {
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 2px; direction: rtl; z-index: 1; pointer-events: none; white-space: nowrap;
+}
+.wbm {
+  font-family: 'Amiri Quran', 'Scheherazade New', serif; font-weight: 400;
+  font-size: 11px; line-height: 1; padding: 1px 4px 2px; border-radius: 4px; color: #fff;
+}
+.wbm sub { font-size: .8em; vertical-align: baseline; margin-inline-start: 1px; opacity: .9; }
+.wbm.wb-w { background: #c2410c; }
+.wbm.wb-i { background: #15803d; }
+.w.has-wb, .frame .pw.has-wb { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 3px; }
+.frame .wbs { bottom: auto; top: .1em; }
+.frame .wbm { font-size: max(8px, .34em); padding: 0 3px 1px; }
 .pg-no { text-align: center; font-size: 13px; color: var(--muted); margin-top: 4px; }
 .pg-notes { position: relative; min-width: 0; }
 .pg-notes-title {
