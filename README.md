@@ -5,28 +5,40 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 ## Fitur
 - Daftar 114 surah dan 30 juz, pencarian surah (mis. `yasin`, `baqara`), lompat ke ayat (`2:255`)
 - Teks Arab, teks Latin, terjemahan Kemenag RI (Latin/terjemahan bisa disembunyikan)
-- Empat tampilan riwayat (ganti langsung di halaman surah):
-  - **Hafs**: teks equran.id
-  - **Hafs + Syu'bah**: teks Mushaf Madinah (KFGQPC Hafs) dengan kata yang dibaca berbeda pada
-    riwayat Syu'bah diberi tanda; bacaan Syu'bah ada di catatan tepi halaman mushaf (seperti
-    mushaf cetak) dan di lembar "Perbedaan bacaan" saat kata bertanda diketuk
-  - **Syu'bah + Hafs**: kebalikannya, teks Syu'bah dengan bacaan Hafs
-  - Di tampilan per ayat tidak ada lagi kotak catatan di bawah ayat; cukup ketuk kata bertanda.
-  - Kata bertanda berwarna merah dan menyala pelan (cahaya merah di sekeliling huruf membesar lalu
-    meredup, 2,4 detik), tanpa garis bawah dan tanpa nomor, seperti mushaf cetak. Bila perangkat
-    memakai pengaturan "kurangi gerakan", cahayanya tetap menyala diam (tidak bergerak).
-  - **Syu'bah**: teks penuh riwayat Syu'bah
+- **Riwayat**: saklar dua pilihan, **Hafs** / **Syu'bah**, di halaman surah dan di bilah atas halaman
+  mushaf. Teks di dalam halaman mengikuti pilihan itu.
+  - **Tanda perbedaan riwayat** (Pengaturan → "Tandai kata yang berbeda dengan riwayat lain", aktif
+    bawaan): kata yang dibaca berbeda pada riwayat lain berwarna merah dan menyala pelan (cahaya merah
+    di sekeliling huruf membesar lalu meredup, 2,4 detik), tanpa garis bawah dan tanpa nomor, seperti
+    mushaf cetak. Ketuk kata merah untuk lembar "Perbedaan bacaan". Bila perangkat memakai pengaturan
+    "kurangi gerakan", cahayanya tetap menyala diam (tidak bergerak).
+  - Di dalam kode, pilihan ini disimpan sebagai `riwayah`: `hafs`/`syubah` (tanpa tanda) atau
+    `banding`/`bandingS` (Hafs/Syu'bah dengan tanda). Hafs tanpa tanda memakai teks equran.id;
+    selain itu teks Mushaf Madinah KFGQPC.
+  - Di tampilan per ayat tidak ada kotak catatan di bawah ayat; cukup ketuk kata bertanda.
 - **Tampilan per halaman (Mushaf Madinah 15 baris, 604 halaman)**: baris per baris sama dengan
-  mushaf cetak. Pada mode banding, kata bertanda ada di dalam bingkai dan bacaan riwayat lainnya
-  di tepi luar halaman, sejajar dengan barisnya (halaman ganjil di kanan, genap di kiri), tanpa nomor.
-  Di HP (layar < 700px) tepi halaman terlalu sempit, jadi catatan tepi tidak ditampilkan dan
-  bingkai memakai lebar penuh; bacaannya dilihat dengan mengetuk kata merah (lembar "Perbedaan
-  bacaan"). Kata dalam catatan tepi tidak pernah dipotong di tengah kata.
-  Ukuran halaman tetap seperti mushaf cetak: bingkai selalu di tengah dengan proporsi tinggi:lebar 1,5,
-  15 baris sama tinggi, dan ukuran huruf sama di semua halaman (lebar baris standar 18,5 em, diukur dari data).
-  Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat ikon halaman/daftar di atas atau di Pengaturan; geser untuk pindah halaman;
-  cari `hal 50` untuk lompat ke halaman.
-- **Perbedaan bacaan**: pada mode banding, ketuk kata bertanda (di bingkai halaman, di tampilan
+  mushaf cetak, **mode baca yang bersih**:
+  - Tanpa kertas dan tanpa bingkai luar; teks langsung di latar. Kepala surah berupa pita berhias
+    (pola kisi di kedua sisi, nama surah di bingkai lonjong di tengah), lalu basmalah.
+  - Bilah atas yang selalu tampil: nama surah · saklar Hafs/Syu'bah · juz. Di bawah: nomor halaman
+    (`Hal. 77 | ٧٧`).
+  - Bilah alat (kembali, tandai waqaf/ibtida', hafalan, per ayat, pengaturan) **tersembunyi**; muncul
+    saat halaman diketuk, hilang lagi saat diketuk ulang atau saat pindah halaman. Selalu tampil
+    selama mode tandai aktif.
+  - **Lompat halaman**: ketuk atau tahan nomor halaman → deret nomor halaman 1–604 (dengan nama surah)
+    yang digeser ke kanan-kiri, urut dari kanan seperti arah mushaf; ketuk nomornya.
+  - **Lompat ayat**: tahan sebuah ayat di halaman (atau ketuk nama surah di atas) → deret nomor ayat
+    surah itu (dengan nomor halamannya); ketuk untuk pindah, ayatnya disorot sebentar.
+  - Geser layar untuk pindah halaman; di komputer, tombol panah kiri/kanan.
+  - Pada tanda perbedaan riwayat, bacaan riwayat lainnya ada di tepi luar halaman, sejajar dengan
+    barisnya (halaman ganjil di kanan, genap di kiri), tanpa nomor. Di HP (layar < 700px) tepi
+    halaman terlalu sempit, jadi catatan tepi tidak ditampilkan; bacaannya dilihat dengan mengetuk
+    kata merah. Kata dalam catatan tepi tidak pernah dipotong di tengah kata.
+  - Ukuran halaman tetap seperti mushaf cetak: selalu di tengah dengan proporsi tinggi:lebar 1,5,
+    15 baris sama tinggi, dan ukuran huruf sama di semua halaman (lebar baris standar 18,5 em, diukur dari data).
+  - Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat bilah alat atau
+    di Pengaturan; cari `hal 50` untuk lompat ke halaman.
+- **Perbedaan bacaan**: saat tanda perbedaan riwayat aktif, ketuk kata bertanda (di bingkai halaman, di tampilan
   per ayat, atau catatan tepinya di layar lebar) untuk membuka lembar yang menjajarkan bacaan Hafs dan Syu'bah
   untuk kata/frasa itu; riwayat yang sedang tampil diberi label "yang tampil". Lembar ini sudah
   bisa menampilkan beberapa jalur (thuruq) Syu'bah, masing-masing satu baris dengan nama jalur dan
