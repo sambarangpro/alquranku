@@ -34,7 +34,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     Halaman 1 tanpa tanda (seperti mushaf cetak). Juga tampil di mode hafalan.
   - **Dropdown surah & juz**: ketuk nama surah → daftar 114 surah (nama Latin & Arab, jumlah ayat,
     halaman awal); ketuk `Juz …, Hizb …` → daftar 30 juz (ayat & halaman awalnya). Yang sedang dibaca
-    disorot. Ketuk salah satu untuk pindah ke halaman awalnya; ayat awalnya menyala sekali (cahaya emas di sekeliling huruf, tanpa latar sorotan). Dropdown
+    disorot. Ketuk salah satu untuk pindah ke halaman awalnya; ayat awalnya menyala sekali (cahaya emas terang di sekeliling huruf ±3,5 detik, tanpa latar sorotan). Dropdown
     surah juga punya tombol "Pilih ayat" (deret nomor ayat). Berlaku juga di mode hafalan.
   - Bilah alat (kembali, tandai waqaf/ibtida', hafalan, per ayat, pengaturan) **tersembunyi**; muncul
     saat halaman diketuk, hilang lagi saat diketuk ulang atau saat pindah halaman. Selalu tampil

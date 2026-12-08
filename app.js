@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v31'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v32'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -1305,7 +1305,7 @@ function flashAyat(k) {
   void document.body.offsetWidth; // ayat yang sama dipilih lagi: animasinya mulai ulang
   hl.forEach((el) => el.classList.add('hl'));
   clearTimeout(ayatFlashTimer);
-  ayatFlashTimer = setTimeout(() => hl.forEach((el) => el.classList.remove('hl')), 2100);
+  ayatFlashTimer = setTimeout(() => hl.forEach((el) => el.classList.remove('hl')), 3600);
 }
 
 /* ---------------- Mode baca: bilah alat tersembunyi ----------------

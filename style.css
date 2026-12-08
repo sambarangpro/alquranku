@@ -595,14 +595,18 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
 .frame .pw.end { color: var(--gold); }
 .frame .pw.qv { color: var(--qv-c); animation: qv-glow 2.4s ease-in-out infinite; }
 /* Ayat tujuan lompatan (pilih ayat/surah/juz, pencarian): menyala sekali, tanpa latar seperti teks terpilih. */
+:root { --ag-c: #f5a400; }
+:root[data-theme="dark"] { --ag-c: #ffd666; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --ag-c: #ffd666; } }
 @keyframes ayat-glow {
   0%, 100% { text-shadow: none; }
-  30%, 55% {
-    text-shadow: 0 0 .08em color-mix(in srgb, var(--gold) 95%, transparent),
-                 0 0 .5em color-mix(in srgb, var(--gold) 75%, transparent);
+  15%, 70% {
+    text-shadow: 0 0 .05em var(--ag-c), 0 0 .18em var(--ag-c),
+                 0 0 .45em color-mix(in srgb, var(--ag-c) 85%, transparent),
+                 0 0 .9em color-mix(in srgb, var(--ag-c) 60%, transparent);
   }
 }
-.mushaf .frame .pw.hl { animation: ayat-glow 2s ease-in-out 1; }
+.mushaf .frame .pw.hl { animation: ayat-glow 3.5s ease-in-out 1; }
 /* Tanda waqaf/ibtida' pribadi: melayang di atas kata (tidak menyela teks), bernomor per ayat */
 .w.has-wb, .frame .pw.has-wb { position: relative; }
 /* Diletakkan di batas kata (celah antarkata), bukan di tengah kata, agar tidak menutupi huruf & harakat:
