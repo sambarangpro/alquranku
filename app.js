@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v29'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v30'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -1084,7 +1084,6 @@ async function renderPage(p, seq, hafal = false) {
   const noteWords = (t) => t.split(/[  ]+/).filter(Boolean).map((w) => `<span class="nw">${esc(w)}</span>`).join(' ');
   const notesHTML = withNotes ? `
     <aside class="pg-notes" aria-label="Bacaan riwayat ${otherName}">
-      <span class="pg-notes-title">${otherName}</span>
       ${notes.map((x) => `<div class="pn" data-line="${x.line}" data-n="${x.n}" data-act="pn-show" title="Bacaan ${otherName} — ketuk untuk perbandingan"><span class="pn-t ${noteCls}" lang="ar" dir="rtl">${noteWords(x.text)}</span></div>`).join('')}
     </aside>` : '';
   // Tanda tepi awal rub'/hizb/juz seperti Mushaf Madinah. Layar lebar: tulisan lengkap bertumpuk di tepi;
@@ -1106,6 +1105,11 @@ async function renderPage(p, seq, hafal = false) {
   const surahFits = [surahLbl, headS.map(latinOf).join(' · ')];
   if (headS.length > 1) surahFits.push(`${latinOf(headS[0])} +${headS.length - 1}`, `${latinOf(headS[0])}…`);
   const juzLbl = `Juz ${juz}, Hizb ${hizb}`;
+  // Panah pindah halaman di samping halaman (komputer bermouse saja; HP/tablet cukup digeser).
+  // Arah mushaf: panah kiri = halaman berikutnya, panah kanan = halaman sebelumnya.
+  const arrow = (to, side, label) => (hafal ? '' : to >= 1 && to <= 604
+    ? `<a class="pg-arrow" href="${base}${to}" aria-label="${label} (hal. ${to})" title="${label} (hal. ${to})">${icon(side)}</a>`
+    : '<span class="pg-arrow off" aria-hidden="true"></span>');
   $('#reader').innerHTML = `
     ${hafal ? `
     <div class="seg hf-seg" role="group" aria-label="Tingkat kesulitan">
@@ -1113,6 +1117,7 @@ async function renderPage(p, seq, hafal = false) {
     </div>
     <p class="hint hf-desc">${esc(HF_LEVELS[level].desc)} · Riwayat ${esc(RIWAYAH_SHORT[inner])}</p>` : ''}
     <div class="mushaf ${odd ? 'odd' : 'even'} ${withNotes ? 'has-notes' : ''} ${hafal ? 'hafal' : ''}" style="--rows:${rows.length}">
+      ${arrow(p + 1, 'chev-left', 'Halaman berikutnya')}
       <div class="mpage">
         <div class="pg-bar">
           <button type="button" class="pill pg-surah dd-btn" data-act="dd" data-v="surah" aria-haspopup="true" aria-expanded="false"
@@ -1129,6 +1134,7 @@ async function renderPage(p, seq, hafal = false) {
         ${notesHTML}
         ${rubHTML}
       </div>
+      ${arrow(p - 1, 'chev-right', 'Halaman sebelumnya')}
     </div>
     ${hafal ? `<nav class="pg-nav">
       ${p < 604 ? `<a class="btn" href="${base}${p + 1}" aria-label="Halaman berikutnya">${icon('chev-left')} ${p + 1}</a>` : '<span></span>'}
@@ -1184,7 +1190,10 @@ function fitPage() {
   const px = (el, ...props) => { const cs = getComputedStyle(el); return props.reduce((t, k) => t + (parseFloat(cs[k]) || 0), 0); };
   const chrome = px(mp, 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth')
     + px(frame, 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth', 'marginLeft', 'marginRight');
-  const wrapW = reader.clientWidth - px(reader, 'paddingLeft', 'paddingRight');
+  // Panah di samping halaman (bila tampil) ikut memakan lebar.
+  const arr = $('.pg-arrow');
+  const arrW = arr ? 2 * (arr.offsetWidth + px(arr, 'marginLeft', 'marginRight')) : 0;
+  const wrapW = reader.clientWidth - px(reader, 'paddingLeft', 'paddingRight') - arrW;
   let fw = Math.min(wrapW - chrome, 620);
   const hafal = pageCur && pageCur.hafal;
   const tb = $('.topbar');
@@ -1231,6 +1240,7 @@ function fitPage() {
   }
   placeNotes();
   placeRubMarks();
+  placePop();
 }
 // Tanda tepi rub' disejajarkan dengan baris tempat rub' itu dimulai.
 function placeRubMarks() {
@@ -1252,7 +1262,7 @@ function placeNotes() {
   if (!box || !box.offsetParent) return; // tidak ada, atau disembunyikan (layar sempit)
   const rowsEl = $$('.frame .ln');
   const top0 = box.getBoundingClientRect().top;
-  let floor = $('.pg-notes-title', box).getBoundingClientRect().bottom - top0 + 2;
+  let floor = $('.frame').getBoundingClientRect().top - top0;
   $$('.pn', box).forEach((el) => {
     const ln = rowsEl[+el.dataset.line];
     if (!ln) return;
@@ -1772,7 +1782,7 @@ let wsTarget = null;
 let bedaOpen = false; // lembar sedang menampilkan perbedaan bacaan (bukan menu waqaf/ibtida')
 function closeWordSheet() {
   const sh = $('#word-sheet');
-  if (sh) { sh.hidden = true; sh.classList.remove('beda'); }
+  if (sh) { sh.hidden = true; sh.classList.remove('beda'); resetPop(sh); }
   document.body.classList.remove('ws-open');
   $$('.w.sel, .pw.sel, mark.qv.sel').forEach((e) => e.classList.remove('sel'));
   wsTarget = null;
@@ -1788,7 +1798,13 @@ function wordSheetEl(label) {
     document.body.appendChild(sh);
   }
   sh.setAttribute('aria-label', label);
+  resetPop(sh); // kembali ke bentuk lembar bawah; balon dipasang lagi oleh showBedaPop
   return sh;
+}
+function resetPop(sh) {
+  sh.classList.remove('pop', 'up', 'down');
+  sh.removeAttribute('style');
+  popFor = null;
 }
 
 /* ---------------- Perbedaan bacaan antarriwayat ----------------
@@ -1848,7 +1864,7 @@ function openBedaSheet(el) {
         ${kets.filter(Boolean).map((k) => `<span class="bd-ket">${esc(k)}</span>`).join('')}
       </div>`;
   const ketS = (r) => [r.ket, ...ktForReading(d.s, d.a, 'syubah', r.text)];
-  sh.innerHTML = `
+  const html = `
     <div class="ws-head bd-head">
       <div class="bd-title"><b>Perbedaan bacaan</b><small>${esc(d.nm)} ${d.s}:${d.a}</small></div>
       <button type="button" class="icon-btn" data-act="ws-close" aria-label="Tutup">${icon('close')}</button>
@@ -1859,16 +1875,70 @@ function openBedaSheet(el) {
         ${syb.map((r, i) => row('bd-s bd-j', esc(r.jalur || `Jalur ${i + 1}`), '', r.text, 'kfgqpc', ketS(r))).join('')}</div>`
         : row('bd-s', `Syu'bah 'an 'Ashim${d.baseIsS ? ` ${here}` : ''}`, syb[0].jalur ? `jalur ${syb[0].jalur}` : '', syb[0].text, 'kfgqpc', ketS(syb[0]))}
     </div>`;
-  sh.classList.add('beda');
+  // Kata yang sedang dibahas tetap tersorot selama balon terbuka.
+  let anchors;
+  if (current) {
+    const m = el.closest('mark.qv');
+    if (m) m.classList.add('sel');
+    anchors = [m || el];
+  } else {
+    anchors = $$(`.frame .pw[data-qn="${d.n}"]`);
+    anchors.forEach((w) => w.classList.add('sel'));
+    flashNote(d.n);
+  }
+  // Balon menunjuk kata yang diketuk; dari catatan tepi: kata pertama frasanya di halaman.
+  showBedaPop(sh, html, anchors, el.matches('.pw, mark.qv') ? el : anchors[0]);
+}
+
+// Lembar perbedaan/keterangan bacaan berupa balon yang menunjuk kata yang diketuk: di bawah baris kata itu
+// bila muat, kalau tidak di atasnya (mana yang lebih lega), sehingga baris kata itu tidak pernah tertutup.
+let popFor = null; // { anchors: [elemen kata], tip: elemen yang ditunjuk }
+function showBedaPop(sh, html, anchors, tip) {
+  sh.innerHTML = `<div class="pop-in">${html}</div><i class="pop-tail" aria-hidden="true"></i>`;
+  sh.classList.add('beda', 'pop');
   sh.hidden = false;
   bedaOpen = true;
   document.body.classList.add('ws-open');
-  // Kata yang sedang dibahas tetap tersorot selama lembar terbuka.
-  if (current) { const m = el.closest('mark.qv'); if (m) m.classList.add('sel'); } else {
-    $$(`.frame .pw[data-qn="${d.n}"]`).forEach((w) => w.classList.add('sel'));
-    flashNote(d.n);
-  }
+  popFor = { anchors: anchors.filter(Boolean), tip: tip || anchors[0] };
+  placePop();
 }
+function placePop() {
+  const sh = $('#word-sheet');
+  if (!sh || sh.hidden || !sh.classList.contains('pop') || !popFor || !popFor.tip) return;
+  // Yang harus tetap terlihat: seluruh baris tempat kata itu berada (halaman mushaf) atau kata itu sendiri.
+  const boxes = popFor.anchors.flatMap((el) => [...(el.closest('.frame .ln') || el).getClientRects()])
+    .filter((r) => r.width || r.height);
+  const tipR = popFor.tip.getClientRects()[0];
+  if (!boxes.length || !tipR) return;
+  const M = 8; // jarak dari tepi layar
+  const GAP = 10; // jarak balon dari baris (ruang untuk ujung balon)
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+  const top = Math.min(...boxes.map((r) => r.top));
+  const bottom = Math.max(...boxes.map((r) => r.bottom));
+  const tb = $('.topbar');
+  const tbR = tb && tb.getBoundingClientRect();
+  const minTop = tbR && tbR.bottom > 0 ? tbR.bottom + M : M;
+  const W = Math.min(360, vw - 2 * M);
+  sh.style.width = `${W}px`;
+  sh.style.maxHeight = 'none';
+  const H = sh.offsetHeight;
+  const below = vh - M - (bottom + GAP);
+  const above = top - GAP - minTop;
+  const down = below >= H || (above < H && below >= above);
+  const room = Math.max(120, down ? below : above);
+  sh.style.maxHeight = `${room}px`;
+  const h = Math.min(H, room);
+  const cx = tipR.left + tipR.width / 2;
+  const left = Math.min(Math.max(M, cx - W / 2), vw - W - M);
+  sh.style.left = `${left}px`;
+  sh.style.top = `${down ? bottom + GAP : top - GAP - h}px`;
+  sh.style.setProperty('--tail', `${Math.min(Math.max(18, cx - left), W - 18)}px`);
+  sh.classList.toggle('down', down);
+  sh.classList.toggle('up', !down);
+}
+addEventListener('resize', placePop);
+addEventListener('scroll', placePop, { passive: true });
 
 // Ketuk kata berketerangan (bacaan khusus dalam satu riwayat) → lembar "Keterangan bacaan".
 function openKetSheet(el) {
@@ -1901,7 +1971,8 @@ function openKetSheet(el) {
   // Kata yang dibahas = semua kata di ayat ini yang memuat entri yang sama, sesuai urutan teks.
   const wordsOf = (i) => scope.filter((x) => x.dataset.kt.split(',').map(Number).includes(i));
   const sh = wordSheetEl('Keterangan bacaan');
-  sh.innerHTML = `
+  const anchors = [el];
+  const html = `
     <div class="ws-head bd-head">
       <div class="bd-title"><b>Keterangan bacaan</b><small>${esc(nm)} ${s}:${a} · riwayat ${esc(RIW_NAME[riw])}</small></div>
       <button type="button" class="icon-btn" data-act="ws-close" aria-label="Tutup">${icon('close')}</button>
@@ -1911,7 +1982,7 @@ function openKetSheet(el) {
         const it = e[i];
         if (!it) return '';
         const ws = wordsOf(i);
-        ws.forEach((x) => x.classList.add('sel'));
+        ws.forEach((x) => { x.classList.add('sel'); anchors.push(x); });
         const shown = ws.map((x) => x.dataset.t || x.textContent).join(' ') || it[0];
         return `<div class="bd-row kt-row">
           <span class="bd-txt ${fontCls}" lang="ar" dir="rtl">${esc(shown)}</span>
@@ -1919,10 +1990,7 @@ function openKetSheet(el) {
         </div>`;
       }).join('')}
     </div>`;
-  sh.classList.add('beda');
-  sh.hidden = false;
-  bedaOpen = true;
-  document.body.classList.add('ws-open');
+  showBedaPop(sh, html, anchors, el);
 }
 
 // Bisa dari tampilan per ayat (.arab .w) atau per halaman (.frame .pw[data-w]).

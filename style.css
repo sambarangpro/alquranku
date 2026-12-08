@@ -326,6 +326,24 @@ body.has-bar { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .bd-glbl { font-size: 13px; font-weight: 600; display: flex; align-items: baseline; gap: 6px; padding: 4px 2px 0; }
 .bd-row.bd-j { margin-inline-start: 10px; }
 .bd-row.bd-j .bd-lbl { font-weight: 500; }
+/* Balon perbedaan/keterangan bacaan: menunjuk kata yang diketuk, di bawah atau di atas barisnya
+   (letak & lebar disetel placePop), jadi baris kata itu tidak tertutup. */
+.word-sheet.pop {
+  top: 0; left: 0; right: auto; bottom: auto; margin: 0; max-width: none;
+  display: flex; flex-direction: column; overflow: visible; padding: 0;
+  border: 1px solid color-mix(in srgb, var(--gold) 65%, var(--line)); border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.22);
+}
+.word-sheet.pop .pop-in { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px 12px; }
+.word-sheet.pop .ws-head { margin-bottom: 8px; }
+.word-sheet.pop .bd-txt { font-size: 26px; line-height: 1.8; }
+.pop-tail { display: none; }
+.word-sheet.pop .pop-tail {
+  display: block; position: absolute; left: var(--tail, 50%); width: 14px; height: 14px;
+  background: var(--surface); border: inherit; border-radius: 2px; transform: translateX(-50%) rotate(45deg);
+}
+.word-sheet.pop.down .pop-tail { top: -8px; border-right: 0; border-bottom: 0; }
+.word-sheet.pop.up .pop-tail { bottom: -8px; border-left: 0; border-top: 0; }
 .arab mark.qv { cursor: pointer; }
 .arab mark.qv.sel, .frame .pw.qv.sel { background: color-mix(in srgb, #b4232a 20%, transparent); border-radius: 4px; }
 
@@ -402,6 +420,19 @@ mark.qv { background: transparent; color: var(--qv-c); }
 .page-wrap.read { padding-top: calc(64px + env(safe-area-inset-top)); padding-bottom: 10px; }
 .mushaf { --pm: 4px; --paper: var(--bg); display: flex; justify-content: center; }
 @media (min-width: 700px) { .mushaf { --pm: 42px; } .mushaf.has-notes { --pm: 128px; } }
+/* Panah pindah halaman di samping halaman: komputer bermouse saja (HP & tablet cukup digeser). */
+.pg-arrow { display: none; }
+@media (min-width: 700px) and (hover: hover) and (pointer: fine) {
+  .pg-arrow {
+    display: grid; place-items: center; flex: none; align-self: center;
+    width: 44px; height: 44px; margin: 0 10px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--surface); color: var(--accent);
+    opacity: .7; transition: opacity .2s, background-color .2s;
+  }
+  .pg-arrow:hover, .pg-arrow:focus-visible { opacity: 1; background: var(--accent-soft); }
+  .pg-arrow.off { visibility: hidden; }
+  .pg-arrow svg { width: 22px; height: 22px; }
+}
 .mpage {
   --fw: 320px; --lh: 32px; --pg-fs: 14px;
   position: relative; width: fit-content; max-width: 100%;
@@ -611,10 +642,6 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
 .pg-notes { position: absolute; top: 0; bottom: 0; width: var(--pm); }
 .mushaf.odd .pg-notes { right: 0; }
 .mushaf.even .pg-notes { left: 0; }
-.pg-notes-title {
-  display: block; font-size: 9.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
-  color: #b4232a; text-align: center; padding-top: 12px;
-}
 .pn {
   position: absolute; left: 3px; right: 3px; direction: rtl; text-align: center;
   padding: 1px 2px; border-radius: 5px; line-height: 1.45; cursor: pointer;

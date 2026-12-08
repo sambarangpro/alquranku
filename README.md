@@ -10,7 +10,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Tanda perbedaan riwayat** (Pengaturan → "Tandai kata yang berbeda dengan riwayat lain", aktif
     bawaan): kata yang dibaca berbeda pada riwayat lain berwarna merah dan menyala pelan (cahaya merah
     di sekeliling huruf membesar lalu meredup, 2,4 detik), tanpa garis bawah dan tanpa nomor, seperti
-    mushaf cetak. Ketuk kata merah untuk lembar "Perbedaan bacaan". Bila perangkat memakai pengaturan
+    mushaf cetak. Ketuk kata merah untuk balon "Perbedaan bacaan". Bila perangkat memakai pengaturan
     "kurangi gerakan", cahayanya tetap menyala diam (tidak bergerak).
   - Di dalam kode, pilihan ini disimpan sebagai `riwayah`: `hafs`/`syubah` (tanpa tanda) atau
     `banding`/`bandingS` (Hafs/Syu'bah dengan tanda). Hafs tanpa tanda memakai teks equran.id;
@@ -44,9 +44,12 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     yang digeser ke kanan-kiri, urut dari kanan seperti arah mushaf; ketuk nomornya.
   - **Lompat ayat**: tahan sebuah ayat di halaman (atau "Pilih ayat" di dropdown surah) → deret nomor ayat
     surah itu (dengan nomor halamannya); ketuk untuk pindah, ayatnya disorot sebentar.
-  - Geser layar untuk pindah halaman; di komputer, tombol panah kiri/kanan.
+  - Geser layar untuk pindah halaman. Di komputer (bermouse, layar ≥ 700px) ada tombol panah bulat di
+    samping kiri-kanan halaman (kiri = halaman berikutnya, kanan = sebelumnya, searah mushaf), juga tombol
+    panah kiri/kanan di keyboard. HP & tablet sentuh tanpa tombol panah (cukup digeser).
   - Pada tanda perbedaan riwayat, bacaan riwayat lainnya ada di tepi luar halaman, sejajar dengan
-    barisnya (halaman ganjil di kanan, genap di kiri), tanpa nomor. Di HP (layar < 700px) tepi
+    barisnya (halaman ganjil di kanan, genap di kiri), tanpa nomor dan tanpa judul nama riwayat (nama
+    riwayat yang sedang dibaca sudah terlihat di saklar Hafs/Syu'bah). Di HP (layar < 700px) tepi
     halaman terlalu sempit, jadi catatan tepi tidak ditampilkan; bacaannya dilihat dengan mengetuk
     kata merah. Kata dalam catatan tepi tidak pernah dipotong di tengah kata.
   - Ukuran halaman tetap seperti mushaf cetak: selalu di tengah dengan proporsi tinggi:lebar 1,5,
@@ -57,8 +60,11 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat bilah alat atau
     di Pengaturan; cari `hal 50` untuk lompat ke halaman.
 - **Perbedaan bacaan**: saat tanda perbedaan riwayat aktif, ketuk kata bertanda (di bingkai halaman, di tampilan
-  per ayat, atau catatan tepinya di layar lebar) untuk membuka lembar yang menjajarkan bacaan Hafs dan Syu'bah
-  untuk kata/frasa itu; riwayat yang sedang tampil diberi label "yang tampil". Lembar ini sudah
+  per ayat, atau catatan tepinya di layar lebar) untuk membuka balon yang menjajarkan bacaan Hafs dan Syu'bah
+  untuk kata/frasa itu; riwayat yang sedang tampil diberi label "yang tampil". Balon menunjuk kata yang
+  diketuk dan diletakkan di bawah barisnya bila muat, kalau tidak di atasnya (mana yang lebih lega), jadi
+  baris kata itu tidak pernah tertutup; isinya bisa digulir bila ruangnya sempit, dan ikut bergeser saat
+  halaman per ayat digulir. Balon "Keterangan bacaan" (kata biru) bekerja sama. Balon ini sudah
   bisa menampilkan beberapa jalur (thuruq) Syu'bah, masing-masing satu baris dengan nama jalur dan
   keterangan. Saat ini aplikasi baru punya satu teks Syu'bah, jadi baru satu baris; data jalur lain
   diisi lewat fungsi `syubahReadings(s, a, teks)` di `app.js` setelah rujukannya pasti.
@@ -66,9 +72,9 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   tempat yang memang punya keterangan. Format `d["surah:ayat"] = [[kata, riwayat, keterangan, ke?], ...]`
   dengan `riwayat` = `"hafs"`, `"syubah"`, atau `"semua"`; kata dicocokkan dengan huruf dasar seperti
   panduan waqaf (berlaku untuk teks equran.id maupun KFGQPC), `ke` = kemunculan ke-berapa bila kata
-  berulang. Tampil dua cara: (1) di lembar "Perbedaan bacaan", di bawah bacaan riwayat yang bersangkutan;
+  berulang. Tampil dua cara: (1) di balon "Perbedaan bacaan", di bawah bacaan riwayat yang bersangkutan;
   (2) untuk bacaan khusus dalam satu riwayat (kata yang tidak berbeda antarriwayat), kata itu berwarna
-  biru dan menyala pelan (tanpa garis bawah); ketuk untuk membuka lembar "Keterangan bacaan". Isinya hanya
+  biru dan menyala pelan (tanpa garis bawah); ketuk untuk membuka balon "Keterangan bacaan". Isinya hanya
   dari rujukan yang pasti (guru/buku). Berkas ini dan `waqaf-panduan.json` disimpan cache-first di
   perangkat, jadi **setiap kali isinya berubah, naikkan nomor versinya** di `app.js`
   (`localURL('keterangan-bacaan.json', N)` / `localURL('waqaf-panduan.json', N)`).
