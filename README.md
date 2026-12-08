@@ -12,9 +12,9 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     mushaf cetak) dan di lembar "Perbedaan bacaan" saat kata bertanda diketuk
   - **Syu'bah + Hafs**: kebalikannya, teks Syu'bah dengan bacaan Hafs
   - Di tampilan per ayat tidak ada lagi kotak catatan di bawah ayat; cukup ketuk kata bertanda.
-  - Kata bertanda berwarna merah dan berkedip lambat (merah ⇄ warna teks, 2,8 detik), tanpa nomor
-    di dalam teks seperti mushaf cetak. Kedip mati sendiri bila perangkat memakai pengaturan
-    "kurangi gerakan".
+  - Kata bertanda berwarna merah dan menyala pelan (cahaya merah di sekeliling huruf membesar lalu
+    meredup, 2,4 detik), tanpa garis bawah dan tanpa nomor, seperti mushaf cetak. Bila perangkat
+    memakai pengaturan "kurangi gerakan", cahayanya tetap menyala diam (tidak bergerak).
   - **Syu'bah**: teks penuh riwayat Syu'bah
 - **Tampilan per halaman (Mushaf Madinah 15 baris, 604 halaman)**: baris per baris sama dengan
   mushaf cetak. Pada mode banding, kata bertanda ada di dalam bingkai dan bacaan riwayat lainnya
@@ -38,7 +38,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   panduan waqaf (berlaku untuk teks equran.id maupun KFGQPC), `ke` = kemunculan ke-berapa bila kata
   berulang. Tampil dua cara: (1) di lembar "Perbedaan bacaan", di bawah bacaan riwayat yang bersangkutan;
   (2) untuk bacaan khusus dalam satu riwayat (kata yang tidak berbeda antarriwayat), kata itu berwarna
-  biru bergaris titik dan berkedip lambat; ketuk untuk membuka lembar "Keterangan bacaan". Isinya hanya
+  biru dan menyala pelan (tanpa garis bawah); ketuk untuk membuka lembar "Keterangan bacaan". Isinya hanya
   dari rujukan yang pasti (guru/buku). Berkas ini dan `waqaf-panduan.json` disimpan cache-first di
   perangkat, jadi **setiap kali isinya berubah, naikkan nomor versinya** di `app.js`
   (`localURL('keterangan-bacaan.json', N)` / `localURL('waqaf-panduan.json', N)`).

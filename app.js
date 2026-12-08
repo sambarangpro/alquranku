@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v22'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v23'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -774,7 +774,7 @@ async function renderSurah(n, target, seq) {
   if (seq !== routeSeq) return;
   current = { n, data: d, riwayah: riw, syubah, kfHafs, beda };
   const ketHint = surahHasKet(n, syubah ? 'syubah' : 'hafs')
-    ? '<p class="hint riw-note">Kata <span class="kt-legend">bergaris biru</span> punya keterangan cara baca; ketuk untuk membacanya.</p>' : '';
+    ? '<p class="hint riw-note">Kata <span class="kt-legend">berwarna biru</span> punya keterangan cara baca; ketuk untuk membacanya.</p>' : '';
   let bedaCount = 0;
   if (beda) d.ayat.forEach((a) => { bedaCount += (beda[`${n}:${a.nomorAyat}`] || []).length; });
   document.title = `${d.namaLatin} — Al-Qur'anku`;
@@ -973,7 +973,7 @@ async function renderPage(p, seq, hafal = false) {
           cls += ' qv';
           // nomor catatan di halaman (bertambah di kata terakhir frasa) & indeksnya di data beda ayat ini
           qnAttr = ` data-qn="${noteN + 1}" data-qi="${qv.indexOf(q)}"`;
-          // Tanpa nomor di dalam bingkai (seperti mushaf cetak); kata merah berkedip lambat sebagai penanda.
+          // Tanpa nomor di dalam bingkai (seperti mushaf cetak); kata merah menyala pelan sebagai penanda.
           if (r === q[0] + q[1] - 1) {
             noteN++;
             notes.push({ line: li, n: noteN, text: q[2] });
@@ -1031,7 +1031,7 @@ async function renderPage(p, seq, hafal = false) {
       ? `${notes.length} kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat ${otherName};
         <span class="only-wide">bacaannya di tepi halaman, sejajar dengan barisnya. Ketuk kata bertanda atau bacaan di tepi untuk melihat perbedaannya.</span><span class="only-narrow">ketuk kata bertanda untuk melihat perbedaan bacaannya.</span>`
       : `Tidak ada perbedaan bacaan ${inner === 'syubah' ? 'Hafs' : "Syu'bah"} di halaman ini.`}</p>` : ''}
-    ${ketHere ? '<p class="hint pg-hint">Kata <span class="kt-legend">bergaris biru</span> punya keterangan cara baca; ketuk untuk membacanya.</p>' : ''}
+    ${ketHere ? '<p class="hint pg-hint">Kata <span class="kt-legend">berwarna biru</span> punya keterangan cara baca; ketuk untuk membacanya.</p>' : ''}
     <nav class="pg-nav">
       ${p < 604 ? `<a class="btn" href="${base}${p + 1}" aria-label="Halaman berikutnya">${icon('chev-left')} ${p + 1}</a>` : '<span></span>'}
       <label class="pg-go">Hal. <input id="pg-input" type="number" min="1" max="604" value="${p}" inputmode="numeric" aria-label="Lompat ke halaman"></label>

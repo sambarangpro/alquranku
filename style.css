@@ -335,35 +335,43 @@ body.has-bar { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   border-bottom: 1px solid var(--line);
 }
 
-/* Tanda perbedaan riwayat: merah, bergaris titik, dan berkedip lambat (merah ⇄ warna teks)
-   supaya pembaca tahu di situ ada bacaan riwayat lain. Tanpa nomor, seperti mushaf cetak. */
+/* Tanda perbedaan riwayat/jalur: merah dan menyala pelan (cahaya merah di sekeliling huruf membesar lalu
+   meredup), tanpa garis bawah dan tanpa nomor, seperti mushaf cetak, supaya mata pembaca tertuju ke situ. */
 :root { --qv-c: #b4232a; }
 :root[data-theme="dark"] { --qv-c: #ff8a80; }
 @media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --qv-c: #ff8a80; } }
-@keyframes qv-pulse {
-  0%, 100% { color: var(--qv-c); }
-  50% { color: color-mix(in srgb, var(--qv-c) 30%, var(--text)); }
+@keyframes qv-glow {
+  0%, 100% {
+    text-shadow: 0 0 .05em color-mix(in srgb, var(--qv-c) 30%, transparent),
+                 0 0 .2em color-mix(in srgb, var(--qv-c) 0%, transparent);
+  }
+  50% {
+    text-shadow: 0 0 .1em color-mix(in srgb, var(--qv-c) 90%, transparent),
+                 0 0 .55em color-mix(in srgb, var(--qv-c) 65%, transparent);
+  }
 }
-mark.qv {
-  background: transparent; color: var(--qv-c);
-  text-decoration: underline dotted var(--qv-c); text-underline-offset: .35em;
-}
-.arab mark.qv, .hint mark.qv { animation: qv-pulse 2.8s ease-in-out infinite; }
-/* Kata dengan keterangan cara baca (bacaan khusus dalam satu riwayat): biru bergaris titik, berkedip lambat.
+mark.qv { background: transparent; color: var(--qv-c); }
+.arab mark.qv, .hint mark.qv { animation: qv-glow 2.4s ease-in-out infinite; }
+/* Kata dengan keterangan cara baca (bacaan khusus dalam satu riwayat): biru dan menyala pelan, tanpa garis.
    Bila kata itu juga beda riwayat, tanda merah yang dipakai (keterangannya ada di lembar perbedaan). */
 :root { --kt-c: #1d4ed8; }
 :root[data-theme="dark"] { --kt-c: #93c5fd; }
 @media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --kt-c: #93c5fd; } }
-@keyframes kt-pulse {
-  0%, 100% { color: var(--kt-c); }
-  50% { color: color-mix(in srgb, var(--kt-c) 30%, var(--text)); }
+@keyframes kt-glow {
+  0%, 100% {
+    text-shadow: 0 0 .05em color-mix(in srgb, var(--kt-c) 30%, transparent),
+                 0 0 .2em color-mix(in srgb, var(--kt-c) 0%, transparent);
+  }
+  50% {
+    text-shadow: 0 0 .1em color-mix(in srgb, var(--kt-c) 90%, transparent),
+                 0 0 .55em color-mix(in srgb, var(--kt-c) 65%, transparent);
+  }
 }
-.arab .w.kt, .frame .pw.kt:not(.qv) {
-  color: var(--kt-c); text-decoration: underline dotted var(--kt-c); text-underline-offset: .3em;
-  cursor: pointer; animation: kt-pulse 2.8s ease-in-out infinite;
+.arab .w.kt, .frame .pw.kt:not(.qv), .kt-legend {
+  color: var(--kt-c); cursor: pointer; animation: kt-glow 2.4s ease-in-out infinite;
 }
-.arab mark.qv .w.kt { color: inherit; text-decoration: none; animation: none; }
-.kt-legend { color: var(--kt-c); text-decoration: underline dotted var(--kt-c); text-underline-offset: .3em; }
+.kt-legend { cursor: auto; }
+.arab mark.qv .w.kt { color: inherit; animation: none; }
 .arab .w.kt.sel, .frame .pw.kt.sel { background: color-mix(in srgb, var(--kt-c) 18%, transparent); border-radius: 4px; }
 .kt-row { --c: var(--kt-c); grid-template-columns: 1fr; }
 .kt-row .bd-txt { text-align: right; }
@@ -448,10 +456,7 @@ mark.qv {
 .frame .pw { position: relative; border-radius: 4px; }
 .frame .pw.end { color: var(--gold); }
 .frame .pw.hl { background: color-mix(in srgb, var(--gold) 28%, transparent); }
-.frame .pw.qv {
-  color: var(--qv-c); text-decoration: underline dotted var(--qv-c); text-underline-offset: .3em;
-  animation: qv-pulse 2.8s ease-in-out infinite;
-}
+.frame .pw.qv { color: var(--qv-c); animation: qv-glow 2.4s ease-in-out infinite; }
 /* Tanda waqaf/ibtida' pribadi: melayang di atas kata (tidak menyela teks), bernomor per ayat */
 .w.has-wb, .frame .pw.has-wb { position: relative; }
 /* Diletakkan di batas kata (celah antarkata), bukan di tengah kata, agar tidak menutupi huruf & harakat:
@@ -665,4 +670,7 @@ body.quiz-on { padding-bottom: 210px; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  /* Tanpa gerak: cahaya tanda tetap menyala diam supaya kata bertanda tetap menonjol. */
+  mark.qv, .frame .pw.qv { text-shadow: 0 0 .35em color-mix(in srgb, var(--qv-c) 55%, transparent); }
+  .arab .w.kt, .frame .pw.kt:not(.qv), .kt-legend { text-shadow: 0 0 .35em color-mix(in srgb, var(--kt-c) 55%, transparent); }
 }
