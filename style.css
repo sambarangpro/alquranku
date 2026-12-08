@@ -433,8 +433,10 @@ mark.qv { background: transparent; color: var(--qv-c); }
    kiri. Satu bilah atas untuk kedua halaman; tepi dalam (lipatan tengah) sempit. */
 .page-wrap.spread-on { max-width: none; }
 .mushaf.spread { --pin: 14px; }
-/* Lebar layar dibagi 2 halaman: tepi catatan & panah dirampingkan agar huruf tetap besar. */
-.mushaf.spread.has-notes { --pm: 100px; --pin: 44px; }
+/* Lebar layar dibagi 2 halaman: tepi catatan & panah dirampingkan agar huruf tetap besar. Tepi luar =
+   kolom tanda hizb (40px, menempel bingkai) + catatan riwayat (100px) — tanda hizb tetap di tepi luar
+   seperti mushaf cetak: halaman kanan di kanan, halaman kiri di kiri. */
+.mushaf.spread.has-notes { --pm: 140px; --pin: 14px; }
 .mushaf.spread .pg-arrow { margin: 0 4px; }
 /* HP dimiringkan (mode gulir): halaman selebar mungkin, tepi catatan dirampingkan. */
 .page-wrap.scroll-on .mushaf.has-notes { --pm: 100px; }
@@ -514,6 +516,10 @@ button.pill:hover { background: color-mix(in srgb, var(--accent) 16%, var(--acce
   /* Ada catatan riwayat di tepi luar: tanda pindah ke tepi dalam, menempel bingkai. */
   .mushaf.has-notes .mpage.odd .rm { right: auto; left: calc(var(--pin) - 40px); }
   .mushaf.has-notes .mpage.even .rm { left: auto; right: calc(var(--pin) - 40px); }
+  /* 2 halaman + catatan: tanda tetap di tepi luar, di kolom antara bingkai dan catatan. */
+  .mushaf.spread.has-notes .mpage.odd .rm { left: auto; right: calc(var(--pm) - 38px); }
+  .mushaf.spread.has-notes .mpage.even .rm { right: auto; left: calc(var(--pm) - 38px); }
+  .mushaf.spread.has-notes .pg-notes { width: calc(var(--pm) - 40px); }
 }
 .rm:hover, .rm:focus-visible { border-color: var(--accent); outline: none; }
 /* Dropdown nama surah & juz */

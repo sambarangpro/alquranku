@@ -24,7 +24,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
       603–604), apa pun nomor halaman yang dibuka. Satu bilah atas untuk kedua halaman (`Juz 3,
       Hizb 5–6` bila berbeda). Nomor halaman di bawah tiap halaman, garis lipatan tipis di tengah.
       Panah, geser, dan tombol panah keyboard pindah 2 halaman. Catatan riwayat tetap di tepi luar
-      tiap halaman (tepinya sedikit dirampingkan); tanda rub' pindah ke tepi dalam bila ada catatan.
+      tiap halaman. Tanda rub'/hizb juga tetap di tepi luar seperti mushaf cetak (halaman kanan di kanan,
+      halaman kiri di kiri), di kolom antara teks dan catatan riwayat.
       Pengaturan → "Halaman mushaf di layar lebar mendatar" → **1 halaman** untuk kembali ke satu halaman.
     - **HP dimiringkan** (layar mendatar yang pendek): tetap 1 halaman, tetapi **mode gulir layar
       penuh**. Halaman selebar layar dengan huruf besar, digulir ke bawah. Saat HP dimiringkan muncul
@@ -73,7 +74,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     `ربع الحزب ١`, `نصف الحزب ١`, `ثلاثة أرباع الحزب ١`, `الحزب ٢`, `الجزء ٢ الحزب ٣`. Di HP: tanda emas
     kecil di tepi luar (ukuran huruf Al-Qur'an tidak dikecilkan); ketuk untuk melihat tulisannya
     (mis. "Awal ½ Hizb 8 — نصف الحزب ٨"). Di layar lebar: tulisan lengkap bertumpuk dalam bingkai lonjong
-    di tepi luar (halaman ganjil kanan, genap kiri); bila catatan riwayat tampil, tanda pindah ke tepi dalam.
+    di tepi luar (halaman ganjil kanan, genap kiri). Bila catatan riwayat tampil: di tampilan 2 halaman
+    tanda tetap di tepi luar (di antara teks dan catatan); di tampilan 1 halaman tanda pindah ke sisi seberang catatan.
     Halaman 1 tanpa tanda (seperti mushaf cetak). Juga tampil di mode hafalan.
   - **Dropdown surah & juz**: ketuk nama surah → daftar 114 surah (nama Latin & Arab, jumlah ayat,
     halaman awal); ketuk `Juz …, Hizb …` → daftar 30 juz (ayat & halaman awalnya). Yang sedang dibaca
