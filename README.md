@@ -15,8 +15,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   mushaf cetak. Pada mode banding, kata bertanda ada di dalam bingkai dan bacaan riwayat lainnya
   di tepi luar halaman, sejajar dengan barisnya (halaman ganjil di kanan, genap di kiri).
   Di HP (layar < 700px) tepi halaman terlalu sempit, jadi tepi hanya memuat nomor bulat sejajar
-  barisnya dan bacaannya ditulis utuh di daftar bawah halaman. Kata dalam catatan tidak pernah
-  dipotong di tengah kata.
+  barisnya; bacaannya dilihat dengan mengetuk kata bertanda atau nomornya (lembar "Perbedaan
+  bacaan"). Kata dalam catatan tepi tidak pernah dipotong di tengah kata.
 - **Perbedaan bacaan**: pada mode banding, ketuk kata bertanda (di bingkai halaman, di tampilan
   per ayat, atau nomor catatannya) untuk membuka lembar yang menjajarkan bacaan Hafs dan Syu'bah
   untuk kata/frasa itu; riwayat yang sedang tampil diberi label "yang tampil". Lembar ini sudah
