@@ -8,8 +8,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 - Empat tampilan riwayat (ganti langsung di halaman surah):
   - **Hafs**: teks equran.id
   - **Hafs + Syu'bah**: teks Mushaf Madinah (KFGQPC Hafs) dengan kata yang dibaca berbeda pada
-    riwayat Syu'bah diberi tanda, dan bacaan Syu'bah di catatan tepi (seperti mushaf cetak)
-  - **Syu'bah + Hafs**: kebalikannya, teks Syu'bah dengan bacaan Hafs di catatan tepi
+    riwayat Syu'bah diberi tanda; bacaan Syu'bah ada di catatan tepi halaman mushaf (seperti
+    mushaf cetak) dan di lembar "Perbedaan bacaan" saat kata bertanda diketuk
+  - **Syu'bah + Hafs**: kebalikannya, teks Syu'bah dengan bacaan Hafs
+  - Di tampilan per ayat tidak ada lagi kotak catatan di bawah ayat; cukup ketuk kata bertanda.
+  - Kata bertanda berwarna merah dan berkedip lambat (merah ⇄ warna teks, 2,8 detik), tanpa nomor
+    di dalam teks seperti mushaf cetak. Kedip mati sendiri bila perangkat memakai pengaturan
+    "kurangi gerakan".
   - **Syu'bah**: teks penuh riwayat Syu'bah
 - **Tampilan per halaman (Mushaf Madinah 15 baris, 604 halaman)**: baris per baris sama dengan
   mushaf cetak. Pada mode banding, kata bertanda ada di dalam bingkai dan bacaan riwayat lainnya

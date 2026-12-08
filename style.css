@@ -335,32 +335,22 @@ body.has-bar { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   border-bottom: 1px solid var(--line);
 }
 
-/* Tanda perbedaan riwayat (gaya catatan tepi mushaf cetak) */
+/* Tanda perbedaan riwayat: merah, bergaris titik, dan berkedip lambat (merah ⇄ warna teks)
+   supaya pembaca tahu di situ ada bacaan riwayat lain. Tanpa nomor, seperti mushaf cetak. */
+:root { --qv-c: #b4232a; }
+:root[data-theme="dark"] { --qv-c: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --qv-c: #ff8a80; } }
+@keyframes qv-pulse {
+  0%, 100% { color: var(--qv-c); }
+  50% { color: color-mix(in srgb, var(--qv-c) 30%, var(--text)); }
+}
 mark.qv {
-  background: transparent; color: #b4232a;
-  text-decoration: underline dotted #b4232a; text-underline-offset: .35em;
+  background: transparent; color: var(--qv-c);
+  text-decoration: underline dotted var(--qv-c); text-underline-offset: .35em;
 }
-:root[data-theme="dark"] mark.qv { color: #ff8a80; text-decoration-color: #ff8a80; }
-@media (prefers-color-scheme: dark) { :root[data-theme="auto"] mark.qv { color: #ff8a80; text-decoration-color: #ff8a80; } }
-.arab sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: 11px; color: #b4232a; vertical-align: super; margin-inline: 1px; }
+.arab mark.qv, .hint mark.qv { animation: qv-pulse 2.8s ease-in-out infinite; }
 .arab-wrap { display: block; }
-.qv-notes {
-  margin: 4px 0 8px; padding: 8px 12px;
-  border-inline-start: 3px solid #b4232a; border-radius: 8px;
-  background: color-mix(in srgb, #b4232a 7%, transparent);
-}
-.qv-title { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #b4232a; }
-.qv-notes p { margin: 2px 0; display: flex; align-items: baseline; gap: 6px; justify-content: flex-end; flex-direction: row-reverse; }
-.qv-notes .kfgqpc, .qv-notes .kf-hafs { font-size: calc(var(--arab-size) * .72); line-height: 1.9; }
-.qv-notes sup.qv-n { font-size: 11px; color: #b4232a; font-weight: 600; }
-/* Layar lebar: catatan di tepi kiri ayat, seperti hamisy mushaf. */
-@media (min-width: 900px) {
-  .wrap { max-width: 920px; }
-  .ayat.has-qv .arab-wrap { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: start; }
-  .ayat.has-qv .qv-notes { grid-column: 1; grid-row: 1; margin-top: 14px; }
-  .ayat.has-qv .arab { grid-column: 2; grid-row: 1; }
-  .qv-notes p { flex-direction: row-reverse; justify-content: flex-start; }
-}
+@media (min-width: 900px) { .wrap { max-width: 920px; } }
 
 .seg {
   display: inline-flex; gap: 4px; padding: 4px; margin: 0 auto 4px;
@@ -439,10 +429,10 @@ mark.qv {
 .frame .pw { position: relative; border-radius: 4px; }
 .frame .pw.end { color: var(--gold); }
 .frame .pw.hl { background: color-mix(in srgb, var(--gold) 28%, transparent); }
-.frame .pw.qv { color: #b4232a; text-decoration: underline dotted #b4232a; text-underline-offset: .3em; }
-:root[data-theme="dark"] .frame .pw.qv { color: #ff8a80; text-decoration-color: #ff8a80; }
-@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .frame .pw.qv { color: #ff8a80; text-decoration-color: #ff8a80; } }
-.frame sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: max(9px, .38em); color: #b4232a; vertical-align: super; margin-inline-start: 1px; }
+.frame .pw.qv {
+  color: var(--qv-c); text-decoration: underline dotted var(--qv-c); text-underline-offset: .3em;
+  animation: qv-pulse 2.8s ease-in-out infinite;
+}
 /* Tanda waqaf/ibtida' pribadi: melayang di atas kata (tidak menyela teks), bernomor per ayat */
 .w.has-wb, .frame .pw.has-wb { position: relative; }
 /* Diletakkan di batas kata (celah antarkata), bukan di tengah kata, agar tidak menutupi huruf & harakat:

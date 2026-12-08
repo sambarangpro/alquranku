@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v19'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v20'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -19,8 +19,9 @@ const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّ
 // Riwayat bacaan. Hafs dari equran.id; Syu'bah dari data resmi
 // Mujamma' Malik Fahd (KFGQPC Uthmanic Shouba v0.8) di syubah.json.
 // Mode "banding": teks Hafs Mushaf Madinah (KFGQPC) dengan kata yang berbeda
-// pada riwayat Syu'bah ditandai, dan bacaan Syu'bah ditulis di catatan tepi.
-// Mode "bandingS": kebalikannya, teks Syu'bah dengan bacaan Hafs di catatan tepi.
+// pada riwayat Syu'bah ditandai; bacaan Syu'bah ada di catatan tepi halaman mushaf dan di lembar
+// "Perbedaan bacaan" (ketuk kata bertanda).
+// Mode "bandingS": kebalikannya, teks Syu'bah dengan bacaan Hafs.
 const RIWAYAH = {
   hafs: "Hafs 'an 'Ashim",
   banding: "Hafs + tanda Syu'bah",
@@ -617,7 +618,6 @@ function renderArab(text, qv, wb, gd = null) {
   let raw = -1;
   let wi = -1;
   let closeAt = -1;
-  let closeN = 0;
   let html = '';
   for (const p of parts) {
     if (p === ' ' || p === ' ') { html += p === ' ' ? ' ' : '&nbsp;'; continue; }
@@ -626,12 +626,12 @@ function renderArab(text, qv, wb, gd = null) {
     const isW = isWordTok(p);
     if (isW) wi++;
     const st = starts.get(raw);
-    if (st) { html += `<mark class="qv" data-n="${st.n}">`; closeAt = raw + st.len - 1; closeN = st.n; }
+    if (st) { html += `<mark class="qv" data-n="${st.n}">`; closeAt = raw + st.len - 1; }
     const bd = isW ? badges.get(wi) : '';
     html += isW
       ? `<span class="w${bd ? ' has-wb' : ''}" data-w="${wi}" data-t="${esc(p)}">${esc(p)}${bd || ''}</span>`
       : esc(p);
-    if (raw === closeAt) { html += `</mark><sup class="qv-n">${closeN}</sup>`; closeAt = -1; }
+    if (raw === closeAt) { html += '</mark>'; closeAt = -1; }
   }
   return html;
 }
@@ -642,7 +642,6 @@ function ayatHTML(n, a) {
   const syb = current && current.syubah;
   const kf = current && current.kfHafs;
   const qv = current && current.beda ? current.beda[`${n}:${no}`] : null;
-  const noteIsHafs = current && current.riwayah === 'bandingS';
   const text = arabText(n, a);
   const wb = wbFor(n, no, text);
   const gd = pdFor(n, no, text);
@@ -653,11 +652,8 @@ function ayatHTML(n, a) {
   else arab = `${body} <span class="end">﴿${arabDigits(no)}﴾</span>`;
   const wbWarn = wb.rec && !wb.ok
     ? '<p class="hint wb-warn">Tanda waqaf/ibtida\' ayat ini dibuat di tampilan riwayat lain (susunan kata berbeda), jadi tidak ditampilkan di sini.</p>' : '';
-  const notes = qv ? `
-      <aside class="qv-notes" aria-label="Bacaan riwayat ${noteIsHafs ? 'Hafs' : "Syu'bah"}">
-        <span class="qv-title">${noteIsHafs ? 'Hafs' : "Syu'bah"}</span>
-        ${qv.map((it, k) => `<p><sup class="qv-n">${k + 1}</sup> <span class="${noteIsHafs ? 'kf-hafs' : 'kfgqpc'}" lang="ar" dir="rtl">${esc(it[2])}</span></p>`).join('')}
-      </aside>` : '';
+  // Bacaan riwayat lain tidak lagi ditulis di bawah ayat; dilihat lewat lembar "Perbedaan bacaan"
+  // (ketuk kata bertanda).
   return `
     <article class="ayat${qv ? ' has-qv' : ''}${(wb.ok && wb.rec) || gd ? ' has-wbm' : ''}" id="a${no}" data-ayat="${no}">
       <div class="ayat-bar">
@@ -668,7 +664,7 @@ function ayatHTML(n, a) {
         </div>
       </div>
       <div class="arab-wrap">
-        <p class="arab" lang="ar" dir="rtl">${arab}</p>${notes}
+        <p class="arab" lang="ar" dir="rtl">${arab}</p>
       </div>${wbWarn}
       ${syb ? '' : `<p class="latin">${esc(a.teksLatin)}</p>`}
       <p class="trans">${esc(a.teksIndonesia)}</p>
@@ -744,11 +740,11 @@ async function renderSurah(n, target, seq) {
       <p class="muted">${esc(d.arti)} · ${esc(d.tempatTurun)} · ${d.jumlahAyat} ayat</p>
       <div class="seg riw-seg" role="group" aria-label="Riwayat bacaan">${riwButtons(riw)}</div>
       ${syubah ? `<p class="hint riw-note">Teks Arab riwayat Syu'bah dari Mujamma' Malik Fahd (KFGQPC).
-        ${isS ? (bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Hafs; bacaannya ada di catatan tepi. Ketuk kata bertanda untuk melihat perbedaannya.`
+        ${isS ? (bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Hafs; ketuk kata bertanda untuk melihat perbedaan bacaannya.`
           : 'Tidak ada perbedaan bacaan Hafs di surah ini.') : ''}
         Terjemahan Kemenag mengikuti riwayat Hafs; teks Latin tidak ditampilkan.</p>` : ''}
       ${kfHafs ? `<p class="hint riw-note">Teks Hafs Mushaf Madinah (KFGQPC).
-        ${bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Syu'bah; bacaannya ada di catatan tepi. Ketuk kata bertanda untuk melihat perbedaannya.`
+        ${bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Syu'bah; ketuk kata bertanda untuk melihat perbedaan bacaannya.`
           : "Tidak ada perbedaan bacaan Syu'bah di surah ini."}
         Tanda dihitung otomatis dari perbandingan teks resmi Hafs &amp; Syu'bah.</p>` : ''}
       <details class="info">
@@ -917,10 +913,10 @@ async function renderPage(p, seq, hafal = false) {
           cls += ' qv';
           // nomor catatan di halaman (bertambah di kata terakhir frasa) & indeksnya di data beda ayat ini
           qnAttr = ` data-qn="${noteN + 1}" data-qi="${qv.indexOf(q)}"`;
+          // Tanpa nomor di dalam bingkai (seperti mushaf cetak); kata merah berkedip lambat sebagai penanda.
           if (r === q[0] + q[1] - 1) {
             noteN++;
             notes.push({ line: li, n: noteN, text: q[2] });
-            sup += `<sup class="qv-n">${noteN}</sup>`;
           }
         }
         out += `<span class="${cls}" data-k="${s}:${a}"${wAttr}${qnAttr}>${esc(t)}${sup}</span>`;
