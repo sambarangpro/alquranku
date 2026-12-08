@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v34'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v35'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -1039,9 +1039,18 @@ function notePageMode(mode) {
 
 // Isi satu halaman mushaf (bingkai 15 baris) beserta datanya. ctx dipakai bersama oleh halaman-halaman
 // yang tampil, jadi nomor catatan riwayat dan urutan kata hafalan bersambung antarhalaman.
+// Baris rata tengah di Mushaf Madinah cetak: halaman 1–2 seluruhnya, dan baris-baris pendek di bagian
+// akhir surah berikut (halaman → nomor baris). Semua baris lain rata kanan-kiri. Daftar ini hasil ukur lebar
+// baris pada font halaman cetak KFGQPC (QCF4): 8.591 baris selebar penuh (95–105%), hanya baris-baris
+// ini yang jauh lebih pendek (50–89%).
+const CENTER_LINES = {
+  255: [2], 528: [9], 534: [6], 545: [6], 586: [1], 593: [2], 594: [5], 600: [10],
+  602: [5, 11, 15], 603: [10, 15], 604: [4, 9, 14, 15],
+};
 function buildPage(p, ctx) {
   const { L, T, beda, hafal } = ctx;
   const rows = L.p[p - 1];
+  const centerAt = CENTER_LINES[p] || [];
   let first = null;
   const surahsHere = [];
   const notes = []; // { line, n, text }
@@ -1104,7 +1113,8 @@ function buildPage(p, ctx) {
       }
       if (to === toks.length - 1) out += `<span class="pw end" data-k="${s}:${a}">${kfgqpcMark(a)}</span>`;
     }
-    return `<div class="ln txt">${out}</div>`;
+    const center = p <= 2 || centerAt.includes(li + 1);
+    return `<div class="ln txt${center ? ' center' : ''}">${out}</div>`;
   }).join('');
 
   if (!first) { // halaman tanpa ayat (tidak terjadi pada data resmi)
@@ -1146,7 +1156,7 @@ function pageHTML(pg, ctx, bar) {
   return `
       <div class="mpage ${pg.p % 2 ? 'odd' : 'even'}" data-p="${pg.p}" style="--rows:${pg.rows}">
         ${bar}
-        <div class="frame ${fontCls} ${pg.p <= 2 ? 'opening' : ''}" lang="ar" dir="rtl">${pg.html}</div>
+        <div class="frame ${fontCls}" lang="ar" dir="rtl">${pg.html}</div>
         <div class="pg-foot">
           <button type="button" class="pill pg-pill" data-act="pg-strip" title="Ketuk atau tahan untuk memilih halaman"
             aria-label="Halaman ${pg.p}. Ketuk atau tahan untuk memilih halaman">Hal. ${pg.p}<span class="sep" aria-hidden="true"></span><span lang="ar" aria-hidden="true">${arabDigits(pg.p)}</span></button>
@@ -1351,13 +1361,11 @@ function fitPage() {
     m.style.setProperty('--lh', lh.toFixed(2) + 'px');
     m.style.setProperty('--pg-fs', fs.toFixed(2) + 'px');
   });
-  frames.forEach((f, j) => {
-    const opening = f.classList.contains('opening');
-    lines[j].forEach((l, i) => {
-      if (ems[j][i] * fs > fw) l.style.fontSize = (fw / ems[j][i]).toFixed(2) + 'px';
-      l.classList.toggle('center', opening || ems[j][i] * fs < fw * 0.6);
-    });
-  });
+  // Rata kanan-kiri/tengah sudah ditentukan saat halaman dibuat (CENTER_LINES); di sini hanya baris
+  // yang kepanjangan dikecilkan agar muat.
+  lines.forEach((ls, j) => ls.forEach((l, i) => {
+    if (ems[j][i] * fs > fw) l.style.fontSize = (fw / ems[j][i]).toFixed(2) + 'px';
+  }));
   // Nama surah panjang di layar sempit: tanpa nomor surah agar tidak terpotong.
   // (Beberapa surah di kepala halaman juz 30: tanpa nomor, lalu nama pertama + jumlah sisanya, lalu
   // nama pertama + "…". Daftar lengkapnya tetap terlihat di dropdown surah.)

@@ -98,6 +98,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     kata merah. Kata dalam catatan tepi tidak pernah dipotong di tengah kata.
   - Ukuran halaman tetap seperti mushaf cetak: selalu di tengah dengan proporsi tinggi:lebar 1,5,
     15 baris sama tinggi, dan ukuran huruf sama di semua halaman (lebar baris standar 18,5 em, diukur dari data).
+    Semua baris **rata kanan-kiri** seperti mushaf cetak. Yang rata tengah hanya baris yang juga rata tengah di
+    cetakannya: halaman 1–2 dan 17 baris pendek di bagian akhir surah (lihat `CENTER_LINES` di bagian data di bawah).
     Di HP (layar < 700px) tinggi halaman menyesuaikan tinggi layar supaya tidak ada ruang kosong
     di bawah: jarak antarbaris direnggangkan (paling panjang 1,85 × lebar) atau dirapatkan di HP
     pendek (paling pendek 1,3 × lebar), dengan ukuran huruf tetap. Mode hafalan tidak berubah.
@@ -176,6 +178,11 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   diverifikasi: halaman serta baris awal/akhir **semua 6.236 ayat** sama dengan kolom
   `page`/`line_start`/`line_end` resmi KFGQPC Hafs v18 dan Shouba v0.8 (kedua riwayat sama tata letaknya).
   Pemisahan kata yang beda antar-sumber (15:7, 27:20, 36:22, 37:17, 41:51) disejajarkan per huruf.
+- **Baris rata tengah** (`CENTER_LINES` di `app.js`): diukur dari lebar baris pada font halaman cetak
+  KFGQPC di paket quran-qcf4. Dari 8.621 baris ayat, 8.591 baris selebar penuh (95–105% lebar baris).
+  Yang jauh lebih pendek (50–89%) hanya 30 baris: 13 baris di halaman 1–2 dan 17 baris di bagian akhir surah:
+  hal. 255:2, 528:9, 534:6, 545:6, 586:1, 593:2, 594:5, 600:10, 602:5/11/15, 603:10/15 dan 604:4/9/14/15.
+  Semua baris lain dibuat rata kanan-kiri.
 - **Tanda perbedaan Hafs** (`beda-hafs.json`): kebalikan `beda-syubah.json`, untuk mode Syu'bah + Hafs.
 - **Juz & hizb** (`JUZ_START`, `HIZB_START` di `app.js`): 30 juz, 60 hizb (1 juz = 2 hizb). Awal hizb dari
   metadata [Tanzil](https://tanzil.net/docs/quran_metadata) (CC BY 3.0), lalu dicocokkan dengan tanda ۞
