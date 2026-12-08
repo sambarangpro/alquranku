@@ -23,13 +23,17 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Bilah atas yang selalu tampil: nama surah · saklar Hafs/Syu'bah · juz & hizb (`Juz 4, Hizb 8`).
     Di HP sempit, nama surah yang panjang ditampilkan tanpa nomor surah agar tidak terpotong.
     Di bawah: nomor halaman (`Hal. 77 | ٧٧`).
+  - **Dropdown surah & juz**: ketuk nama surah → daftar 114 surah (nama Latin & Arab, jumlah ayat,
+    halaman awal); ketuk `Juz …, Hizb …` → daftar 30 juz (ayat & halaman awalnya). Yang sedang dibaca
+    disorot. Ketuk salah satu untuk pindah ke halaman awalnya; ayat awalnya disorot sebentar. Dropdown
+    surah juga punya tombol "Pilih ayat" (deret nomor ayat). Berlaku juga di mode hafalan.
   - Bilah alat (kembali, tandai waqaf/ibtida', hafalan, per ayat, pengaturan) **tersembunyi**; muncul
     saat halaman diketuk, hilang lagi saat diketuk ulang atau saat pindah halaman. Selalu tampil
     selama mode tandai aktif. Di atas bilah nama surah · riwayat · juz selalu disisakan ruang setinggi
     bilah alat, jadi saat bilah alat muncul tidak ada yang tertutup.
   - **Lompat halaman**: ketuk atau tahan nomor halaman → deret nomor halaman 1–604 (dengan nama surah)
     yang digeser ke kanan-kiri, urut dari kanan seperti arah mushaf; ketuk nomornya.
-  - **Lompat ayat**: tahan sebuah ayat di halaman (atau ketuk nama surah di atas) → deret nomor ayat
+  - **Lompat ayat**: tahan sebuah ayat di halaman (atau "Pilih ayat" di dropdown surah) → deret nomor ayat
     surah itu (dengan nomor halamannya); ketuk untuk pindah, ayatnya disorot sebentar.
   - Geser layar untuk pindah halaman; di komputer, tombol panah kiri/kanan.
   - Pada tanda perbedaan riwayat, bacaan riwayat lainnya ada di tepi luar halaman, sejajar dengan

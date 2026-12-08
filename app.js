@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v26'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v27'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -1040,10 +1040,12 @@ async function renderPage(p, seq, hafal = false) {
       ${notes.map((x) => `<div class="pn" data-line="${x.line}" data-n="${x.n}" data-act="pn-show" title="Bacaan ${otherName} — ketuk untuk perbandingan"><span class="pn-t ${noteCls}" lang="ar" dir="rtl">${noteWords(x.text)}</span></div>`).join('')}
     </aside>` : '';
   // Bilah atas yang selalu tampil (bersih, tanpa tombol alat): nama surah · saklar riwayat · juz.
-  // Ketuk nama surah (atau tahan sebuah ayat) untuk memilih ayat; ketuk/tahan nomor halaman untuk memilih halaman.
+  // Ketuk nama surah / juz → dropdown daftar surah / juz. Tahan sebuah ayat untuk memilih ayat;
+  // ketuk/tahan nomor halaman untuk memilih halaman.
   const su1 = nameOf(first[0]);
   const surahShort = su1 ? su1.namaLatin : `Surah ${first[0]}`;
   const surahLbl = `${first[0]}. ${surahShort}`;
+  const juzLbl = `Juz ${juz}, Hizb ${hizb}`;
   $('#reader').innerHTML = `
     ${hafal ? `
     <div class="seg hf-seg" role="group" aria-label="Tingkat kesulitan">
@@ -1053,10 +1055,11 @@ async function renderPage(p, seq, hafal = false) {
     <div class="mushaf ${odd ? 'odd' : 'even'} ${withNotes ? 'has-notes' : ''} ${hafal ? 'hafal' : ''}" style="--rows:${rows.length}">
       <div class="mpage">
         <div class="pg-bar">
-          ${hafal ? `<span class="pill pg-surah" data-full="${esc(surahLbl)}" data-short="${esc(surahShort)}">${esc(surahLbl)}</span><span></span>`
-            : `<button type="button" class="pill pg-surah" data-act="ayat-strip" data-s="${first[0]}" data-full="${esc(surahLbl)}" data-short="${esc(surahShort)}" title="Pilih ayat" aria-label="${esc(surahLbl)} — pilih ayat">${esc(surahLbl)}</button>
-          <div class="seg riw-sw" role="group" aria-label="Riwayat bacaan">${riwSwitch(riw)}</div>`}
-          <span class="pill pg-juz">Juz ${juz}, Hizb ${hizb}</span>
+          <button type="button" class="pill pg-surah dd-btn" data-act="dd" data-v="surah" aria-haspopup="true" aria-expanded="false"
+            data-full="${esc(surahLbl)}" data-short="${esc(surahShort)}" title="Pilih surah" aria-label="${esc(surahLbl)} — pilih surah">${esc(surahLbl)}</button>
+          ${hafal ? '<span></span>' : `<div class="seg riw-sw" role="group" aria-label="Riwayat bacaan">${riwSwitch(riw)}</div>`}
+          <button type="button" class="pill pg-juz dd-btn" data-act="dd" data-v="juz" aria-haspopup="true" aria-expanded="false"
+            title="Pilih juz" aria-label="${juzLbl} — pilih juz">${juzLbl}</button>
         </div>
         <div class="frame ${fontCls} ${p <= 2 ? 'opening' : ''}" lang="ar" dir="rtl">${html}</div>
         <div class="pg-foot">
@@ -1220,7 +1223,7 @@ function toggleChrome(force) {
 
 /* ---------------- Lompat halaman / ayat lewat deret geser ----------------
    Ketuk atau tahan nomor halaman di bawah: deret nomor halaman 1–604 yang digeser ke kanan-kiri.
-   Tahan sebuah ayat (atau ketuk nama surah di atas): deret nomor ayat surah itu.
+   Tahan sebuah ayat (atau "Pilih ayat" di dropdown surah): deret nomor ayat surah itu.
    Urutan deret dari kanan ke kiri, searah halaman mushaf. */
 let navOpen = false;
 function closeNavSheet() {
@@ -1303,6 +1306,71 @@ function goAyat(s, a) {
   location.hash = `#/hal/${p}`;
 }
 
+/* ---------------- Dropdown nama surah & juz di bilah atas ----------------
+   Ketuk nama surah → daftar 114 surah; ketuk "Juz …, Hizb …" → daftar 30 juz. Ketuk salah satu untuk
+   pindah ke halaman awalnya (ayat awalnya disorot sebentar). Ketuk di luar, Esc, atau ketuk ulang = tutup. */
+function closeDD() {
+  const m = $('.dd-menu');
+  if (!m) return false;
+  m.remove();
+  $$('.pg-bar .dd-btn[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  return true;
+}
+const ddItem = (n, title, sub, ar, p, k, cur) => `
+  <button type="button" class="dd-it${cur ? ' cur' : ''}" data-act="dd-go" data-p="${p || ''}" data-k="${k}"${cur ? ' aria-current="true"' : ''}>
+    <span class="dd-n">${n}</span><span class="dd-l"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${ar ? `<span class="dd-ar" lang="ar" dir="rtl">${esc(ar)}</span>` : ''}
+  </button>`;
+function openDD(kind, btn) {
+  const open = $('.dd-menu');
+  const same = open && open.dataset.kind === kind;
+  closeDD();
+  if (same || !pageCur) return;
+  const L = layoutMem[pageCur.inner];
+  const bar = btn.closest('.pg-bar');
+  if (!L || !bar) return;
+  const pgOf = (s, a) => L.where.get(`${s}:${a}`);
+  const [fs, fa] = pageCur.first;
+  const latin = (s) => { const su = pageCur.nameOf(s); return su ? su.namaLatin : `Surah ${s}`; };
+  let head = '';
+  let items;
+  if (kind === 'surah') {
+    items = Array.from({ length: 114 }, (_, i) => {
+      const s = i + 1;
+      const su = pageCur.nameOf(s);
+      return ddItem(s, latin(s), `${su ? `${su.jumlahAyat} ayat · ` : ''}hal. ${pgOf(s, 1) || '–'}`, su ? su.nama : '', pgOf(s, 1), `${s}:1`, s === fs);
+    }).join('');
+    if (!pageCur.hafal) head = `<button type="button" class="dd-head" data-act="ayat-strip" data-s="${fs}">${icon('list')}<span>Pilih ayat — ${esc(latin(fs))}</span></button>`;
+  } else {
+    const cur = juzOf(fs, fa);
+    items = JUZ_START.map(([s, a], i) => ddItem(i + 1, `Juz ${i + 1}`, `${latin(s)} ${a} · hal. ${pgOf(s, a) || '–'}`, '', pgOf(s, a), `${s}:${a}`, i + 1 === cur)).join('');
+  }
+  const m = document.createElement('div');
+  m.className = `dd-menu dd-${kind}`;
+  m.dataset.kind = kind;
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-label', kind === 'surah' ? 'Pilih surah' : 'Pilih juz');
+  m.innerHTML = `${head}<div class="dd-list">${items}</div>`;
+  bar.appendChild(m);
+  btn.setAttribute('aria-expanded', 'true');
+  // Jangan sampai melewati bawah layar.
+  const top = m.getBoundingClientRect().top;
+  m.style.maxHeight = `${Math.max(220, Math.min(window.innerHeight * 0.7, 520, window.innerHeight - top - 12))}px`;
+  const list = $('.dd-list', m);
+  const c = $('.dd-it.cur', m);
+  if (c) {
+    list.scrollTop = c.offsetTop - (list.clientHeight - c.offsetHeight) / 2;
+    c.focus({ preventScroll: true });
+  }
+}
+function ddGo(p, k) {
+  closeDD();
+  if (!p || !pageCur) return;
+  const hafal = pageCur.hafal;
+  if (p === pageCur.p) { if (!hafal) flashAyat(k); return; }
+  if (!hafal) pageFocus = k;
+  location.hash = `${hafal ? '#/hafalan/' : '#/hal/'}${p}`;
+}
+
 // Tahan (±0,45 detik) untuk membuka deret: di nomor halaman atau di kata/ayat dalam halaman.
 let lpTimer = null, lpXY = null, lpFired = false;
 document.addEventListener('pointerdown', (e) => {
@@ -1344,7 +1412,7 @@ let touchX = null, touchY = null;
 document.addEventListener('touchstart', (e) => {
   // Mode hafalan: geser dimatikan agar tidak pindah halaman tanpa sengaja.
   // Menggeser deret nomor atau lembar di bawah tidak ikut memindah halaman.
-  if (!pageCur || pageCur.hafal || e.touches.length !== 1 || e.target.closest('#nav-sheet, #word-sheet')) { touchX = null; return; }
+  if (!pageCur || pageCur.hafal || e.touches.length !== 1 || e.target.closest('#nav-sheet, #word-sheet, .dd-menu')) { touchX = null; return; }
   touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
 }, { passive: true });
 document.addEventListener('touchend', (e) => {
@@ -1358,6 +1426,12 @@ document.addEventListener('touchend', (e) => {
 }, { passive: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && navOpen) { closeNavSheet(); return; }
+  if (e.key === 'Escape' && $('.dd-menu')) {
+    const b = $('.pg-bar .dd-btn[aria-expanded="true"]');
+    closeDD();
+    if (b) b.focus();
+    return;
+  }
   if (e.key === 'Escape' && !$('#word-sheet[hidden]') && $('#word-sheet')) { closeWordSheet(); return; }
   if (!pageCur || e.target.closest('input, select, textarea') || $('dialog[open]')) return;
   if (pageCur.hafal) {
@@ -2131,6 +2205,8 @@ async function importBackup(e) {
 document.addEventListener('click', (e) => {
   // Deret halaman/ayat terbuka: ketuk di luarnya hanya menutup deret.
   if (navOpen && !e.target.closest('#nav-sheet')) { closeNavSheet(); return; }
+  // Dropdown surah/juz terbuka: ketuk di luarnya hanya menutup dropdown.
+  if ($('.dd-menu') && !e.target.closest('.dd-menu, .dd-btn')) { closeDD(); return; }
   if (markMode && (current || (pageCur && !pageCur.hafal))) {
     const w = e.target.closest(current ? '.arab .w' : '.frame .pw[data-w]');
     if (w) { openWordSheet(w); return; }
@@ -2187,7 +2263,9 @@ document.addEventListener('click', (e) => {
       break;
     case 'pn-show': openBedaSheet(btn); break;
     case 'pg-strip': openPageStrip(); break;
-    case 'ayat-strip': openAyatStrip(+btn.dataset.s); break;
+    case 'ayat-strip': closeDD(); openAyatStrip(+btn.dataset.s); break;
+    case 'dd': openDD(btn.dataset.v, btn); break;
+    case 'dd-go': ddGo(+btn.dataset.p, btn.dataset.k); break;
     case 'ayat-go': goAyat(+btn.dataset.s, +btn.dataset.a); break;
     case 'nav-close': closeNavSheet(); break;
     case 'view-page': if (markMode) setMarkMode(false); switchView('halaman'); break;
