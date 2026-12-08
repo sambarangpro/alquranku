@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v40'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v41'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -66,6 +66,17 @@ const SH_FRAMES = {
   polos: 'Pita polos bergaris ganda',
   garis: 'Garis hias kiri-kanan',
 };
+
+// Banner nama surah di halaman mushaf: jumlah ayat (kanan) dan tempat turun (kiri, ikon Ka'bah = Makkiyah,
+// kubah hijau Masjid Nabawi = Madaniyah). Tempat turun dari data equran.id (Kemenag RI), sama dengan yang
+// tampil di daftar surah; jumlah ayat = jumlah ayat teks KFGQPC (hitungan Kufi, Hafs & Syu'bah sama).
+const SURAH_PLACE = 'KDDDDKKDDKKKDKKKKKKKKDKDKKKKKKKKDKKKKKKKKKKKKKDDDKKKKKDKDDDDDDDDDDKKKKKKKKKDKKKKKKKKKKKKKKKKKKKKKDDKKKKKKKKKKDKKDD'; // K = Makkiyah, D = Madaniyah (surah 1..114)
+const SURAH_AYAT = (
+  '7 286 200 176 120 165 206 75 129 109 123 111 43 52 99 128 111 110 98 135 112 78 118 64 77 227 93 ' +
+  '88 69 60 34 30 73 54 45 83 182 88 75 85 54 53 89 59 37 35 38 29 18 45 60 49 62 55 78 96 29 22 24 ' +
+  '13 14 11 11 18 12 12 30 52 52 44 28 28 20 56 40 31 50 40 46 42 29 19 36 25 22 17 19 26 30 20 15 ' +
+  '21 11 8 8 19 5 8 8 11 11 8 3 9 5 4 7 3 6 3 5 4 5 6'
+).split(' ').map(Number);
 
 // Awal setiap juz [surah, ayat] — pembagian standar Mushaf Madinah.
 // (Juz 7 dimulai di Al-Ma'idah 82, sesuai tanda ۞ di teks resmi KFGQPC.)
@@ -1433,12 +1444,28 @@ function fitPage() {
 // Nama surah di kepala surah (s = nomor surah, nm = nama Arab untuk pembaca layar & cadangan).
 // .sh-q: ligatur font QUL ("surah-icon surah003" → سورة آل عمران). .sh-a: teks Arab biasa, hanya
 // dipakai bila font QUL gagal dimuat (kelas sh-fallback di <html>).
+// Ikon tempat turun di banner: Ka'bah (Makkiyah) dan kubah hijau Masjid Nabawi (Madaniyah).
+const SH_ICONS = {
+  K: '<svg class="sh-ic kaaba" viewBox="0 0 24 24" aria-hidden="true"><path class="k-top" d="M12 3 21 7 12 11 3 7Z"/>'
+    + '<path class="k-l" d="M3 7 12 11V21L3 17Z"/><path class="k-r" d="M12 11 21 7V17L12 21Z"/>'
+    + '<path class="k-band" d="M3 9.4 12 13.4V15L3 11ZM12 13.4 21 9.4V11L12 15Z"/><path class="k-door" d="M15.2 15.6 17.6 14.5V18.2L15.2 19.3Z"/></svg>',
+  D: '<svg class="sh-ic kubah" viewBox="0 0 24 24" aria-hidden="true"><path class="d-fin" d="M12 1.5V5"/>'
+    + '<circle class="d-ball" cx="12" cy="4.6" r="1"/><path class="d-dome" d="M5.6 14C5.6 9.5 8.5 6.6 12 6.1 15.5 6.6 18.4 9.5 18.4 14Z"/>'
+    + '<rect class="d-drum" x="4.8" y="14" width="14.4" height="6.6" rx=".6"/><path class="d-win" d="M8.4 16.3V18.6M12 16.3V18.6M15.6 16.3V18.6"/></svg>',
+};
+const placeLabel = (s) => (SURAH_PLACE[s - 1] === 'D' ? 'Madaniyah (diturunkan di Madinah)' : 'Makkiyah (diturunkan di Mekah)');
 const shHTML = (s, nm) => {
   const label = `سورة ${nm || s}`;
-  return `<span class="sh" lang="ar" dir="rtl" role="img" aria-label="${esc(label)}"><b aria-hidden="true">`
+  const n = SURAH_AYAT[s - 1];
+  const pl = SURAH_PLACE[s - 1] === 'D' ? 'D' : 'K';
+  return `<span class="sh" lang="ar" dir="rtl"><b role="img" aria-label="${esc(label)}">`
     // Teks pemicu ligatur berhuruf Latin (arah kiri→kanan): nama dulu, "surah-icon" (سورة) di kanan.
-    + `<span class="sh-t sh-q">surah${String(s).padStart(3, '0')} surah-icon</span>`
-    + `<span class="sh-t sh-a">${esc(label)}</span></b></span>`;
+    + `<span class="sh-t sh-q" aria-hidden="true">surah${String(s).padStart(3, '0')} surah-icon</span>`
+    + `<span class="sh-t sh-a" aria-hidden="true">${esc(label)}</span></b>`
+    // Kanan: jumlah ayat; kiri: ikon tempat turun. Ketuk untuk keterangan.
+    + (n ? `<button type="button" class="sh-side sh-ay" data-act="sh-info" data-s="${s}" title="${n} ayat" aria-label="${n} ayat">آياتها ${arabDigits(n)}</button>` : '')
+    + `<button type="button" class="sh-side sh-pl" data-act="sh-info" data-s="${s}" title="${placeLabel(s)}" aria-label="${placeLabel(s)}">${SH_ICONS[pl]}</button>`
+    + '</span>';
 };
 function loadShFont() {
   const root = document.documentElement;
@@ -3018,6 +3045,12 @@ document.addEventListener('click', (e) => {
     case 'dd': openDD(btn.dataset.v, btn); break;
     // Keterangan dulu, lalu tulisan Arabnya diisolasi (RLI…PDI) agar urutan teks campuran tidak kacau.
     case 'rub-info': toast(`${btn.dataset.id} — ⁧${btn.dataset.ar}⁩`); break;
+    case 'sh-info': {
+      const s = +btn.dataset.s;
+      const su = pageCur && pageCur.nameOf ? pageCur.nameOf(s) : null;
+      toast(`${su ? su.namaLatin : `Surah ${s}`} · ${placeLabel(s)} · ${SURAH_AYAT[s - 1]} ayat`);
+      break;
+    }
     case 'dd-go': ddGo(+btn.dataset.p, btn.dataset.k); break;
     case 'ayat-go': goAyat(+btn.dataset.s, +btn.dataset.a); break;
     case 'nav-close': closeNavSheet(); break;

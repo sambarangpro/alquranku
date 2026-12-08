@@ -57,6 +57,11 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     basmalah. Bingkainya bisa dipilih di Pengaturan: **pita berhias** (kisi di kedua sisi + bingkai
     lonjong, bawaan), **bingkai lonjong saja**, **pita polos bergaris ganda**, atau **garis hias
     kiri-kanan**. Bila font gagal dimuat, nama surah tampil dengan huruf Amiri.
+    Di sisi kanan banner ada lencana **jumlah ayat** (`آياتها ٢٨٦`), di sisi kiri **ikon tempat turun**:
+    Ka'bah = Makkiyah (Mekah), kubah hijau Masjid Nabawi = Madaniyah (Madinah). Ketuk lencananya untuk
+    keterangan ("Al-Baqarah · Madaniyah (diturunkan di Madinah) · 286 ayat"). Data `SURAH_PLACE` dan
+    `SURAH_AYAT` di `app.js`: tempat turun dari equran.id (Kemenag RI, 84 Makkiyah dan 30 Madaniyah, sama
+    dengan daftar surah di beranda), jumlah ayat dari teks KFGQPC (hitungan Kufi, sama untuk Hafs & Syu'bah).
   - **Tandai bacaan terakhir (per ayat)**: munculkan bilah alat → tombol buku berpita → ketuk ayat
     terakhir yang dibaca (bilah "Ketuk ayat terakhir yang kamu baca", ada tombol Batal / tombol Esc).
     Ayat itu diberi pita oranye kecil di atas penanda akhir ayatnya dan menyala sekali. Kartu beranda

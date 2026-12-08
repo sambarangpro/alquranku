@@ -694,6 +694,32 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
   content: ''; flex: 1; height: 5px; border-block: 1.5px solid var(--gold); opacity: .85;
 }
 :root[data-sh-frame="garis"] .sh b { min-width: 0; padding: 0 .75em; }
+/* Jumlah ayat (kanan) & ikon tempat turun (kiri) di banner nama surah: lencana kecil berbingkai emas di
+   atas hiasan pita. Ketuk untuk keterangan (toast). */
+.sh-side {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  height: 2.3em; min-width: 2.3em; padding: 0 .65em; margin: 0;
+  font: 700 .46em/1 'Amiri', 'Amiri Quran', serif; color: var(--text); white-space: nowrap;
+  background: var(--bg); border: 1.2px solid var(--gold); border-radius: 99px;
+  box-shadow: 0 0 0 1.5px var(--accent-soft); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.sh-side:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 699px) { .sh-side { font-size: .54em; } }
+.sh-ay { right: .7em; padding-top: .12em; }
+.sh-pl { left: .7em; padding: 0; width: 2.3em; }
+.sh-ic { width: 1.75em; height: 1.75em; display: block; }
+.kaaba path { stroke: var(--gold); stroke-width: .7; stroke-linejoin: round; }
+.kaaba .k-top { fill: #55524c; } .kaaba .k-l { fill: #141414; } .kaaba .k-r { fill: #262626; }
+.kaaba .k-band, .kaaba .k-door { fill: var(--gold); stroke: none; }
+.kubah .d-dome { fill: #1e9e5a; stroke: #157043; stroke-width: .6; }
+.kubah .d-drum { fill: #efe6cc; stroke: var(--gold); stroke-width: .6; }
+.kubah .d-win { stroke: #9a8656; stroke-width: 1.1; stroke-linecap: round; }
+.kubah .d-fin { stroke: var(--gold); stroke-width: 1.2; stroke-linecap: round; }
+.kubah .d-ball { fill: var(--gold); }
+/* Pita polos: belah ketupat di ujung diganti lencana; garis hias: garis berhenti sebelum lencana. */
+:root[data-sh-frame="polos"] .sh::before, :root[data-sh-frame="polos"] .sh::after { display: none; }
+:root[data-sh-frame="garis"] .sh { padding-inline: 2.2em; }
 /* Contoh di Pengaturan */
 .sh-prev { height: 46px; margin: 2px 0 12px; font-size: 22px; }
 /* Basmalah: di tengah, sedikit lebih kecil dari baris ayat agar lapang. */
