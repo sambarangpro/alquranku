@@ -321,7 +321,7 @@ body.has-bar { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .bd-lbl small, .bd-glbl small { font-weight: 400; font-size: 11.5px; color: var(--muted); }
 .bd-here { font-style: normal; font-weight: 500; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; white-space: nowrap; }
 .bd-txt { font-size: 30px; line-height: 1.9; text-align: right; color: var(--text); }
-.bd-ket { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.bd-ket { grid-column: 1 / -1; }
 .bd-group { display: grid; gap: 6px; }
 .bd-glbl { font-size: 13px; font-weight: 600; display: flex; align-items: baseline; gap: 6px; padding: 4px 2px 0; }
 .bd-row.bd-j { margin-inline-start: 10px; }
@@ -349,6 +349,26 @@ mark.qv {
   text-decoration: underline dotted var(--qv-c); text-underline-offset: .35em;
 }
 .arab mark.qv, .hint mark.qv { animation: qv-pulse 2.8s ease-in-out infinite; }
+/* Kata dengan keterangan cara baca (bacaan khusus dalam satu riwayat): biru bergaris titik, berkedip lambat.
+   Bila kata itu juga beda riwayat, tanda merah yang dipakai (keterangannya ada di lembar perbedaan). */
+:root { --kt-c: #1d4ed8; }
+:root[data-theme="dark"] { --kt-c: #93c5fd; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --kt-c: #93c5fd; } }
+@keyframes kt-pulse {
+  0%, 100% { color: var(--kt-c); }
+  50% { color: color-mix(in srgb, var(--kt-c) 30%, var(--text)); }
+}
+.arab .w.kt, .frame .pw.kt:not(.qv) {
+  color: var(--kt-c); text-decoration: underline dotted var(--kt-c); text-underline-offset: .3em;
+  cursor: pointer; animation: kt-pulse 2.8s ease-in-out infinite;
+}
+.arab mark.qv .w.kt { color: inherit; text-decoration: none; animation: none; }
+.kt-legend { color: var(--kt-c); text-decoration: underline dotted var(--kt-c); text-underline-offset: .3em; }
+.arab .w.kt.sel, .frame .pw.kt.sel { background: color-mix(in srgb, var(--kt-c) 18%, transparent); border-radius: 4px; }
+.kt-row { --c: var(--kt-c); grid-template-columns: 1fr; }
+.kt-row .bd-txt { text-align: right; }
+.bd-ket { font-size: 13.5px; line-height: 1.5; color: var(--text); }
+.bd-row .bd-ket + .bd-ket { margin-top: 2px; }
 .arab-wrap { display: block; }
 @media (min-width: 900px) { .wrap { max-width: 920px; } }
 

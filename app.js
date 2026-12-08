@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v20'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v21'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -33,7 +33,9 @@ const RIWAYAH_SHORT = { hafs: 'Hafs', banding: "Hafs + Syu'bah", bandingS: "Syu'
 const riwLabel = (k) => esc(RIWAYAH_SHORT[k]).replace(' + ', '<span class="plus">+</span>');
 const riwButtons = (riw) => Object.keys(RIWAYAH).map((k) => `<button type="button" class="${k === riw ? 'active' : ''}" data-act="riwayah" data-r="${k}" aria-pressed="${k === riw}" title="${esc(RIWAYAH[k])}" aria-label="${esc(RIWAYAH[k])}">${riwLabel(k)}</button>`).join('');
 const innerIsSyubah = (r) => r === 'syubah' || r === 'bandingS';
-const localURL = (f) => new URL(f + '?v=1', location.href).href;
+// Berkas data lokal disimpan cache-first di perangkat. Untuk berkas yang isinya masih akan ditambah
+// (panduan waqaf, keterangan bacaan), naikkan nomor versinya setiap kali isinya berubah.
+const localURL = (f, v = 1) => new URL(`${f}?v=${v}`, location.href).href;
 const SYUBAH_URL = localURL('syubah.json');
 const HAFS_KF_URL = localURL('hafs.json');
 const BEDA_URL = localURL('beda-syubah.json');
@@ -41,8 +43,10 @@ const BEDA_HAFS_URL = localURL('beda-hafs.json');
 // Tata letak Mushaf Madinah 15 baris (604 halaman), per riwayat teks di dalam bingkai.
 const PAGES_URL = { hafs: localURL('pages-hafs.json'), syubah: localURL('pages-syubah.json') };
 // Waqaf & ibtida' panduan (pasangan per ayat, dicocokkan ke teks yang tampil).
-const PANDUAN_URL = localURL('waqaf-panduan.json');
-const DATA_URLS = [SYUBAH_URL, HAFS_KF_URL, BEDA_URL, BEDA_HAFS_URL, PAGES_URL.hafs, PAGES_URL.syubah, PANDUAN_URL];
+const PANDUAN_URL = localURL('waqaf-panduan.json', 1);
+// Keterangan cara baca (dari rujukan guru/buku), dicocokkan ke teks yang tampil.
+const KET_URL = localURL('keterangan-bacaan.json', 1);
+const DATA_URLS = [SYUBAH_URL, HAFS_KF_URL, BEDA_URL, BEDA_HAFS_URL, PAGES_URL.hafs, PAGES_URL.syubah, PANDUAN_URL, KET_URL];
 
 const ARAB_FONTS = {
   amiri: { label: 'Amiri Quran', css: "'Amiri Quran', 'Scheherazade New', serif" },
@@ -534,21 +538,26 @@ async function getPanduan() {
 }
 const pdSkel = (w) => w.replace(/[ٱأإآ]/g, 'ا').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/ة/g, 'ه')
   .replace(/[^ء-غف-ي]/g, '').replace(/ء/g, '').replace(/ا+/g, 'ا');
-function pdResolve(text, entries) {
+// Pencari frasa di teks ayat (berdasar huruf dasar). find(frasa) → { starts: [indeks kata awal], len }.
+function pdFinder(text) {
   const sk = text.split(/[  ]+/).filter(isWordTok).map(pdSkel);
   const skNoAlif = sk.map((x) => x.replace(/ا/g, ''));
   const scan = (arr, pp) => {
     const out = [];
+    if (!pp.length) return out;
     for (let s = 0; s + pp.length <= arr.length; s++) if (pp.every((p, k) => arr[s + k] === p)) out.push(s);
     return out;
   };
-  const find = (phrase) => {
+  return (phrase) => {
     const ps = phrase.split(/\s+/).map(pdSkel).filter(Boolean);
     let starts = scan(sk, ps);
     // Ejaan berbeda (alif panjang vs alif kecil, mis. تجارتهم / تجٰرتهم): coba lagi tanpa alif.
     if (!starts.length) starts = scan(skNoAlif, ps.map((x) => x.replace(/ا/g, '')));
     return { starts, len: ps.length };
   };
+}
+function pdResolve(text, entries) {
+  const find = pdFinder(text);
   return entries.map(([wq, ib, flag = 0, ke = 0]) => {
     const W = find(wq);
     const w = W.starts.length ? W.starts[Math.min((ke || 1) - 1, W.starts.length - 1)] + W.len - 1 : null;
@@ -567,6 +576,45 @@ function pdFor(s, a, text) {
   const e = panduan[`${s}:${a}`];
   return e ? pdResolve(text, e) : null;
 }
+
+/* ---- Keterangan cara baca ----
+   Data (keterangan-bacaan.json): d["surah:ayat"] = [[kata, riwayat, keterangan, ke?], ...]
+   - riwayat: "hafs", "syubah", atau "semua"
+   - kata: kata/frasa seperti tertulis di mushaf; letaknya dicari dengan huruf dasar (seperti panduan
+     waqaf), jadi berlaku untuk teks equran.id maupun KFGQPC. ke = kemunculan ke berapa bila kata berulang.
+   Isi hanya dari rujukan yang pasti (guru/buku), bukan tebakan. Kosong = tidak ada yang tampil. */
+const RIW_NAME = { hafs: "Hafs 'an 'Ashim", syubah: "Syu'bah 'an 'Ashim" };
+let ketData = null;
+async function getKet() {
+  if (ketData) return ketData;
+  try { ketData = (await getLocal(KET_URL)).d || {}; } catch (e) { return {}; }
+  return ketData;
+}
+const ktMatch = (riw, r) => r === riw || r === 'semua';
+// Kata yang punya keterangan di teks yang tampil: Map indeksKata → [indeks entri, ...], atau null.
+function ktFor(s, a, text, riw) {
+  const e = ketData && ketData[`${s}:${a}`];
+  if (!e) return null;
+  const find = pdFinder(text);
+  const m = new Map();
+  e.forEach(([kata, r, , ke = 0], idx) => {
+    if (!ktMatch(riw, r)) return;
+    const F = find(kata);
+    if (!F.starts.length) return;
+    const st = F.starts[Math.min((ke || 1) - 1, F.starts.length - 1)];
+    for (let w = st; w < st + F.len; w++) m.set(w, [...(m.get(w) || []), idx]);
+  });
+  return m.size ? m : null;
+}
+// Keterangan untuk satu bacaan (dipakai di lembar perbedaan bacaan).
+function ktForReading(s, a, riw, reading) {
+  const e = ketData && ketData[`${s}:${a}`];
+  if (!e || !reading) return [];
+  const find = pdFinder(reading);
+  return e.filter(([kata, r]) => ktMatch(riw, r) && find(kata).starts.length).map((x) => x[2]);
+}
+const surahHasKet = (n, riw) => !!ketData && Object.entries(ketData)
+  .some(([k, e]) => k.startsWith(n + ':') && e.some((x) => ktMatch(riw, x[1])));
 
 // Nomor tanda = nomor pasangannya. Supaya tidak menutupi huruf & harakat, tanda diletakkan di batas kata:
 // ibtida' di awal kata (sisi kanan), waqaf di akhir kata (sisi kiri). Hasil: HTML siap pakai per kata.
@@ -610,8 +658,9 @@ function wbBadges(rec, gd = null) {
 }
 
 // Teks ayat → HTML. Pemisah (spasi/nbsp) dipertahankan apa adanya.
-// qv: tanda beda riwayat Syu'bah (indeks potongan); wb: tanda waqaf/ibtida' (indeks kata).
-function renderArab(text, qv, wb, gd = null) {
+// qv: tanda beda riwayat Syu'bah (indeks potongan); wb: tanda waqaf/ibtida' (indeks kata);
+// kt: kata yang punya keterangan cara baca (hasil ktFor).
+function renderArab(text, qv, wb, gd = null, kt = null) {
   const parts = text.split(/([  ])/);
   const starts = new Map((qv || []).map((it, k) => [it[0], { len: it[1], n: k + 1 }]));
   const badges = wbBadges(wb, gd);
@@ -628,8 +677,10 @@ function renderArab(text, qv, wb, gd = null) {
     const st = starts.get(raw);
     if (st) { html += `<mark class="qv" data-n="${st.n}">`; closeAt = raw + st.len - 1; }
     const bd = isW ? badges.get(wi) : '';
+    const kx = isW && kt ? kt.get(wi) : null;
+    const ktAttr = kx ? ` data-kt="${kx.join(',')}" title="Ada keterangan cara baca — ketuk"` : '';
     html += isW
-      ? `<span class="w${bd ? ' has-wb' : ''}" data-w="${wi}" data-t="${esc(p)}">${esc(p)}${bd || ''}</span>`
+      ? `<span class="w${bd ? ' has-wb' : ''}${kx ? ' kt' : ''}" data-w="${wi}" data-t="${esc(p)}"${ktAttr}>${esc(p)}${bd || ''}</span>`
       : esc(p);
     if (raw === closeAt) { html += '</mark>'; closeAt = -1; }
   }
@@ -645,7 +696,8 @@ function ayatHTML(n, a) {
   const text = arabText(n, a);
   const wb = wbFor(n, no, text);
   const gd = pdFor(n, no, text);
-  const body = renderArab(text, qv, wb.ok && wb.rec ? wb.rec : null, gd);
+  const kt = ktFor(n, no, text, syb ? 'syubah' : 'hafs');
+  const body = renderArab(text, qv, wb.ok && wb.rec ? wb.rec : null, gd, kt);
   let arab;
   if (syb) arab = `${body}&nbsp;<span class="end kfgqpc">${kfgqpcMark(no)}</span>`;
   else if (kf) arab = `${body}&nbsp;<span class="end kf-hafs">${kfgqpcMark(no)}</span>`;
@@ -718,9 +770,11 @@ async function renderSurah(n, target, seq) {
     if (seq !== routeSeq) return;
   }
 
-  await getPanduan();
+  await Promise.all([getPanduan(), getKet()]);
   if (seq !== routeSeq) return;
   current = { n, data: d, riwayah: riw, syubah, kfHafs, beda };
+  const ketHint = surahHasKet(n, syubah ? 'syubah' : 'hafs')
+    ? '<p class="hint riw-note">Kata <span class="kt-legend">bergaris biru</span> punya keterangan cara baca; ketuk untuk membacanya.</p>' : '';
   let bedaCount = 0;
   if (beda) d.ayat.forEach((a) => { bedaCount += (beda[`${n}:${a.nomorAyat}`] || []).length; });
   document.title = `${d.namaLatin} — Al-Qur'anku`;
@@ -747,6 +801,7 @@ async function renderSurah(n, target, seq) {
         ${bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Syu'bah; ketuk kata bertanda untuk melihat perbedaan bacaannya.`
           : "Tidak ada perbedaan bacaan Syu'bah di surah ini."}
         Tanda dihitung otomatis dari perbandingan teks resmi Hafs &amp; Syu'bah.</p>` : ''}
+      ${ketHint}
       <details class="info">
         <summary>Tentang surah ini</summary>
         <p>${esc(stripTags(d.deskripsi))}</p>
@@ -856,7 +911,7 @@ async function renderPage(p, seq, hafal = false) {
 
   let L, T, beda = null, list = null;
   try {
-    [L, T] = await Promise.all([getLayout(inner), mushafText(inner === 'syubah' ? SYUBAH_URL : HAFS_KF_URL), getPanduan()]);
+    [L, T] = await Promise.all([getLayout(inner), mushafText(inner === 'syubah' ? SYUBAH_URL : HAFS_KF_URL), getPanduan(), getKet()]);
     if (withNotes) beda = (await getLocal(riw === 'banding' ? BEDA_URL : BEDA_HAFS_URL)).d || {};
   } catch (e) {
     if (seq === routeSeq) $('#reader').innerHTML = errorBox('Halaman mushaf belum bisa dimuat. Periksa koneksi internet, atau simpan data offline di Pengaturan saat sedang online.');
@@ -871,6 +926,7 @@ async function renderPage(p, seq, hafal = false) {
   const surahsHere = [];
   const notes = []; // { line, n, text }
   let noteN = 0;
+  let ketHere = false; // ada kata berketerangan di halaman ini
   const quizWords = []; // mode hafalan: urutan kata yang harus dilengkapi
   const html = rows.map((ln, li) => {
     if (!ln) return '<div class="ln"></div>';
@@ -889,6 +945,8 @@ async function renderPage(p, seq, hafal = false) {
       // Tanda waqaf/ibtida' pribadi (hanya bila susunan kata cocok dengan teks yang tampil).
       const wbr = wbFor(s, a, T[s - 1][a - 1]);
       const badges = hafal ? new Map() : wbBadges(wbr.ok ? wbr.rec : null, pdFor(s, a, T[s - 1][a - 1]));
+      const ktm = hafal ? null : ktFor(s, a, T[s - 1][a - 1], inner);
+      if (ktm) ketHere = true;
       let wi = toks.slice(0, from).filter(isWordTok).length - 1;
       for (let r = from; r <= to; r++) {
         const t = toks[r];
@@ -903,6 +961,8 @@ async function renderPage(p, seq, hafal = false) {
           wAttr = ` data-w="${wi}" data-t="${esc(t)}"`;
           const bd = badges.get(wi);
           if (bd) { sup += bd; cls += ' has-wb'; }
+          const kx = ktm ? ktm.get(wi) : null;
+          if (kx) { cls += ' kt'; wAttr += ` data-kt="${kx.join(',')}"`; }
           if (hafal) {
             out += `<span class="pw hid" data-k="${s}:${a}" data-q="${quizWords.length}">${esc(t)}</span>`;
             quizWords.push({ t, s, a });
@@ -972,6 +1032,7 @@ async function renderPage(p, seq, hafal = false) {
         <span class="only-wide">bacaannya di tepi halaman, sejajar dengan barisnya.</span><span class="only-narrow">nomornya di tepi halaman, sejajar dengan barisnya.</span>
         Ketuk kata bertanda atau nomornya untuk melihat perbedaan bacaannya.`
       : `Tidak ada perbedaan bacaan ${inner === 'syubah' ? 'Hafs' : "Syu'bah"} di halaman ini.`}</p>` : ''}
+    ${ketHere ? '<p class="hint pg-hint">Kata <span class="kt-legend">bergaris biru</span> punya keterangan cara baca; ketuk untuk membacanya.</p>' : ''}
     <nav class="pg-nav">
       ${p < 604 ? `<a class="btn" href="${base}${p + 1}" aria-label="Halaman berikutnya">${icon('chev-left')} ${p + 1}</a>` : '<span></span>'}
       <label class="pg-go">Hal. <input id="pg-input" type="number" min="1" max="604" value="${p}" inputmode="numeric" aria-label="Lompat ke halaman"></label>
@@ -1428,22 +1489,24 @@ function openBedaSheet(el) {
   const sh = wordSheetEl('Perbedaan bacaan');
   const syb = syubahReadings(d.s, d.a, d.syubah);
   const here = '<em class="bd-here">yang tampil</em>';
-  const row = (cls, label, sub, text, font, ket) => `
+  // kets: daftar keterangan cara baca untuk baris itu (dari data jalur & keterangan-bacaan.json).
+  const row = (cls, label, sub, text, font, kets = []) => `
       <div class="bd-row ${cls}">
         <span class="bd-lbl">${label}${sub ? `<small>${esc(sub)}</small>` : ''}</span>
         <span class="bd-txt ${font}" lang="ar" dir="rtl">${esc(text)}</span>
-        ${ket ? `<span class="bd-ket">${esc(ket)}</span>` : ''}
+        ${kets.filter(Boolean).map((k) => `<span class="bd-ket">${esc(k)}</span>`).join('')}
       </div>`;
+  const ketS = (r) => [r.ket, ...ktForReading(d.s, d.a, 'syubah', r.text)];
   sh.innerHTML = `
     <div class="ws-head bd-head">
       <div class="bd-title"><b>Perbedaan bacaan</b><small>${esc(d.nm)} ${d.s}:${d.a}</small></div>
       <button type="button" class="icon-btn" data-act="ws-close" aria-label="Tutup">${icon('close')}</button>
     </div>
     <div class="bd-rows">
-      ${row('bd-h', `Hafs 'an 'Ashim${d.baseIsS ? '' : ` ${here}`}`, '', d.hafs, 'kf-hafs')}
+      ${row('bd-h', `Hafs 'an 'Ashim${d.baseIsS ? '' : ` ${here}`}`, '', d.hafs, 'kf-hafs', ktForReading(d.s, d.a, 'hafs', d.hafs))}
       ${syb.length > 1 ? `<div class="bd-group"><span class="bd-glbl">Syu'bah 'an 'Ashim${d.baseIsS ? ` ${here}` : ''}<small>${syb.length} jalur</small></span>
-        ${syb.map((r, i) => row('bd-s bd-j', esc(r.jalur || `Jalur ${i + 1}`), '', r.text, 'kfgqpc', r.ket)).join('')}</div>`
-        : row('bd-s', `Syu'bah 'an 'Ashim${d.baseIsS ? ` ${here}` : ''}`, syb[0].jalur ? `jalur ${syb[0].jalur}` : '', syb[0].text, 'kfgqpc', syb[0].ket)}
+        ${syb.map((r, i) => row('bd-s bd-j', esc(r.jalur || `Jalur ${i + 1}`), '', r.text, 'kfgqpc', ketS(r))).join('')}</div>`
+        : row('bd-s', `Syu'bah 'an 'Ashim${d.baseIsS ? ` ${here}` : ''}`, syb[0].jalur ? `jalur ${syb[0].jalur}` : '', syb[0].text, 'kfgqpc', ketS(syb[0]))}
     </div>`;
   sh.classList.add('beda');
   sh.hidden = false;
@@ -1454,6 +1517,61 @@ function openBedaSheet(el) {
     $$(`.frame .pw[data-qn="${d.n}"]`).forEach((w) => w.classList.add('sel'));
     flashNote(d.n);
   }
+}
+
+// Ketuk kata berketerangan (bacaan khusus dalam satu riwayat) → lembar "Keterangan bacaan".
+function openKetSheet(el) {
+  const onPage = el.classList.contains('pw');
+  let s, a, text, riw, nm, fontCls, scope;
+  if (onPage) {
+    [s, a] = el.dataset.k.split(':').map(Number);
+    text = pageCur.T[s - 1][a - 1];
+    riw = pageCur.inner;
+    const su = pageCur.nameOf(s);
+    nm = su ? su.namaLatin : `Surah ${s}`;
+    fontCls = pageCur.fontCls;
+    scope = $$(`.frame .pw.kt[data-k="${s}:${a}"]`);
+  } else {
+    const ay = el.closest('.ayat');
+    if (!ay || !current) return;
+    s = current.n;
+    a = +ay.dataset.ayat;
+    text = arabText(s, current.data.ayat[a - 1]);
+    riw = current.syubah ? 'syubah' : 'hafs';
+    nm = current.data.namaLatin;
+    fontCls = current.syubah ? 'kfgqpc' : current.kfHafs ? 'kf-hafs' : 'arab-font';
+    scope = $$('.arab .w.kt', ay);
+  }
+  const e = (ketData && ketData[`${s}:${a}`]) || [];
+  const idxs = (el.dataset.kt || '').split(',').filter(Boolean).map(Number);
+  if (!idxs.length) return;
+  wsTarget = null;
+  $$('.w.sel, .pw.sel, mark.qv.sel').forEach((x) => x.classList.remove('sel'));
+  // Kata yang dibahas = semua kata di ayat ini yang memuat entri yang sama, sesuai urutan teks.
+  const wordsOf = (i) => scope.filter((x) => x.dataset.kt.split(',').map(Number).includes(i));
+  const sh = wordSheetEl('Keterangan bacaan');
+  sh.innerHTML = `
+    <div class="ws-head bd-head">
+      <div class="bd-title"><b>Keterangan bacaan</b><small>${esc(nm)} ${s}:${a} · riwayat ${esc(RIW_NAME[riw])}</small></div>
+      <button type="button" class="icon-btn" data-act="ws-close" aria-label="Tutup">${icon('close')}</button>
+    </div>
+    <div class="bd-rows">
+      ${idxs.map((i) => {
+        const it = e[i];
+        if (!it) return '';
+        const ws = wordsOf(i);
+        ws.forEach((x) => x.classList.add('sel'));
+        const shown = ws.map((x) => x.dataset.t || x.textContent).join(' ') || it[0];
+        return `<div class="bd-row kt-row">
+          <span class="bd-txt ${fontCls}" lang="ar" dir="rtl">${esc(shown)}</span>
+          <span class="bd-ket">${esc(it[2])}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+  sh.classList.add('beda');
+  sh.hidden = false;
+  bedaOpen = true;
+  document.body.classList.add('ws-open');
 }
 
 // Bisa dari tampilan per ayat (.arab .w) atau per halaman (.frame .pw[data-w]).
@@ -1813,6 +1931,9 @@ document.addEventListener('click', (e) => {
   // Kata bertanda beda riwayat (halaman mushaf atau per ayat): tampilkan perbedaan bacaannya.
   const qw = e.target.closest('.frame .pw[data-qn], .arab mark.qv');
   if (qw) { openBedaSheet(qw); return; }
+  // Kata dengan keterangan cara baca (bacaan khusus dalam satu riwayat).
+  const kw = e.target.closest('.frame .pw.kt, .arab .w.kt');
+  if (kw) { openKetSheet(kw); return; }
   // Ketuk di luar lembar perbedaan → tutup.
   if (bedaOpen && !e.target.closest('#word-sheet, [data-act="pn-show"]')) closeWordSheet();
   const btn = e.target.closest('[data-act]');

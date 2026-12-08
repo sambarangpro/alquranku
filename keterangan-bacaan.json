@@ -1,0 +1,1 @@
+{"v":1,"about":"Keterangan cara baca. d[\"surah:ayat\"] = [[kata, riwayat, keterangan, ke?], ...]; riwayat: \"hafs\", \"syubah\", atau \"semua\"; kata ditulis seperti di mushaf (dicocokkan dengan huruf dasar); ke = kemunculan ke berapa bila kata berulang di ayat itu. Isi hanya dari rujukan yang pasti. Setiap kali isi berubah, naikkan versi KET_URL di app.js.","d":{}}

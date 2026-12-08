@@ -22,16 +22,26 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   Di HP (layar < 700px) tepi halaman terlalu sempit, jadi tepi hanya memuat nomor bulat sejajar
   barisnya; bacaannya dilihat dengan mengetuk kata bertanda atau nomornya (lembar "Perbedaan
   bacaan"). Kata dalam catatan tepi tidak pernah dipotong di tengah kata.
+  Ukuran halaman tetap seperti mushaf cetak: bingkai selalu di tengah dengan proporsi tinggi:lebar 1,5,
+  15 baris sama tinggi, dan ukuran huruf sama di semua halaman (lebar baris standar 18,5 em, diukur dari data).
+  Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat ikon halaman/daftar di atas atau di Pengaturan; geser untuk pindah halaman;
+  cari `hal 50` untuk lompat ke halaman.
 - **Perbedaan bacaan**: pada mode banding, ketuk kata bertanda (di bingkai halaman, di tampilan
   per ayat, atau nomor catatannya) untuk membuka lembar yang menjajarkan bacaan Hafs dan Syu'bah
   untuk kata/frasa itu; riwayat yang sedang tampil diberi label "yang tampil". Lembar ini sudah
   bisa menampilkan beberapa jalur (thuruq) Syu'bah, masing-masing satu baris dengan nama jalur dan
   keterangan. Saat ini aplikasi baru punya satu teks Syu'bah, jadi baru satu baris; data jalur lain
   diisi lewat fungsi `syubahReadings(s, a, teks)` di `app.js` setelah rujukannya pasti.
-  Ukuran halaman tetap seperti mushaf cetak: bingkai selalu di tengah dengan proporsi tinggi:lebar 1,5,
-  15 baris sama tinggi, dan ukuran huruf sama di semua halaman (lebar baris standar 18,5 em, diukur dari data).
-  Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat ikon halaman/daftar di atas atau di Pengaturan; geser untuk pindah halaman;
-  cari `hal 50` untuk lompat ke halaman.
+- **Keterangan cara baca** (`keterangan-bacaan.json`): penjelasan "kenapa dibaca begini", hanya di
+  tempat yang memang punya keterangan. Format `d["surah:ayat"] = [[kata, riwayat, keterangan, ke?], ...]`
+  dengan `riwayat` = `"hafs"`, `"syubah"`, atau `"semua"`; kata dicocokkan dengan huruf dasar seperti
+  panduan waqaf (berlaku untuk teks equran.id maupun KFGQPC), `ke` = kemunculan ke-berapa bila kata
+  berulang. Tampil dua cara: (1) di lembar "Perbedaan bacaan", di bawah bacaan riwayat yang bersangkutan;
+  (2) untuk bacaan khusus dalam satu riwayat (kata yang tidak berbeda antarriwayat), kata itu berwarna
+  biru bergaris titik dan berkedip lambat; ketuk untuk membuka lembar "Keterangan bacaan". Isinya hanya
+  dari rujukan yang pasti (guru/buku). Berkas ini dan `waqaf-panduan.json` disimpan cache-first di
+  perangkat, jadi **setiap kali isinya berubah, naikkan nomor versinya** di `app.js`
+  (`localURL('keterangan-bacaan.json', N)` / `localURL('waqaf-panduan.json', N)`).
 - **Hafalan per halaman** (tab Hafalan di beranda, atau ikon target di halaman mushaf): semua kata
   disembunyikan, hanya nomor ayat yang tampil. Lengkapi ayat kata demi kata dengan memilih dari 4 pilihan
   (tombol 1–4 di keyboard, H = bantuan). Tingkat:
