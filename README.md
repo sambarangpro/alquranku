@@ -18,16 +18,16 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Syu'bah**: teks penuh riwayat Syu'bah
 - **Tampilan per halaman (Mushaf Madinah 15 baris, 604 halaman)**: baris per baris sama dengan
   mushaf cetak. Pada mode banding, kata bertanda ada di dalam bingkai dan bacaan riwayat lainnya
-  di tepi luar halaman, sejajar dengan barisnya (halaman ganjil di kanan, genap di kiri).
-  Di HP (layar < 700px) tepi halaman terlalu sempit, jadi tepi hanya memuat nomor bulat sejajar
-  barisnya; bacaannya dilihat dengan mengetuk kata bertanda atau nomornya (lembar "Perbedaan
+  di tepi luar halaman, sejajar dengan barisnya (halaman ganjil di kanan, genap di kiri), tanpa nomor.
+  Di HP (layar < 700px) tepi halaman terlalu sempit, jadi catatan tepi tidak ditampilkan dan
+  bingkai memakai lebar penuh; bacaannya dilihat dengan mengetuk kata merah (lembar "Perbedaan
   bacaan"). Kata dalam catatan tepi tidak pernah dipotong di tengah kata.
   Ukuran halaman tetap seperti mushaf cetak: bingkai selalu di tengah dengan proporsi tinggi:lebar 1,5,
   15 baris sama tinggi, dan ukuran huruf sama di semua halaman (lebar baris standar 18,5 em, diukur dari data).
   Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat ikon halaman/daftar di atas atau di Pengaturan; geser untuk pindah halaman;
   cari `hal 50` untuk lompat ke halaman.
 - **Perbedaan bacaan**: pada mode banding, ketuk kata bertanda (di bingkai halaman, di tampilan
-  per ayat, atau nomor catatannya) untuk membuka lembar yang menjajarkan bacaan Hafs dan Syu'bah
+  per ayat, atau catatan tepinya di layar lebar) untuk membuka lembar yang menjajarkan bacaan Hafs dan Syu'bah
   untuk kata/frasa itu; riwayat yang sedang tampil diberi label "yang tampil". Lembar ini sudah
   bisa menampilkan beberapa jalur (thuruq) Syu'bah, masing-masing satu baris dengan nama jalur dan
   keterangan. Saat ini aplikasi baru punya satu teks Syu'bah, jadi baru satu baris; data jalur lain

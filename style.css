@@ -401,7 +401,6 @@ mark.qv {
 .pg-seg { margin: 2px auto 10px; }
 /* Kertas halaman: bingkai selalu di tengah; catatan tepi ada di margin kertas (luar bingkai). */
 .mushaf { --pm: 8px; --paper: color-mix(in srgb, var(--surface) 88%, #f3dfa6); display: flex; justify-content: center; }
-.mushaf.has-notes { --pm: 30px; }
 @media (min-width: 700px) { .mushaf { --pm: 26px; } .mushaf.has-notes { --pm: 128px; } }
 .mpage {
   --fw: 320px; --lh: 32px; --pg-fs: 14px;
@@ -515,25 +514,17 @@ mark.qv {
 /* Kata dalam catatan tidak pernah dipotong; pindah baris hanya di antara kata. */
 .pn .nw { display: inline-block; white-space: nowrap; }
 .pn .kfgqpc, .pn .kf-hafs { font-size: max(10px, calc(var(--pg-fs) * .85)); }
-.pn sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: 9px; color: #b4232a; font-weight: 600; margin-inline-end: 1px; }
 .pn.flash { background: color-mix(in srgb, var(--gold) 35%, transparent); }
-@media (min-width: 700px) { .pn { left: 10px; right: 10px; padding: 3px 6px; } .pn sup.qv-n { font-size: 10px; } }
+@media (min-width: 700px) { .pn { left: 10px; right: 10px; padding: 3px 6px; } }
 .frame .pw.qv { cursor: pointer; transition: background-color .25s; }
 .frame .pw.flash { background: color-mix(in srgb, #b4232a 22%, transparent); }
 .only-narrow { display: none; }
 @media (max-width: 699px) {
-  .pg-notes-title { display: none; }
   .only-wide { display: none; }
   .only-narrow { display: inline; }
-  /* Tepi kertas terlalu sempit untuk tulisan: cukup nomor bulat sejajar barisnya. */
-  .pn { left: 50%; right: auto; transform: translateX(-50%); padding: 0; border: 0; background: none; line-height: 1; }
-  .pn .pn-t { display: none; }
-  .pn sup.qv-n {
-    display: grid; place-items: center; min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 3px;
-    border-radius: 99px; background: #b4232a; color: #fff; font-size: 10px; vertical-align: baseline; margin: 0;
-  }
-  .pn.flash { background: none; }
-  .pn.flash sup.qv-n { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 55%, transparent); }
+  /* Tepi kertas terlalu sempit untuk tulisan: catatan tepi tidak ditampilkan (tanpa nomor),
+     bacaannya dilihat lewat lembar "Perbedaan bacaan" saat kata merah diketuk. */
+  .pg-notes { display: none; }
 }
 .pg-hint { text-align: center; max-width: 560px; margin: 10px auto 0; }
 .pg-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 14px 0 4px; }

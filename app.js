@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v21'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v22'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -1002,15 +1002,15 @@ async function renderPage(p, seq, hafal = false) {
   const level = HF_LEVELS[state.settings.hfLevel] ? state.settings.hfLevel : 'mudah';
 
   const odd = p % 2 === 1;
-  // Catatan tepi: setiap kata dibungkus .nw agar tidak pernah terpotong di tengah kata.
-  // Layar sempit (HP): tepi kertas hanya memuat nomor; bacaannya dilihat lewat lembar "Perbedaan bacaan"
-  // (ketuk kata bertanda atau nomornya).
+  // Catatan tepi (layar lebar saja), tanpa nomor: setiap kata dibungkus .nw agar tidak pernah terpotong
+  // di tengah kata. Layar sempit (HP): catatan tepi disembunyikan; bacaannya dilihat lewat lembar
+  // "Perbedaan bacaan" (ketuk kata merah).
   const otherName = inner === 'syubah' ? 'Hafs' : "Syu'bah";
   const noteWords = (t) => t.split(/[  ]+/).filter(Boolean).map((w) => `<span class="nw">${esc(w)}</span>`).join(' ');
   const notesHTML = withNotes ? `
     <aside class="pg-notes" aria-label="Bacaan riwayat ${otherName}">
       <span class="pg-notes-title">${otherName}</span>
-      ${notes.map((x) => `<div class="pn" data-line="${x.line}" data-n="${x.n}" data-act="pn-show" title="Bacaan ${otherName} ${x.n}"><sup class="qv-n">${x.n}</sup><span class="pn-t ${noteCls}" lang="ar" dir="rtl">${noteWords(x.text)}</span></div>`).join('')}
+      ${notes.map((x) => `<div class="pn" data-line="${x.line}" data-n="${x.n}" data-act="pn-show" title="Bacaan ${otherName} — ketuk untuk perbandingan"><span class="pn-t ${noteCls}" lang="ar" dir="rtl">${noteWords(x.text)}</span></div>`).join('')}
     </aside>` : '';
   $('#reader').innerHTML = `
     ${hafal ? `
@@ -1029,8 +1029,7 @@ async function renderPage(p, seq, hafal = false) {
     </div>
     ${withNotes ? `<p class="hint pg-hint">${notes.length
       ? `${notes.length} kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat ${otherName};
-        <span class="only-wide">bacaannya di tepi halaman, sejajar dengan barisnya.</span><span class="only-narrow">nomornya di tepi halaman, sejajar dengan barisnya.</span>
-        Ketuk kata bertanda atau nomornya untuk melihat perbedaan bacaannya.`
+        <span class="only-wide">bacaannya di tepi halaman, sejajar dengan barisnya. Ketuk kata bertanda atau bacaan di tepi untuk melihat perbedaannya.</span><span class="only-narrow">ketuk kata bertanda untuk melihat perbedaan bacaannya.</span>`
       : `Tidak ada perbedaan bacaan ${inner === 'syubah' ? 'Hafs' : "Syu'bah"} di halaman ini.`}</p>` : ''}
     ${ketHere ? '<p class="hint pg-hint">Kata <span class="kt-legend">bergaris biru</span> punya keterangan cara baca; ketuk untuk membacanya.</p>' : ''}
     <nav class="pg-nav">
@@ -1103,7 +1102,7 @@ function fitPage() {
 // Catatan tepi diletakkan sejajar dengan baris tempat kata bertanda berada.
 function placeNotes() {
   const box = $('.pg-notes');
-  if (!box) return;
+  if (!box || !box.offsetParent) return; // tidak ada, atau disembunyikan (layar sempit)
   const rowsEl = $$('.frame .ln');
   const top0 = box.getBoundingClientRect().top;
   let floor = $('.pg-notes-title', box).getBoundingClientRect().bottom - top0 + 2;
