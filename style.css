@@ -425,6 +425,12 @@ button.pill { cursor: pointer; }
 button.pill:hover { background: color-mix(in srgb, var(--accent) 16%, var(--accent-soft)); }
 .pg-bar .pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .pg-bar .pg-juz { flex: none; }
+/* HP sempit: bilah atas dirapatkan agar nama surah, saklar, dan "Juz …, Hizb …" muat satu baris. */
+@media (max-width: 420px) {
+  .pg-bar { gap: 4px; }
+  .pg-bar .pill { padding: 4px 9px; font-size: 12px; }
+  .pg-bar .seg.riw-sw button { padding: 5px 9px; font-size: 12px; }
+}
 .pg-foot { display: flex; justify-content: center; margin-top: 10px; }
 .pg-pill { padding-inline: 16px; }
 .pg-pill .sep { width: 1.5px; align-self: stretch; margin-block: 2px; background: currentColor; opacity: .35; }

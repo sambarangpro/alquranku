@@ -20,8 +20,9 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   mushaf cetak, **mode baca yang bersih**:
   - Tanpa kertas dan tanpa bingkai luar; teks langsung di latar. Kepala surah berupa pita berhias
     (pola kisi di kedua sisi, nama surah di bingkai lonjong di tengah), lalu basmalah.
-  - Bilah atas yang selalu tampil: nama surah · saklar Hafs/Syu'bah · juz. Di bawah: nomor halaman
-    (`Hal. 77 | ٧٧`).
+  - Bilah atas yang selalu tampil: nama surah · saklar Hafs/Syu'bah · juz & hizb (`Juz 4, Hizb 8`).
+    Di HP sempit, nama surah yang panjang ditampilkan tanpa nomor surah agar tidak terpotong.
+    Di bawah: nomor halaman (`Hal. 77 | ٧٧`).
   - Bilah alat (kembali, tandai waqaf/ibtida', hafalan, per ayat, pengaturan) **tersembunyi**; muncul
     saat halaman diketuk, hilang lagi saat diketuk ulang atau saat pindah halaman. Selalu tampil
     selama mode tandai aktif.
@@ -105,6 +106,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   `page`/`line_start`/`line_end` resmi KFGQPC Hafs v18 dan Shouba v0.8 (kedua riwayat sama tata letaknya).
   Pemisahan kata yang beda antar-sumber (15:7, 27:20, 36:22, 37:17, 41:51) disejajarkan per huruf.
 - **Tanda perbedaan Hafs** (`beda-hafs.json`): kebalikan `beda-syubah.json`, untuk mode Syu'bah + Hafs.
+- **Juz & hizb** (`JUZ_START`, `HIZB_START` di `app.js`): 30 juz, 60 hizb (1 juz = 2 hizb). Awal hizb dari
+  metadata [Tanzil](https://tanzil.net/docs/quran_metadata) (CC BY 3.0), lalu dicocokkan dengan tanda ۞
+  (awal rub'/seperempat hizb) di teks resmi KFGQPC Hafs & Syu'bah: 199 tanda ۞ cocok dengan daftar rub'
+  Tanzil (selisih satu ayat hanya di rub' 15:49/15:50, bukan awal hizb); 40 rub' di ayat 1 surah memang
+  tanpa ۞ di teks; dan setiap awal juz jatuh tepat di awal hizb ganjil. Dari pemeriksaan ini awal Juz 7
+  diperbaiki menjadi Al-Ma'idah 82 (sebelumnya 83). Di halaman mushaf, juz & hizb mengikuti ayat pertama
+  di halaman (mis. hal. 77: Juz 4, Hizb 8); di tampilan per ayat ada pembatas "Juz N · Hizb M" / "Hizb M".
 
 ## Menjalankan di komputer
 ```powershell

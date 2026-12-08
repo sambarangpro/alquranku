@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v24'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v25'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -59,10 +59,23 @@ const ARAB_FONTS = {
 };
 
 // Awal setiap juz [surah, ayat] — pembagian standar Mushaf Madinah.
+// (Juz 7 dimulai di Al-Ma'idah 82, sesuai tanda ۞ di teks resmi KFGQPC.)
 const JUZ_START = [
-  [1, 1], [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 83], [6, 111], [7, 88], [8, 41],
+  [1, 1], [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 82], [6, 111], [7, 88], [8, 41],
   [9, 93], [11, 6], [12, 53], [15, 1], [17, 1], [18, 75], [21, 1], [23, 1], [25, 21], [27, 56],
   [29, 46], [33, 31], [36, 28], [39, 32], [41, 47], [46, 1], [51, 31], [58, 1], [67, 1], [78, 1],
+];
+// Awal setiap hizb (60 hizb; 1 juz = 2 hizb) [surah, ayat]. Dari metadata Tanzil (CC BY 3.0) dan dicocokkan
+// dengan tanda ۞ (awal rub'/seperempat hizb) di teks resmi KFGQPC Hafs & Syu'bah: semua awal hizb yang
+// bukan ayat 1 surah bertanda ۞ di teks, dan setiap awal juz jatuh tepat di awal hizb ganjil.
+// (Di awal surah tanda ۞ memang tidak dicetak.)
+const HIZB_START = [
+  [1, 1], [2, 75], [2, 142], [2, 203], [2, 253], [3, 15], [3, 93], [3, 171], [4, 24], [4, 88],
+  [4, 148], [5, 27], [5, 82], [6, 36], [6, 111], [7, 1], [7, 88], [7, 171], [8, 41], [9, 34],
+  [9, 93], [10, 26], [11, 6], [11, 84], [12, 53], [13, 19], [15, 1], [16, 51], [17, 1], [17, 99],
+  [18, 75], [20, 1], [21, 1], [22, 1], [23, 1], [24, 21], [25, 21], [26, 111], [27, 56], [28, 51],
+  [29, 46], [31, 22], [33, 31], [34, 24], [36, 28], [37, 145], [39, 32], [40, 41], [41, 47], [43, 24],
+  [46, 1], [48, 18], [51, 31], [55, 1], [58, 1], [62, 1], [67, 1], [72, 1], [78, 1], [87, 1],
 ];
 
 /* ---------------- Penyimpanan ----------------
@@ -788,8 +801,10 @@ async function renderSurah(n, target, seq) {
   $('#tt').textContent = d.namaLatin;
   $('#ts').textContent = `${d.arti} · ${d.jumlahAyat} ayat`;
 
+  // Penanda pembatas di daftar ayat: "Juz N · Hizb M" di awal juz, "Hizb M" di awal hizb kedua tiap juz.
   const juzAt = new Map();
-  JUZ_START.forEach(([s, a], i) => { if (s === n) juzAt.set(a, i + 1); });
+  JUZ_START.forEach(([s, a], i) => { if (s === n) juzAt.set(a, `Juz ${i + 1}`); });
+  HIZB_START.forEach(([s, a], i) => { if (s === n) juzAt.set(a, juzAt.has(a) ? `${juzAt.get(a)} · Hizb ${i + 1}` : `Hizb ${i + 1}`); });
 
   const prev = d.suratSebelumnya;
   const next = d.suratSelanjutnya;
@@ -816,7 +831,7 @@ async function renderSurah(n, target, seq) {
     </section>
     ${n !== 1 && n !== 9 ? `<p class="bismillah${syubah ? ' kfgqpc' : kfHafs ? ' kf-hafs' : ''}" lang="ar" dir="rtl">${esc(syubah ? syubahData[0][0] : kfHafs ? (await mushafText(HAFS_KF_URL))[0][0] : BISMILLAH)}</p>` : ''}
     <div class="ayat-list">
-      ${d.ayat.map((a) => (juzAt.has(a.nomorAyat) ? `<div class="juz-mark">Juz ${juzAt.get(a.nomorAyat)}</div>` : '') + ayatHTML(n, a)).join('')}
+      ${d.ayat.map((a) => (juzAt.has(a.nomorAyat) ? `<div class="juz-mark">${juzAt.get(a.nomorAyat)}</div>` : '') + ayatHTML(n, a)).join('')}
     </div>
     <nav class="surah-nav">
       ${prev ? `<a class="btn" href="#/surah/${prev.nomor}">${icon('chev-left')} ${esc(prev.namaLatin)}</a>` : '<span></span>'}
@@ -873,11 +888,14 @@ async function getLayout(kind) {
 }
 const layoutKind = () => (innerIsSyubah(state.settings.riwayah) ? 'syubah' : 'hafs');
 
-function juzOf(s, a) {
+// Nomor bagian (juz/hizb) tempat ayat s:a berada, dari daftar awal bagian.
+function partOf(list, s, a) {
   let j = 1;
-  JUZ_START.forEach(([js, ja], i) => { if (s > js || (s === js && a >= ja)) j = i + 1; });
+  list.forEach(([ls, la], i) => { if (s > ls || (s === ls && a >= la)) j = i + 1; });
   return j;
 }
+function juzOf(s, a) { return partOf(JUZ_START, s, a); }
+function hizbOf(s, a) { return partOf(HIZB_START, s, a); }
 
 async function openPageFor(n, a, seq) {
   app.innerHTML = '<main class="wrap"><div class="loading">Memuat halaman…</div></main>';
@@ -999,9 +1017,11 @@ async function renderPage(p, seq, hafal = false) {
   }
   pageCur = { p, first, hafal, T, fontCls, nameOf, beda, inner };
   if (hafal && markMode) setMarkMode(false);
+  // Juz & hizb mengikuti ayat pertama di halaman.
   const juz = juzOf(first[0], first[1]);
+  const hizb = hizbOf(first[0], first[1]);
   const names = surahsHere.map((s) => (nameOf(s) ? nameOf(s).namaLatin : `Surah ${s}`)).join(' · ');
-  $('#ts').textContent = `${names} · Juz ${juz}`;
+  $('#ts').textContent = `${names} · Juz ${juz}, Hizb ${hizb}`;
   if (!hafal) {
     state.lastRead = { surah: first[0], ayat: first[1], namaLatin: nameOf(first[0]) ? nameOf(first[0]).namaLatin : `Surah ${first[0]}`, page: p, t: Date.now() };
     saveState();
@@ -1022,7 +1042,8 @@ async function renderPage(p, seq, hafal = false) {
   // Bilah atas yang selalu tampil (bersih, tanpa tombol alat): nama surah · saklar riwayat · juz.
   // Ketuk nama surah (atau tahan sebuah ayat) untuk memilih ayat; ketuk/tahan nomor halaman untuk memilih halaman.
   const su1 = nameOf(first[0]);
-  const surahLbl = `${first[0]}. ${su1 ? su1.namaLatin : `Surah ${first[0]}`}`;
+  const surahShort = su1 ? su1.namaLatin : `Surah ${first[0]}`;
+  const surahLbl = `${first[0]}. ${surahShort}`;
   $('#reader').innerHTML = `
     ${hafal ? `
     <div class="seg hf-seg" role="group" aria-label="Tingkat kesulitan">
@@ -1032,10 +1053,10 @@ async function renderPage(p, seq, hafal = false) {
     <div class="mushaf ${odd ? 'odd' : 'even'} ${withNotes ? 'has-notes' : ''} ${hafal ? 'hafal' : ''}" style="--rows:${rows.length}">
       <div class="mpage">
         <div class="pg-bar">
-          ${hafal ? `<span class="pill pg-surah">${esc(surahLbl)}</span><span></span>`
-            : `<button type="button" class="pill pg-surah" data-act="ayat-strip" data-s="${first[0]}" title="Pilih ayat" aria-label="${esc(surahLbl)} — pilih ayat">${esc(surahLbl)}</button>
+          ${hafal ? `<span class="pill pg-surah" data-full="${esc(surahLbl)}" data-short="${esc(surahShort)}">${esc(surahLbl)}</span><span></span>`
+            : `<button type="button" class="pill pg-surah" data-act="ayat-strip" data-s="${first[0]}" data-full="${esc(surahLbl)}" data-short="${esc(surahShort)}" title="Pilih ayat" aria-label="${esc(surahLbl)} — pilih ayat">${esc(surahLbl)}</button>
           <div class="seg riw-sw" role="group" aria-label="Riwayat bacaan">${riwSwitch(riw)}</div>`}
-          <span class="pill pg-juz">Juz ${juz}</span>
+          <span class="pill pg-juz">Juz ${juz}, Hizb ${hizb}</span>
         </div>
         <div class="frame ${fontCls} ${p <= 2 ? 'opening' : ''}" lang="ar" dir="rtl">${html}</div>
         <div class="pg-foot">
@@ -1114,6 +1135,12 @@ function fitPage() {
     if (ems[i] * fs > fw) l.style.fontSize = (fw / ems[i]).toFixed(2) + 'px';
     l.classList.toggle('center', opening || ems[i] * fs < fw * 0.6);
   });
+  // Nama surah panjang di layar sempit: tanpa nomor surah agar tidak terpotong.
+  const sp = $('.pg-surah');
+  if (sp && sp.dataset.full) {
+    sp.textContent = sp.dataset.full;
+    if (sp.scrollWidth > sp.clientWidth) sp.textContent = sp.dataset.short;
+  }
   placeNotes();
 }
 
