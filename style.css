@@ -398,7 +398,8 @@ mark.qv { background: transparent; color: var(--qv-c); }
 .seg.riw-sw button { padding: 5px 14px; border-radius: 99px; font-size: 13px; line-height: 1.25; white-space: nowrap; }
 .surah-head .seg.riw-sw { margin-top: 8px; }
 /* Mode baca: tanpa kertas & tanpa bingkai luar, teks langsung di latar seperti mushaf digital. */
-.page-wrap.read { padding-top: calc(8px + env(safe-area-inset-top)); }
+/* Ruang atas setinggi bilah alat (disetel tepat oleh fitPage), ruang bawah tipis. */
+.page-wrap.read { padding-top: calc(64px + env(safe-area-inset-top)); padding-bottom: 10px; }
 .mushaf { --pm: 4px; --paper: var(--bg); display: flex; justify-content: center; }
 @media (min-width: 700px) { .mushaf { --pm: 26px; } .mushaf.has-notes { --pm: 128px; } }
 .mpage {

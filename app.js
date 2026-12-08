@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v25'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v26'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -1101,6 +1101,8 @@ async function renderPage(p, seq, hafal = false) {
 // 15 baris sama tinggi, dan ukuran huruf sama di semua halaman. Baris direnggangkan rata kanan-kiri;
 // baris yang sedikit lebih panjang dari rata-rata dikecilkan sendiri agar tetap muat.
 const PAGE_RATIO = 1.5;
+const MAX_RATIO = 1.85; // batas tinggi:lebar saat halaman dipanjangkan mengisi layar HP
+const MIN_RATIO = 1.3; // batas tinggi:lebar saat halaman dipadatkan di HP yang pendek
 // Lebar baris penuh (em) ≈ persentil ke-90 lebar alami semua baris (diukur: Hafs 18,15; Syu'bah 17,9).
 const LINE_EM = { 'kf-hafs': 18.5, kfgqpc: 18.3 };
 function fitPage() {
@@ -1120,11 +1122,28 @@ function fitPage() {
     + px(frame, 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth', 'marginLeft', 'marginRight');
   const wrapW = reader.clientWidth - px(reader, 'paddingLeft', 'paddingRight');
   let fw = Math.min(wrapW - chrome, 620);
-  // Layar lebar: satu halaman utuh muat setinggi layar (mode baca: bilah alat tersembunyi, ruang lebih tinggi).
-  const reserve = pageCur && pageCur.hafal ? 200 : 130;
-  if (window.innerWidth >= 700) fw = Math.min(fw, Math.max(320, (window.innerHeight - reserve) / PAGE_RATIO));
+  const hafal = pageCur && pageCur.hafal;
+  const tb = $('.topbar');
+  const tbH = tb ? tb.offsetHeight : 60;
+  let availH = window.innerHeight - 200;
+  if (!hafal) {
+    // Mode baca: ruang kosong di atas setinggi bilah alat, supaya saat bilah alat muncul ia tidak
+    // menutupi bilah nama surah · riwayat · juz. Tinggi yang tersisa diisi halaman.
+    reader.style.paddingTop = `${tbH + 4}px`;
+    const outer = (el) => (el ? el.offsetHeight + px(el, 'marginTop', 'marginBottom') : 0);
+    availH = window.innerHeight - px(reader, 'paddingTop', 'paddingBottom') - px(document.body, 'paddingBottom')
+      - outer($('.pg-bar', mp)) - outer($('.pg-foot', mp)) - 2;
+  }
+  // Layar lebar: satu halaman utuh muat setinggi layar.
+  if (window.innerWidth >= 700) fw = Math.min(fw, Math.max(320, availH / PAGE_RATIO));
   fw = Math.max(150, Math.floor(fw));
-  const lh = (fw * PAGE_RATIO) / 15;
+  // HP (lebar terbatas): tinggi halaman mengikuti tinggi layar dengan mengatur jarak antarbaris —
+  // paling panjang MAX_RATIO x lebar, paling pendek MIN_RATIO x lebar (HP pendek). Ukuran huruf tidak
+  // berubah kecuali jarak baris terlalu rapat. Sisa ruang (layar sangat tinggi) dibagi atas-bawah.
+  let fh = fw * PAGE_RATIO;
+  if (!hafal && window.innerWidth < 700) fh = Math.max(fw * MIN_RATIO, Math.min(availH, fw * MAX_RATIO));
+  if (!hafal && availH > fh) reader.style.paddingTop = `${tbH + 4 + Math.floor((availH - fh) / 2)}px`;
+  const lh = fh / 15;
   const K = LINE_EM[frame.classList.contains('kfgqpc') ? 'kfgqpc' : 'kf-hafs'];
   const fs = Math.min(fw / K, lh / 1.7);
   mp.style.setProperty('--fw', fw + 'px');

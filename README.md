@@ -25,7 +25,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     Di bawah: nomor halaman (`Hal. 77 | ٧٧`).
   - Bilah alat (kembali, tandai waqaf/ibtida', hafalan, per ayat, pengaturan) **tersembunyi**; muncul
     saat halaman diketuk, hilang lagi saat diketuk ulang atau saat pindah halaman. Selalu tampil
-    selama mode tandai aktif.
+    selama mode tandai aktif. Di atas bilah nama surah · riwayat · juz selalu disisakan ruang setinggi
+    bilah alat, jadi saat bilah alat muncul tidak ada yang tertutup.
   - **Lompat halaman**: ketuk atau tahan nomor halaman → deret nomor halaman 1–604 (dengan nama surah)
     yang digeser ke kanan-kiri, urut dari kanan seperti arah mushaf; ketuk nomornya.
   - **Lompat ayat**: tahan sebuah ayat di halaman (atau ketuk nama surah di atas) → deret nomor ayat
@@ -37,6 +38,9 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     kata merah. Kata dalam catatan tepi tidak pernah dipotong di tengah kata.
   - Ukuran halaman tetap seperti mushaf cetak: selalu di tengah dengan proporsi tinggi:lebar 1,5,
     15 baris sama tinggi, dan ukuran huruf sama di semua halaman (lebar baris standar 18,5 em, diukur dari data).
+    Di HP (layar < 700px) tinggi halaman menyesuaikan tinggi layar supaya tidak ada ruang kosong
+    di bawah: jarak antarbaris direnggangkan (paling panjang 1,85 × lebar) atau dirapatkan di HP
+    pendek (paling pendek 1,3 × lebar), dengan ukuran huruf tetap. Mode hafalan tidak berubah.
   - Tanda waqaf/ibtida' pribadi ikut tampil kecil di atas kata. Ganti tampilan lewat bilah alat atau
     di Pengaturan; cari `hal 50` untuk lompat ke halaman.
 - **Perbedaan bacaan**: saat tanda perbedaan riwayat aktif, ketuk kata bertanda (di bingkai halaman, di tampilan
