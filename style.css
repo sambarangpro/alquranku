@@ -403,8 +403,8 @@ mark.qv { background: transparent; color: var(--qv-c); }
 .kt-row .bd-txt { text-align: right; }
 /* Penanda tajwid: warna huruf seperti mushaf tajwid umum. Merah (makin tua makin panjang) = mad,
    hijau = dengung, biru = qalqalah, abu-abu = tidak dibaca, ungu = bacaan gharib.
-   Saat tajwid tampil, kata beda riwayat / berketerangan tidak lagi diwarnai merah/biru (agar tidak
-   tertukar dengan warna mad); tandanya tinggal cahaya menyala pelan di sekeliling kata. */
+   Kata beda riwayat tetap merah menyala seluruhnya (dan kata berketerangan tetap biru): warna tajwid
+   tidak dipakai di dalam kata itu. */
 :root {
   --tj-m6: #8b1022; --tj-m4: #d92d20; --tj-mj: #e67700; --tj-m2: #a9822b;
   --tj-g: #13883e; --tj-q: #1565c0; --tj-s: #9aa1aa; --tj-gr: #8e24aa;
@@ -422,7 +422,7 @@ mark.qv { background: transparent; color: var(--qv-c); }
 .tj-m6 { color: var(--tj-m6); } .tj-m4 { color: var(--tj-m4); } .tj-mj { color: var(--tj-mj); }
 .tj-m2 { color: var(--tj-m2); } .tj-g { color: var(--tj-g); } .tj-q { color: var(--tj-q); }
 .tj-s { color: var(--tj-s); } .tj-gr { color: var(--tj-gr); }
-.arab.tj-on mark.qv, .arab.tj-on .w.kt, .frame.tj-on .pw.qv, .frame.tj-on .pw.kt:not(.qv) { color: inherit; }
+.arab mark.qv .tj, .arab .w.kt .tj, .frame .pw.qv .tj, .frame .pw.kt .tj { color: inherit; }
 /* Keterangan warna (Pengaturan) & daftar tajwid di menu ayat */
 .tj-legend { display: grid; gap: 6px; margin: 2px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
 .tj-legend[hidden] { display: none; }

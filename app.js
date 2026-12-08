@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v38'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v39'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -780,15 +780,14 @@ function wbBadges(rec, gd = null) {
    di memori. Hasilnya per token (dipisah spasi/nbsp seperti tampilan): potongan huruf + kode hukum. */
 const tjCache = new Map();
 const tjReady = () => !!(state.settings.tajwid && window.Tajwid);
-// nb = true: token dipisah spasi & nbsp (tampilan per ayat); false: spasi saja (halaman mushaf, sama dengan
-// data susunan baris).
-function tjFor(text, nb = true) {
-  const key = (nb ? '1' : '0') + text;
-  let r = tjCache.get(key);
+// Token dipisah spasi & nbsp, sama dengan tampilan per ayat, halaman mushaf, dan data susunan baris
+// (nbsp ada sesudah tanda ۞ di awal ayat).
+function tjFor(text) {
+  let r = tjCache.get(text);
   if (!r) {
-    r = window.Tajwid.analyze(text.split(nb ? /[  ]/ : / /));
+    r = window.Tajwid.analyze(text.split(/[  ]/));
     if (tjCache.size > 4000) tjCache.clear();
-    tjCache.set(key, r);
+    tjCache.set(text, r);
   }
   return r;
 }
@@ -1116,13 +1115,15 @@ function buildPage(p, ctx) {
       const ri = from === 0 ? RUB_IDX.get(`${s}:${a}`) : undefined;
       if (ri) rubMarks.push({ line: li, i: ri });
       if (!surahsHere.includes(s)) surahsHere.push(s);
-      const toks = T[s - 1][a - 1].split(/[  ]/);
+      // Pemisah token WAJIB spasi + nbsp (nbsp ada sesudah ۞ di awal 199 ayat): sama dengan indeks
+      // pages-*.json & beda-*.json. Bila nbsp hilang, kata/tanda di ayat-ayat itu bergeser satu.
+      const toks = T[s - 1][a - 1].split(/[  ]/);
       const qv = beda ? beda[`${s}:${a}`] || [] : [];
       // Tanda waqaf/ibtida' pribadi (hanya bila susunan kata cocok dengan teks yang tampil).
       const wbr = wbFor(s, a, T[s - 1][a - 1]);
       const badges = hafal ? new Map() : wbBadges(wbr.ok ? wbr.rec : null, pdFor(s, a, T[s - 1][a - 1]));
       const ktm = hafal ? null : ktFor(s, a, T[s - 1][a - 1], ctx.inner);
-      const tjp = ctx.tj ? tjFor(T[s - 1][a - 1], false) : null;
+      const tjp = ctx.tj ? tjFor(T[s - 1][a - 1]) : null;
       let wi = toks.slice(0, from).filter(isWordTok).length - 1;
       for (let r = from; r <= to; r++) {
         const t = toks[r];
@@ -1184,7 +1185,7 @@ function pageHTML(pg, ctx, bar) {
   // di tengah kata. Layar sempit (HP): catatan tepi disembunyikan; bacaannya dilihat lewat lembar
   // "Perbedaan bacaan" (ketuk kata merah).
   const otherName = inner === 'syubah' ? 'Hafs' : "Syu'bah";
-  const noteWords = (t) => t.split(/[  ]+/).filter(Boolean).map((w) => `<span class="nw">${esc(w)}</span>`).join(' ');
+  const noteWords = (t) => t.split(/[  ]+/).filter(Boolean).map((w) => `<span class="nw">${esc(w)}</span>`).join(' ');
   const notesHTML = withNotes ? `
         <aside class="pg-notes" aria-label="Bacaan riwayat ${otherName}">
           ${pg.notes.map((x) => `<div class="pn" data-line="${x.line}" data-n="${x.n}" data-act="pn-show" title="Bacaan ${otherName} — ketuk untuk perbandingan"><span class="pn-t ${noteCls}" lang="ar" dir="rtl">${noteWords(x.text)}</span></div>`).join('')}
@@ -1811,7 +1812,7 @@ const hfCorpusCache = {};
 function hfCorpus(inner, T) {
   if (hfCorpusCache[inner]) return hfCorpusCache[inner];
   const forms = new Set();
-  for (const su of T) for (const ay of su) for (const t of ay.split(/[  ]+/)) if (isWordTok(t)) forms.add(hfDisp(t));
+  for (const su of T) for (const ay of su) for (const t of ay.split(/[  ]+/)) if (isWordTok(t)) forms.add(hfDisp(t));
   const bySkel = new Map();
   const all = [...forms];
   for (const f of all) { const k = hfSkel(f); if (!bySkel.has(k)) bySkel.set(k, []); bySkel.get(k).push(f); }

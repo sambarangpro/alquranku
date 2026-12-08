@@ -139,9 +139,9 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   Hafs dan Syu'bah. Warna dipasang per huruf beserta tandanya (huruf tetap tersambung). Tampil di halaman
   mushaf dan di tampilan per ayat bila teksnya KFGQPC (riwayat bertanda atau Syu'bah); teks equran.id tidak
   diwarnai. Menu ayat (tahan ayat di halaman mushaf) → **"Tajwid ayat ini"**: daftar hukum ayat itu, urut
-  bacaan, tiap hukum dengan kata-katanya (huruf yang terkena hukum itu saja yang berwarna). Saat tajwid
-  tampil, kata beda riwayat & kata berketerangan tidak lagi merah/biru (agar tidak tertukar dengan warna
-  mad); tandanya cahaya yang menyala pelan. **Bacaan gharib** baru yang bertanda khusus di teks mushaf:
+  bacaan, tiap hukum dengan kata-katanya (huruf yang terkena hukum itu saja yang berwarna). Kata beda
+  riwayat tetap merah menyala seluruhnya (kata berketerangan tetap biru): warna tajwid tidak dipakai di
+  dalam kata itu. **Bacaan gharib** baru yang bertanda khusus di teks mushaf:
   saktah (ۜ), shad bertanda sin kecil, imalah (titik/belah ketupat di bawah huruf), isymam dan tashil
   (belah ketupat di atas huruf), nun kecil (21:88), naql (49:11); daftar lengkapnya menunggu guru.
 - **Hafalan per halaman** (tab Hafalan di beranda, atau ikon target di halaman mushaf): semua kata
