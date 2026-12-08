@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v17'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v18'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -223,6 +223,7 @@ let lastReadTimer = null;
 function route() {
   const seq = ++routeSeq;
   stopQuiz();
+  if (bedaOpen) closeWordSheet();
   if (readObserver) { readObserver.disconnect(); readObserver = null; }
   clearTimeout(lastReadTimer);
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -743,11 +744,11 @@ async function renderSurah(n, target, seq) {
       <p class="muted">${esc(d.arti)} · ${esc(d.tempatTurun)} · ${d.jumlahAyat} ayat</p>
       <div class="seg riw-seg" role="group" aria-label="Riwayat bacaan">${riwButtons(riw)}</div>
       ${syubah ? `<p class="hint riw-note">Teks Arab riwayat Syu'bah dari Mujamma' Malik Fahd (KFGQPC).
-        ${isS ? (bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Hafs; bacaannya ada di catatan tepi.`
+        ${isS ? (bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Hafs; bacaannya ada di catatan tepi. Ketuk kata bertanda untuk melihat perbedaannya.`
           : 'Tidak ada perbedaan bacaan Hafs di surah ini.') : ''}
         Terjemahan Kemenag mengikuti riwayat Hafs; teks Latin tidak ditampilkan.</p>` : ''}
       ${kfHafs ? `<p class="hint riw-note">Teks Hafs Mushaf Madinah (KFGQPC).
-        ${bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Syu'bah; bacaannya ada di catatan tepi.`
+        ${bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Syu'bah; bacaannya ada di catatan tepi. Ketuk kata bertanda untuk melihat perbedaannya.`
           : "Tidak ada perbedaan bacaan Syu'bah di surah ini."}
         Tanda dihitung otomatis dari perbandingan teks resmi Hafs &amp; Syu'bah.</p>` : ''}
       <details class="info">
@@ -914,7 +915,8 @@ async function renderPage(p, seq, hafal = false) {
         }
         if (q) {
           cls += ' qv';
-          qnAttr = ` data-qn="${noteN + 1}"`; // nomor catatan (bertambah di kata terakhir frasa)
+          // nomor catatan di halaman (bertambah di kata terakhir frasa) & indeksnya di data beda ayat ini
+          qnAttr = ` data-qn="${noteN + 1}" data-qi="${qv.indexOf(q)}"`;
           if (r === q[0] + q[1] - 1) {
             noteN++;
             notes.push({ line: li, n: noteN, text: q[2] });
@@ -932,7 +934,7 @@ async function renderPage(p, seq, hafal = false) {
     const nx = L.p.slice(p).flat().find((x) => x && Array.isArray(x[0]));
     first = nx ? nx[0].slice(0, 2) : [114, 1];
   }
-  pageCur = { p, first, hafal, T, fontCls, nameOf };
+  pageCur = { p, first, hafal, T, fontCls, nameOf, beda, inner };
   if (hafal && markMode) setMarkMode(false);
   const juz = juzOf(first[0], first[1]);
   const names = surahsHere.map((s) => (nameOf(s) ? nameOf(s).namaLatin : `Surah ${s}`)).join(' · ');
@@ -977,7 +979,7 @@ async function renderPage(p, seq, hafal = false) {
     ${withNotes ? `<p class="hint pg-hint">${notes.length
       ? `${notes.length} kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat ${otherName};
         <span class="only-wide">bacaannya di tepi halaman, sejajar dengan barisnya.</span><span class="only-narrow">nomornya di tepi halaman, bacaannya di bawah halaman.</span>
-        Ketuk nomor atau kata bertanda untuk menyorotnya.`
+        Ketuk kata bertanda atau nomornya untuk melihat perbedaan bacaannya.`
       : `Tidak ada perbedaan bacaan ${inner === 'syubah' ? 'Hafs' : "Syu'bah"} di halaman ini.`}</p>` : ''}
     <nav class="pg-nav">
       ${p < 604 ? `<a class="btn" href="${base}${p + 1}" aria-label="Halaman berikutnya">${icon('chev-left')} ${p + 1}</a>` : '<span></span>'}
@@ -1109,6 +1111,7 @@ document.addEventListener('touchend', (e) => {
   if (to >= 1 && to <= 604) location.hash = `#/hal/${to}`;
 }, { passive: true });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#word-sheet[hidden]') && $('#word-sheet')) { closeWordSheet(); return; }
   if (!pageCur || e.target.closest('input, select, textarea') || $('dialog[open]')) return;
   if (pageCur.hafal) {
     if (/^[1-4]$/.test(e.key)) quizPick(+e.key - 1);
@@ -1365,12 +1368,103 @@ function setMarkMode(on) {
 }
 
 let wsTarget = null;
+let bedaOpen = false; // lembar sedang menampilkan perbedaan bacaan (bukan menu waqaf/ibtida')
 function closeWordSheet() {
   const sh = $('#word-sheet');
-  if (sh) sh.hidden = true;
+  if (sh) { sh.hidden = true; sh.classList.remove('beda'); }
   document.body.classList.remove('ws-open');
-  $$('.w.sel, .pw.sel').forEach((e) => e.classList.remove('sel'));
+  $$('.w.sel, .pw.sel, mark.qv.sel').forEach((e) => e.classList.remove('sel'));
   wsTarget = null;
+  bedaOpen = false;
+}
+function wordSheetEl(label) {
+  let sh = $('#word-sheet');
+  if (!sh) {
+    sh = document.createElement('div');
+    sh.id = 'word-sheet';
+    sh.className = 'word-sheet';
+    sh.setAttribute('role', 'dialog');
+    document.body.appendChild(sh);
+  }
+  sh.setAttribute('aria-label', label);
+  return sh;
+}
+
+/* ---------------- Perbedaan bacaan antarriwayat ----------------
+   Ketuk kata bertanda (di bingkai halaman, di tampilan per ayat, atau nomor catatannya)
+   → tampil bacaan Hafs dan Syu'bah untuk kata/frasa itu. */
+
+// Bacaan Syu'bah untuk satu frasa, per jalur (thuruq).
+// Saat ini aplikasi hanya punya satu teks Syu'bah, jadi hasilnya satu baris tanpa nama jalur.
+// Bila data jalur dari rujukan guru sudah ada, kembalikan satu baris per jalur:
+// [{ jalur: 'nama jalur', text: 'bacaan', ket: 'keterangan (opsional)' }, ...]
+function syubahReadings(s, a, text) {
+  return [{ jalur: null, text }];
+}
+
+// Cari data perbedaan dari elemen yang diketuk. Hasil: { s, a, nm, hafs, syubah } atau null.
+function bedaInfo(el) {
+  if (pageCur && !current) {
+    const w = el.matches('.pw[data-qn]') ? el : $(`.frame .pw[data-qn="${el.dataset.n}"]`);
+    if (!w || !pageCur.beda) return null;
+    const [s, a] = w.dataset.k.split(':').map(Number);
+    const q = (pageCur.beda[`${s}:${a}`] || [])[+w.dataset.qi];
+    if (!q) return null;
+    const base = pageCur.T[s - 1][a - 1].split(/[  ]/).slice(q[0], q[0] + q[1]).join(' ');
+    const su = pageCur.nameOf(s);
+    const baseIsS = pageCur.inner === 'syubah';
+    return { s, a, n: w.dataset.qn, nm: su ? su.namaLatin : `Surah ${s}`, baseIsS,
+      hafs: baseIsS ? q[2] : base, syubah: baseIsS ? base : q[2] };
+  }
+  if (current && current.beda) {
+    const ay = el.closest('.ayat');
+    if (!ay) return null;
+    const a = +ay.dataset.ayat;
+    const q = (current.beda[`${current.n}:${a}`] || [])[+el.dataset.n - 1];
+    if (!q) return null;
+    const base = arabText(current.n, current.data.ayat[a - 1]).split(/[  ]/).filter(Boolean)
+      .slice(q[0], q[0] + q[1]).join(' ');
+    const baseIsS = !!current.syubah;
+    return { s: current.n, a, n: el.dataset.n, nm: current.data.namaLatin, baseIsS,
+      hafs: baseIsS ? q[2] : base, syubah: baseIsS ? base : q[2] };
+  }
+  return null;
+}
+
+function openBedaSheet(el) {
+  const d = bedaInfo(el);
+  if (!d) return;
+  wsTarget = null;
+  $$('.w.sel, .pw.sel, mark.qv.sel').forEach((e) => e.classList.remove('sel'));
+  const sh = wordSheetEl('Perbedaan bacaan');
+  const syb = syubahReadings(d.s, d.a, d.syubah);
+  const here = '<em class="bd-here">yang tampil</em>';
+  const row = (cls, label, sub, text, font, ket) => `
+      <div class="bd-row ${cls}">
+        <span class="bd-lbl">${label}${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+        <span class="bd-txt ${font}" lang="ar" dir="rtl">${esc(text)}</span>
+        ${ket ? `<span class="bd-ket">${esc(ket)}</span>` : ''}
+      </div>`;
+  sh.innerHTML = `
+    <div class="ws-head bd-head">
+      <div class="bd-title"><b>Perbedaan bacaan</b><small>${esc(d.nm)} ${d.s}:${d.a}</small></div>
+      <button type="button" class="icon-btn" data-act="ws-close" aria-label="Tutup">${icon('close')}</button>
+    </div>
+    <div class="bd-rows">
+      ${row('bd-h', `Hafs 'an 'Ashim${d.baseIsS ? '' : ` ${here}`}`, '', d.hafs, 'kf-hafs')}
+      ${syb.length > 1 ? `<div class="bd-group"><span class="bd-glbl">Syu'bah 'an 'Ashim${d.baseIsS ? ` ${here}` : ''}<small>${syb.length} jalur</small></span>
+        ${syb.map((r, i) => row('bd-s bd-j', esc(r.jalur || `Jalur ${i + 1}`), '', r.text, 'kfgqpc', r.ket)).join('')}</div>`
+        : row('bd-s', `Syu'bah 'an 'Ashim${d.baseIsS ? ` ${here}` : ''}`, syb[0].jalur ? `jalur ${syb[0].jalur}` : '', syb[0].text, 'kfgqpc', syb[0].ket)}
+    </div>`;
+  sh.classList.add('beda');
+  sh.hidden = false;
+  bedaOpen = true;
+  document.body.classList.add('ws-open');
+  // Kata yang sedang dibahas tetap tersorot selama lembar terbuka.
+  if (current) { const m = el.closest('mark.qv'); if (m) m.classList.add('sel'); } else {
+    $$(`.frame .pw[data-qn="${d.n}"]`).forEach((w) => w.classList.add('sel'));
+    flashNote(d.n, false);
+  }
 }
 
 // Bisa dari tampilan per ayat (.arab .w) atau per halaman (.frame .pw[data-w]).
@@ -1397,17 +1491,11 @@ function openWordSheet(wordEl) {
   const hasW = ok && rec && rec.w.includes(wi);
   const hasI = ok && rec && rec.i.includes(wi);
   wsTarget = { s: n, no, wi, cnt, nm, onPage, src: onPage ? 'kf' : textSrc() };
-  $$('.w.sel, .pw.sel').forEach((e) => e.classList.remove('sel'));
+  $$('.w.sel, .pw.sel, mark.qv.sel').forEach((e) => e.classList.remove('sel'));
   wordEl.classList.add('sel');
-  let sh = $('#word-sheet');
-  if (!sh) {
-    sh = document.createElement('div');
-    sh.id = 'word-sheet';
-    sh.className = 'word-sheet';
-    sh.setAttribute('role', 'dialog');
-    sh.setAttribute('aria-label', "Tandai waqaf atau ibtida'");
-    document.body.appendChild(sh);
-  }
+  const sh = wordSheetEl("Tandai waqaf atau ibtida'");
+  sh.classList.remove('beda');
+  bedaOpen = false;
   sh.innerHTML = `
     <div class="ws-head">
       <span class="ws-word ${fontCls}" lang="ar" dir="rtl">${esc(wordEl.dataset.t || wordEl.textContent)}</span>
@@ -1733,9 +1821,11 @@ document.addEventListener('click', (e) => {
     const w = e.target.closest(current ? '.arab .w' : '.frame .pw[data-w]');
     if (w) { openWordSheet(w); return; }
   }
-  // Kata bertanda beda riwayat di halaman mushaf: sorot bacaannya di catatan.
-  const qw = e.target.closest('.frame .pw[data-qn]');
-  if (qw) { flashNote(qw.dataset.qn, true); return; }
+  // Kata bertanda beda riwayat (halaman mushaf atau per ayat): tampilkan perbedaan bacaannya.
+  const qw = e.target.closest('.frame .pw[data-qn], .arab mark.qv');
+  if (qw) { openBedaSheet(qw); return; }
+  // Ketuk di luar lembar perbedaan → tutup.
+  if (bedaOpen && !e.target.closest('#word-sheet, [data-act="pn-show"]')) closeWordSheet();
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act;
@@ -1769,7 +1859,7 @@ document.addEventListener('click', (e) => {
     case 'mark-mode':
       setMarkMode(!markMode);
       break;
-    case 'pn-show': flashNote(btn.dataset.n, btn.classList.contains('pn')); break;
+    case 'pn-show': openBedaSheet(btn); break;
     case 'view-page': if (markMode) setMarkMode(false); switchView('halaman'); break;
     case 'view-ayat': switchView('ayat'); break;
     case 'view-set': {

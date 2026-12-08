@@ -303,6 +303,31 @@ body.has-bar { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .ws-btns .btn.on { border-color: var(--gold); background: var(--accent-soft); }
 .btn.ghost { width: 100%; margin-top: 8px; border-style: dashed; color: var(--muted); }
 @media (max-width: 420px) { .ws-btns { grid-template-columns: 1fr; } }
+/* Lembar perbedaan bacaan antarriwayat */
+.word-sheet.beda { max-height: 70vh; overflow-y: auto; }
+.bd-head { align-items: flex-start; }
+.bd-title { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.bd-title b { font-size: 15px; }
+.bd-title small { color: var(--muted); font-size: 12.5px; }
+.bd-rows { display: grid; gap: 8px; }
+.bd-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px;
+  padding: 6px 12px; border-radius: 12px; border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--c, var(--gold)); background: var(--bg);
+}
+.bd-row.bd-h { --c: var(--accent); }
+.bd-row.bd-s { --c: #b4232a; }
+.bd-lbl { font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.bd-lbl small, .bd-glbl small { font-weight: 400; font-size: 11.5px; color: var(--muted); }
+.bd-here { font-style: normal; font-weight: 500; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; white-space: nowrap; }
+.bd-txt { font-size: 30px; line-height: 1.9; text-align: right; color: var(--text); }
+.bd-ket { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.bd-group { display: grid; gap: 6px; }
+.bd-glbl { font-size: 13px; font-weight: 600; display: flex; align-items: baseline; gap: 6px; padding: 4px 2px 0; }
+.bd-row.bd-j { margin-inline-start: 10px; }
+.bd-row.bd-j .bd-lbl { font-weight: 500; }
+.arab mark.qv { cursor: pointer; }
+.arab mark.qv.sel, .frame .pw.qv.sel { background: color-mix(in srgb, #b4232a 20%, transparent); border-radius: 4px; }
 
 .list-label {
   padding: 10px 14px 6px; font-size: 12px; font-weight: 600;
