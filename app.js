@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v32'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v33'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -56,6 +56,15 @@ const DATA_URLS = [SYUBAH_URL, HAFS_KF_URL, BEDA_URL, BEDA_HAFS_URL, PAGES_URL.h
 const ARAB_FONTS = {
   amiri: { label: 'Amiri Quran', css: "'Amiri Quran', 'Scheherazade New', serif" },
   scheherazade: { label: 'Scheherazade New', css: "'Scheherazade New', 'Amiri Quran', serif" },
+};
+// Nama surah di kepala surah halaman mushaf memakai "Surah name font v1" (QUL/Tarteel, gaya Mushaf
+// Madinah 1405 H): teks "surah-icon" → سورة dan "surah001"…"surah114" → nama surah (ligatur).
+// Bingkainya dipilih di Pengaturan.
+const SH_FRAMES = {
+  pita: 'Pita berhias (kisi + bingkai lonjong)',
+  lonjong: 'Bingkai lonjong saja',
+  polos: 'Pita polos bergaris ganda',
+  garis: 'Garis hias kiri-kanan',
 };
 
 // Awal setiap juz [surah, ayat] — pembagian standar Mushaf Madinah.
@@ -126,6 +135,7 @@ const DEFAULT_SETTINGS = {
   arabSize: 34,
   transSize: 16,
   arabFont: 'amiri',
+  shFrame: 'pita', // bingkai nama surah di halaman mushaf (SH_FRAMES)
   riwayah: 'banding', // Hafs, dengan tanda perbedaan riwayat Syu'bah
   view: 'ayat', // 'ayat' (per ayat + terjemahan) | 'halaman' (halaman mushaf 15 baris)
   showLatin: true,
@@ -142,6 +152,7 @@ function loadState() {
   const settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
   if (!['ayat', 'halaman'].includes(settings.view)) settings.view = 'ayat';
   if (!['mudah', 'sedang', 'sulit'].includes(settings.hfLevel)) settings.hfLevel = 'mudah';
+  if (!SH_FRAMES[settings.shFrame]) settings.shFrame = 'pita';
   return {
     settings,
     bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
@@ -152,6 +163,9 @@ function loadState() {
     hafalan: raw.hafalan && typeof raw.hafalan === 'object' ? raw.hafalan : {},
     lastHafal: Number.isInteger(raw.lastHafal) ? raw.lastHafal : 0,
     lastRead: raw.lastRead || null,
+    // Bacaan terakhir yang ditandai sendiri (per ayat): { surah, ayat, namaLatin, page, t }.
+    // Hanya berubah saat pengguna menandai; kartu "Lanjutkan membaca" di beranda memakai ini.
+    readMark: raw.readMark && raw.readMark.surah && raw.readMark.ayat ? raw.readMark : null,
     updatedAt: raw.updatedAt || 0,
   };
 }
@@ -179,6 +193,9 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
   'bookmark-on': '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" fill="currentColor"/>',
+  // Bacaan terakhir: buku dengan pita pembatas.
+  readmark: '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 3v9l2.5-2 2.5 2V3"/>',
+  'readmark-on': '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 3v9l2.5-2 2.5 2V3" fill="currentColor"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -266,6 +283,7 @@ function applySettings() {
   r.style.setProperty('--arab-size', s.arabSize + 'px');
   r.style.setProperty('--trans-size', s.transSize + 'px');
   r.style.setProperty('--arab-font', (ARAB_FONTS[s.arabFont] || ARAB_FONTS.amiri).css);
+  r.dataset.shFrame = SH_FRAMES[s.shFrame] ? s.shFrame : 'pita';
   r.dataset.theme = s.theme;
   r.classList.toggle('hide-latin', !s.showLatin);
   r.classList.toggle('hide-trans', !s.showTrans);
@@ -293,6 +311,8 @@ function route() {
   if (readObserver) { readObserver.disconnect(); readObserver = null; }
   clearTimeout(lastReadTimer);
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  // Memilih ayat bacaan terakhir tetap aktif saat berpindah antar halaman mushaf saja.
+  if (readPick && parts[0] !== 'hal') setReadPick(false);
   if (parts[0] === 'surah') {
     const n = parseInt(parts[1], 10);
     const a = parseInt(parts[2], 10) || 0;
@@ -330,7 +350,23 @@ function errorBox(msg) {
 async function renderHome(tab, seq) {
   document.title = "Al-Qur'anku";
   const lr = state.lastRead;
+  const rm = state.readMark;
   const tabs = { surah: 'Surah', juz: 'Juz', hafalan: 'Hafalan', penanda: 'Penanda' };
+  // Bacaan terakhir yang ditandai sendiri didahulukan; tanpa tanda, posisi terakhir dibuka (otomatis).
+  // Membuka #/surah/s/a: di tampilan halaman, ayatnya menyala sekali.
+  const cont = rm ? `
+        <a class="continue" href="#/surah/${rm.surah}/${rm.ayat}">
+          <span class="continue-label">${icon('readmark-on')} Bacaan terakhir</span>
+          <strong>${esc(rm.namaLatin)} · Ayat ${rm.ayat}</strong>
+          <span>${rm.page ? `Halaman ${rm.page}` : ''}</span>
+          ${icon('chev-right')}
+        </a>` : lr ? `
+        <a class="continue" href="${lr.page && state.settings.view === 'halaman' ? `#/hal/${lr.page}` : `#/surah/${lr.surah}/${lr.ayat}`}">
+          <span class="continue-label">Lanjutkan membaca</span>
+          <strong>${esc(lr.namaLatin)}</strong>
+          <span>${lr.page && state.settings.view === 'halaman' ? `Halaman ${lr.page}` : `Ayat ${lr.ayat}`}</span>
+          ${icon('chev-right')}
+        </a>` : '';
   app.innerHTML = `
     <header class="topbar">
       <div class="brand">
@@ -340,13 +376,7 @@ async function renderHome(tab, seq) {
       <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
     </header>
     <main class="wrap">
-      ${lr ? `
-        <a class="continue" href="${lr.page && state.settings.view === 'halaman' ? `#/hal/${lr.page}` : `#/surah/${lr.surah}/${lr.ayat}`}">
-          <span class="continue-label">Lanjutkan membaca</span>
-          <strong>${esc(lr.namaLatin)}</strong>
-          <span>${lr.page && state.settings.view === 'halaman' ? `Halaman ${lr.page}` : `Ayat ${lr.ayat}`}</span>
-          ${icon('chev-right')}
-        </a>` : ''}
+      ${cont}
       <nav class="tabs">
         ${Object.entries(tabs).map(([k, label]) => `
           <a href="#/${k === 'surah' ? '' : k}" class="${k === tab ? 'active' : ''}">${label}${
@@ -567,6 +597,7 @@ const isWordTok = (t) => /[ء-غف-يٱ-ۓ]/.test(t);
 const wordCount = (text) => text.split(/[  ]+/).filter(isWordTok).length;
 const textSrc = () => (current && (current.kfHafs || current.syubah) ? 'kf' : 'eq');
 let markMode = false;
+let readPick = false; // sedang memilih ayat bacaan terakhir (halaman mushaf)
 
 // Tanda untuk ayat ini, hanya bila jumlah kata cocok dengan teks yang sedang tampil.
 function wbFor(s, a, text) {
@@ -751,6 +782,7 @@ function renderArab(text, qv, wb, gd = null, kt = null) {
 function ayatHTML(n, a) {
   const no = a.nomorAyat;
   const marked = isMarked(n, no);
+  const readHere = !!(state.readMark && state.readMark.surah === n && state.readMark.ayat === no);
   const syb = current && current.syubah;
   const kf = current && current.kfHafs;
   const qv = current && current.beda ? current.beda[`${n}:${no}`] : null;
@@ -772,6 +804,7 @@ function ayatHTML(n, a) {
       <div class="ayat-bar">
         <span class="num">${n}:${no}</span>
         <div class="actions">
+          <button class="icon-btn ${readHere ? 'on' : ''}" data-act="read-here" aria-pressed="${readHere}" aria-label="Tandai ayat ${no} sebagai bacaan terakhir" title="Tandai sebagai bacaan terakhir">${icon(readHere ? 'readmark-on' : 'readmark')}</button>
           <button class="icon-btn ${marked ? 'on' : ''}" data-act="mark" aria-label="Tandai ayat ${no}">${icon(marked ? 'bookmark-on' : 'bookmark')}</button>
           <button class="icon-btn" data-act="copy" aria-label="Salin ayat ${no}">${icon('copy')}</button>
         </div>
@@ -969,7 +1002,8 @@ async function renderPage(p, seq, hafal = false) {
       <div class="top-title"><h1 id="tt">${hafal ? 'Hafalan · ' : ''}Halaman ${p}</h1><p id="ts"></p></div>
       ${hafal
         ? `<a class="icon-btn" href="#/hal/${p}" aria-label="Buka halaman ini (keluar dari hafalan)" title="Buka halaman (keluar hafalan)">${icon('page')}</a>`
-        : `<button class="icon-btn ${markMode ? 'on' : ''}" data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'">${icon('pen')}</button>
+        : `<button class="icon-btn ${readPick ? 'on' : ''}" data-act="read-pick" aria-pressed="${readPick}" aria-label="Tandai bacaan terakhir" title="Tandai bacaan terakhir">${icon('readmark')}</button>
+      <button class="icon-btn ${markMode ? 'on' : ''}" data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'">${icon('pen')}</button>
       <a class="icon-btn" href="#/hafalan/${p}" aria-label="Hafalan halaman ini" title="Hafalan halaman ini">${icon('target')}</a>
       <button class="icon-btn" data-act="view-ayat" aria-label="Tampilan per ayat dengan terjemahan" title="Tampilan per ayat (dengan terjemahan)">${icon('list')}</button>`}
       <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
@@ -1000,8 +1034,8 @@ async function renderPage(p, seq, hafal = false) {
     if (ln[0] === 'H') {
       const su = nameOf(ln[1]);
       if (!surahsHere.includes(ln[1])) surahsHere.push(ln[1]);
-      // Kepala surah: pita berhias selebar baris, nama surah di bingkai tengah.
-      return `<div class="ln hdr"><span class="sh" lang="ar" dir="rtl"><b>سورة ${esc(su ? su.nama : ln[1])}</b></span></div>`;
+      // Kepala surah: nama surah di bingkai tengah (huruf & bingkai sesuai Pengaturan).
+      return `<div class="ln hdr">${shHTML(ln[1], su ? su.nama : '')}</div>`;
     }
     if (ln[0] === 'B') return `<div class="ln bsm ${fontCls}" lang="ar" dir="rtl">${esc(T[0][0])}</div>`;
     let out = '';
@@ -1159,9 +1193,10 @@ async function renderPage(p, seq, hafal = false) {
       }
     } catch (e) { /* abaikan */ }
   }
-  try { await document.fonts.load(`20px "${inner === 'syubah' ? 'KFGQPC Shouba' : 'KFGQPC Hafs'}"`); } catch (e) { /* abaikan */ }
+  try { await Promise.all([document.fonts.load(`20px "${inner === 'syubah' ? 'KFGQPC Shouba' : 'KFGQPC Hafs'}"`), loadShFont()]); } catch (e) { /* abaikan */ }
   if (seq !== routeSeq) return;
   fitPage();
+  if (!hafal) showReadMark();
   if (focusK) flashAyat(focusK);
   if (hafal) startQuiz({ p, inner, fontCls, level, words: quizWords, T });
 }
@@ -1239,7 +1274,45 @@ function fitPage() {
   }
   placeNotes();
   placeRubMarks();
+  centerShNames();
   placePop();
+}
+
+// Nama surah di kepala surah (s = nomor surah, nm = nama Arab untuk pembaca layar & cadangan).
+// .sh-q: ligatur font QUL ("surah-icon surah003" → سورة آل عمران). .sh-a: teks Arab biasa, hanya
+// dipakai bila font QUL gagal dimuat (kelas sh-fallback di <html>).
+const shHTML = (s, nm) => {
+  const label = `سورة ${nm || s}`;
+  return `<span class="sh" lang="ar" dir="rtl" role="img" aria-label="${esc(label)}"><b aria-hidden="true">`
+    // Teks pemicu ligatur berhuruf Latin (arah kiri→kanan): nama dulu, "surah-icon" (سورة) di kanan.
+    + `<span class="sh-t sh-q">surah${String(s).padStart(3, '0')} surah-icon</span>`
+    + `<span class="sh-t sh-a">${esc(label)}</span></b></span>`;
+};
+function loadShFont() {
+  const root = document.documentElement;
+  return document.fonts.load('20px "Surah Name V1"', 'surah001')
+    .then((f) => root.classList.toggle('sh-fallback', !f.length))
+    .catch(() => root.classList.add('sh-fallback'));
+}
+// Huruf Arab menyisakan ruang atas-bawah yang tidak sama (tempat harakat), sehingga nama surah tampak
+// turun/naik dari tengah bingkai. Tinta hurufnya diukur (canvas) lalu digeser tegak tepat ke tengah.
+let shCtx = null;
+function centerShNames(root = document) {
+  shCtx = shCtx || document.createElement('canvas').getContext('2d');
+  $$('.sh-t', root).forEach((t) => {
+    t.style.transform = '';
+    const cs = getComputedStyle(t);
+    if (cs.display === 'none') return;
+    shCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    shCtx.direction = 'rtl';
+    const m = shCtx.measureText(t.textContent);
+    const A = m.fontBoundingBoxAscent;
+    const D = m.fontBoundingBoxDescent;
+    if (!(A > 0) || !(D >= 0) || !(m.actualBoundingBoxAscent > 0)) return; // peramban lama: biarkan
+    // Pusat kotak teks vs pusat tinta, keduanya diukur dari garis dasar (ke bawah = positif).
+    const dy = ((D - A) - (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent)) / 2;
+    t.style.transform = `translateY(${dy.toFixed(1)}px)`;
+  });
 }
 // Tanda tepi rub' disejajarkan dengan baris tempat rub' itu dimulai.
 function placeRubMarks() {
@@ -1520,6 +1593,7 @@ document.addEventListener('touchend', (e) => {
 }, { passive: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && navOpen) { closeNavSheet(); return; }
+  if (e.key === 'Escape' && readPick) { setReadPick(false); return; }
   if (e.key === 'Escape' && $('.dd-menu')) {
     const b = $('.pg-bar .dd-btn[aria-expanded="true"]');
     closeDD();
@@ -1763,6 +1837,7 @@ function switchView(view) {
 const penandaCount = () => state.bookmarks.length + Object.keys(state.wb).length;
 
 function setMarkMode(on) {
+  if (on && readPick) setReadPick(false);
   markMode = on;
   document.documentElement.classList.toggle('mark-mode', on);
   const b = $('[data-act="mark-mode"].icon-btn');
@@ -1780,6 +1855,70 @@ function setMarkMode(on) {
   if (bar) bar.hidden = !on;
   document.body.classList.toggle('has-bar', on);
   closeWordSheet();
+}
+
+/* ---------------- Bacaan terakhir (ditandai sendiri, per ayat) ----------------
+   Halaman mushaf: tombol "Tandai bacaan terakhir" di bilah alat → ketuk ayatnya. Per ayat: tombol di
+   setiap ayat. Ayat itu diberi pita kecil; beranda menampilkan "Bacaan terakhir" ke ayat itu.
+   Tanda hanya berubah saat pengguna menandai (tidak ikut berpindah saat membuka halaman lain). */
+function setReadPick(on) {
+  if (on && markMode) setMarkMode(false);
+  readPick = on;
+  const b = $('[data-act="read-pick"].icon-btn');
+  if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  let bar = $('#read-bar');
+  if (on && !bar) {
+    bar = document.createElement('div');
+    bar.id = 'read-bar';
+    bar.className = 'mark-bar read-bar';
+    bar.innerHTML = `<span>${icon('readmark')} Ketuk ayat terakhir yang kamu baca.</span>
+      <button type="button" class="btn" data-act="read-pick">Batal</button>`;
+    document.body.appendChild(bar);
+  }
+  if (bar) bar.hidden = !on;
+  document.body.classList.toggle('has-bar', on || markMode);
+  if (on) { closeWordSheet(); toggleChrome(false); }
+}
+// Tandai ayat s:a sebagai bacaan terakhir; ayat yang sama ditandai lagi → tanda dihapus.
+function setReadMark(s, a, nm, page) {
+  const rm = state.readMark;
+  if (rm && rm.surah === s && rm.ayat === a) {
+    state.readMark = null;
+    toast('Tanda bacaan terakhir dihapus');
+  } else {
+    state.readMark = { surah: s, ayat: a, namaLatin: nm, page: page || null, t: Date.now() };
+    toast(`Bacaan terakhir: ${nm} ayat ${a}`);
+    if (!page) {
+      // Dari tampilan per ayat: cari nomor halamannya untuk kartu di beranda.
+      getLayout(layoutKind()).then((L) => {
+        const m = state.readMark;
+        if (m && m.surah === s && m.ayat === a) { m.page = L.where.get(`${s}:${a}`) || null; saveState(); }
+      }).catch(() => {});
+    }
+  }
+  saveState();
+  showReadMark();
+}
+// Pita di ayat yang ditandai + keadaan tombol-tombolnya.
+function showReadMark() {
+  const rm = state.readMark;
+  const k = rm ? `${rm.surah}:${rm.ayat}` : '';
+  $$('.frame .pw.rmk').forEach((e) => e.classList.remove('rmk'));
+  const ws = k ? $$(`.frame .pw[data-k="${k}"]`) : [];
+  // Pita di nomor ayat; bila akhir ayat ada di halaman berikutnya, di kata terakhirnya di halaman ini.
+  const at = ws.find((e) => e.classList.contains('end')) || ws[ws.length - 1];
+  if (at) at.classList.add('rmk');
+  const b = $('.topbar [data-act="read-pick"]');
+  if (b) {
+    b.innerHTML = icon(ws.length ? 'readmark-on' : 'readmark');
+    b.title = ws.length ? `Bacaan terakhir: ${rm.namaLatin} ayat ${rm.ayat} (di halaman ini) — ketuk untuk memindah` : 'Tandai bacaan terakhir';
+  }
+  $$('.ayat [data-act="read-here"]').forEach((x) => {
+    const on = !!(rm && current && rm.surah === current.n && rm.ayat === +x.closest('.ayat').dataset.ayat);
+    x.classList.toggle('on', on);
+    x.setAttribute('aria-pressed', String(on));
+    x.innerHTML = icon(on ? 'readmark-on' : 'readmark');
+  });
 }
 
 let wsTarget = null;
@@ -2179,6 +2318,9 @@ function openSettings() {
       <label class="switch"><input type="checkbox" name="tandaBeda" ${hasMarks(s.riwayah) ? 'checked' : ''}><span>Tandai kata yang berbeda dengan riwayat lain (merah menyala)</span></label>
       <label class="field"><span>Huruf Arab (riwayat Hafs)</span>
         <select name="arabFont">${opt(Object.fromEntries(Object.entries(ARAB_FONTS).map(([k, v]) => [k, v.label])), s.arabFont)}</select></label>
+      <label class="field"><span>Bingkai nama surah (halaman mushaf)</span>
+        <select name="shFrame">${opt(SH_FRAMES, s.shFrame)}</select></label>
+      <div class="sh-prev" aria-hidden="true">${shHTML(3, 'آل عمران')}</div>
       <label class="switch"><input type="checkbox" name="showLatin" ${s.showLatin ? 'checked' : ''}><span>Tampilkan teks Latin</span></label>
       <label class="switch"><input type="checkbox" name="showTrans" ${s.showTrans ? 'checked' : ''}><span>Tampilkan terjemahan</span></label>
       <label class="switch"><input type="checkbox" name="showPanduan" ${s.showPanduan ? 'checked' : ''}><span>Tampilkan waqaf &amp; ibtida' panduan</span></label>
@@ -2221,11 +2363,13 @@ function openSettings() {
     saveState();
     applySettings();
     if ((t.name === 'riwayah' || t.name === 'showPanduan') && (current || pageCur)) route();
+    if (t.name === 'shFrame') centerShNames();
     if (t.name === 'view' && (current || pageCur)) { dlg.close(); switchView(t.value); }
   });
   $('#import-file', dlg).addEventListener('change', importBackup);
 
   dlg.showModal();
+  loadShFont().then(() => centerShNames(dlg));
   refreshOfflineStatus();
 }
 
@@ -2288,7 +2432,7 @@ async function downloadAll(btn) {
 function exportBackup() {
   const payload = {
     app: 'alquranku', version: 1, exportedAt: new Date().toISOString(),
-    bookmarks: state.bookmarks, wb: state.wb, hafalan: state.hafalan, lastRead: state.lastRead, settings: state.settings,
+    bookmarks: state.bookmarks, wb: state.wb, hafalan: state.hafalan, lastRead: state.lastRead, readMark: state.readMark, settings: state.settings,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -2344,6 +2488,8 @@ async function importBackup(e) {
       }
     }
     if (data.lastRead && (!state.lastRead || (data.lastRead.t || 0) > (state.lastRead.t || 0))) state.lastRead = data.lastRead;
+    if (data.readMark && data.readMark.surah && data.readMark.ayat
+      && (!state.readMark || (data.readMark.t || 0) > (state.readMark.t || 0))) state.readMark = data.readMark;
     saveState();
     toast(`Cadangan diimpor (${added} penanda, ${wbAdded} ayat bertanda waqaf/ibtida' baru)`);
     if (!current) route();
@@ -2359,6 +2505,18 @@ document.addEventListener('click', (e) => {
   if (navOpen && !e.target.closest('#nav-sheet')) { closeNavSheet(); return; }
   // Dropdown surah/juz terbuka: ketuk di luarnya hanya menutup dropdown.
   if ($('.dd-menu') && !e.target.closest('.dd-menu, .dd-btn')) { closeDD(); return; }
+  // Memilih ayat bacaan terakhir: ketuk kata mana pun dari ayat itu.
+  if (readPick && pageCur && !pageCur.hafal && !current) {
+    const w = e.target.closest('.frame .pw[data-k]');
+    if (w) {
+      const [s, a] = w.dataset.k.split(':').map(Number);
+      const su = pageCur.nameOf(s);
+      setReadPick(false);
+      setReadMark(s, a, su ? su.namaLatin : `Surah ${s}`, pageCur.p);
+      if (state.readMark) flashAyat(w.dataset.k);
+      return;
+    }
+  }
   if (markMode && (current || (pageCur && !pageCur.hafal))) {
     const w = e.target.closest(current ? '.arab .w' : '.frame .pw[data-w]');
     if (w) { openWordSheet(w); return; }
@@ -2413,6 +2571,8 @@ document.addEventListener('click', (e) => {
     case 'mark-mode':
       setMarkMode(!markMode);
       break;
+    case 'read-pick': setReadPick(!readPick); break;
+    case 'read-here': if (current) setReadMark(current.n, no, current.data.namaLatin, null); break;
     case 'pn-show': openBedaSheet(btn); break;
     case 'pg-strip': openPageStrip(); break;
     case 'ayat-strip': closeDD(); openAyatStrip(+btn.dataset.s); break;

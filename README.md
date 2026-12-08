@@ -18,8 +18,20 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Di tampilan per ayat tidak ada kotak catatan di bawah ayat; cukup ketuk kata bertanda.
 - **Tampilan per halaman (Mushaf Madinah 15 baris, 604 halaman)**: baris per baris sama dengan
   mushaf cetak, **mode baca yang bersih**:
-  - Tanpa kertas dan tanpa bingkai luar; teks langsung di latar. Kepala surah berupa pita berhias
-    (pola kisi di kedua sisi, nama surah di bingkai lonjong di tengah), lalu basmalah.
+  - Tanpa kertas dan tanpa bingkai luar; teks langsung di latar. Kepala surah: tulisan `سورة …` memakai
+    huruf kaligrafi nama surah gaya Mushaf Madinah (*Surah name font v1*, lihat Sumber data), diletakkan
+    tepat di tengah bingkai (atas-bawah dihitung dari bentuk hurufnya, bukan dari ukuran font), lalu
+    basmalah. Bingkainya bisa dipilih di Pengaturan: **pita berhias** (kisi di kedua sisi + bingkai
+    lonjong, bawaan), **bingkai lonjong saja**, **pita polos bergaris ganda**, atau **garis hias
+    kiri-kanan**. Bila font gagal dimuat, nama surah tampil dengan huruf Amiri.
+  - **Tandai bacaan terakhir (per ayat)**: munculkan bilah alat → tombol buku berpita → ketuk ayat
+    terakhir yang dibaca (bilah "Ketuk ayat terakhir yang kamu baca", ada tombol Batal / tombol Esc).
+    Ayat itu diberi pita oranye kecil di atas penanda akhir ayatnya dan menyala sekali. Kartu beranda
+    menjadi **"Bacaan terakhir"** (nama surah · Ayat N, Halaman H); mengetuknya membuka halaman itu dan
+    ayatnya menyala. Hanya ada satu tanda; menandai ayat lain memindahkannya, mengetuk ayat yang sama
+    menghapusnya. Di tampilan per ayat, tiap ayat punya tombol yang sama (di samping tombol penanda).
+    Tanda ini ikut ekspor/impor cadangan. Selama belum ada tanda, kartu beranda tetap "Lanjutkan
+    membaca" otomatis seperti sebelumnya.
   - Bilah atas yang selalu tampil: nama surah · saklar Hafs/Syu'bah · juz & hizb (`Juz 4, Hizb 8`).
     Nama surah & juz **mengikuti kepala halaman Mushaf Madinah cetak** (lihat bagian data di bawah);
     di juz 30 bisa 2–3 surah (`103. Al-'Asr · 104. Al-Humazah · 105. Al-Fil`).
@@ -36,7 +48,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     halaman awal); ketuk `Juz …, Hizb …` → daftar 30 juz (ayat & halaman awalnya). Yang sedang dibaca
     disorot. Ketuk salah satu untuk pindah ke halaman awalnya; ayat awalnya menyala sekali (cahaya emas terang di sekeliling huruf ±3,5 detik, tanpa latar sorotan). Dropdown
     surah juga punya tombol "Pilih ayat" (deret nomor ayat). Berlaku juga di mode hafalan.
-  - Bilah alat (kembali, tandai waqaf/ibtida', hafalan, per ayat, pengaturan) **tersembunyi**; muncul
+  - Bilah alat (kembali, tandai bacaan terakhir, tandai waqaf/ibtida', hafalan, per ayat, pengaturan) **tersembunyi**; muncul
     saat halaman diketuk, hilang lagi saat diketuk ulang atau saat pindah halaman. Selalu tampil
     selama mode tandai aktif. Di atas bilah nama surah · riwayat · juz selalu disisakan ruang setinggi
     bilah alat, jadi saat bilah alat muncul tidak ada yang tertutup.
@@ -113,6 +125,10 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 ## Sumber data
 - **Riwayat Hafs:** teks Arab, Latin, dan terjemahan dari [equran.id](https://equran.id) API v2,
   ditampilkan **apa adanya**. Huruf Arab: Amiri Quran / Scheherazade New (Google Fonts).
+- **Nama surah di kepala surah halaman mushaf:** *Surah name font v1* dari QUL (Tarteel), disimpan di
+  aplikasi sebagai `surah-name-v1.woff2` (diambil dari CDN resmi yang dirujuk dokumentasi QUL). Teks
+  `surah001`…`surah114` dan `surah-icon` berubah menjadi kaligrafi nama surah dan `سورة` (ligatur).
+  Status lisensi di halaman QUL: **"Not yet confirmed"** (belum dikonfirmasi).
 - **Riwayat Syu'bah:** teks resmi *KFGQPC Uthmanic Shouba Data v0.8* (Mujamma' Malik Fahd, 2021),
   diambil dari salinan di [thetruetruth/quran-data-kfgqpc](https://github.com/thetruetruth/quran-data-kfgqpc),
   beserta font `shouba.woff2`. Disimpan di `syubah.json`; teks ayat tidak diubah, hanya angka penanda
