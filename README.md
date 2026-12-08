@@ -18,6 +18,37 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Di tampilan per ayat tidak ada kotak catatan di bawah ayat; cukup ketuk kata bertanda.
 - **Tampilan per halaman (Mushaf Madinah 15 baris, 604 halaman)**: baris per baris sama dengan
   mushaf cetak, **mode baca yang bersih**:
+  - **Menurut layar**:
+    - **Komputer & tablet mendatar** (layar ≥ 900px, lebih lebar dari tingginya): **2 halaman
+      berdampingan** seperti mushaf terbuka. Halaman ganjil di kanan, genap di kiri (1–2, 3–4, …,
+      603–604), apa pun nomor halaman yang dibuka. Satu bilah atas untuk kedua halaman (`Juz 3,
+      Hizb 5–6` bila berbeda). Nomor halaman di bawah tiap halaman, garis lipatan tipis di tengah.
+      Panah, geser, dan tombol panah keyboard pindah 2 halaman. Catatan riwayat tetap di tepi luar
+      tiap halaman (tepinya sedikit dirampingkan); tanda rub' pindah ke tepi dalam bila ada catatan.
+      Pengaturan → "Halaman mushaf di layar lebar mendatar" → **1 halaman** untuk kembali ke satu halaman.
+    - **HP dimiringkan** (layar mendatar yang pendek): tetap 1 halaman, tetapi **mode gulir layar
+      penuh**. Halaman selebar layar dengan huruf besar, digulir ke bawah. Saat HP dimiringkan muncul
+      pesan singkat "Mode gulir layar penuh — tegakkan HP untuk melihat 1 halaman utuh".
+    - Selain itu (HP tegak, tablet tegak, jendela sempit): 1 halaman utuh setinggi layar.
+    - Saat layar diputar atau jendela diubah ukurannya, tampilan berganti sendiri. Mode hafalan selalu
+      1 halaman.
+  - **Menu ayat**: **tahan** sebuah ayat (±½ detik; di komputer juga klik kanan) → balon yang menunjuk
+    ayat itu, ayatnya disorot tipis. Isinya:
+    - **Buat/Ubah catatan**: membuka jendela catatan.
+    - **Tandai bacaan terakhir** (atau hapus tandanya).
+    - **Tambah ke/Hapus dari penanda**.
+    - **Salin ayat**: teks Arab riwayat yang tampil + terjemahan + rujukan.
+    - **Lihat terjemahan**: terjemahan Kemenag tampil di balon tanpa pindah ke tampilan per ayat.
+    Bila ayat sudah punya catatan, isinya tampil di atas pilihan (ketuk untuk mengubah).
+  - **Catatan ayat**: satu catatan per ayat, satu jenis saja. Misalnya catatan dari guru, atau hal yang
+    mau ditanyakan ke guru.
+    - Halaman mushaf: ayat bercatatan diberi titik ungu kecil di pojok nomor ayatnya.
+    - Tampilan per ayat: tombol catatan di samping tombol salin; isi catatan tampil di bawah terjemahan
+      (ketuk untuk mengubah).
+    - Semua catatan terkumpul di tab **Penanda → Catatan ayat**, dengan tombol ubah & hapus. Menghapus
+      catatan selalu dikonfirmasi dulu.
+    - Tersimpan di perangkat (`notes["surah:ayat"] = {text, nm, t}`, maksimal 4000 huruf) dan ikut
+      ekspor/impor cadangan; saat impor, catatan yang lebih baru menang.
   - Tanpa kertas dan tanpa bingkai luar; teks langsung di latar. Kepala surah: tulisan `سورة …` memakai
     huruf kaligrafi nama surah gaya Mushaf Madinah (*Surah name font v1*, lihat Sumber data), diletakkan
     tepat di tengah bingkai (atas-bawah dihitung dari bentuk hurufnya, bukan dari ukuran font), lalu
@@ -54,8 +85,9 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     bilah alat, jadi saat bilah alat muncul tidak ada yang tertutup.
   - **Lompat halaman**: ketuk atau tahan nomor halaman → deret nomor halaman 1–604 (dengan nama surah)
     yang digeser ke kanan-kiri, urut dari kanan seperti arah mushaf; ketuk nomornya.
-  - **Lompat ayat**: tahan sebuah ayat di halaman (atau "Pilih ayat" di dropdown surah) → deret nomor ayat
-    surah itu (dengan nomor halamannya); ketuk untuk pindah, ayatnya menyala sekali.
+  - **Lompat ayat**: **ketuk nomor ayat** di halaman (atau "Pilih ayat" di dropdown surah) → deret nomor
+    ayat surah itu (dengan nomor halamannya); ketuk untuk pindah, ayatnya menyala sekali. (Menahan ayat
+    sekarang membuka menu ayat.)
   - Geser layar untuk pindah halaman. Di komputer (bermouse, layar ≥ 700px) ada tombol panah bulat di
     samping kiri-kanan halaman (kiri = halaman berikutnya, kanan = sebelumnya, searah mushaf), juga tombol
     panah kiri/kanan di keyboard. HP & tablet sentuh tanpa tombol panah (cukup digeser).
@@ -120,7 +152,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   Ibtida' = kemunculan terdekat di atau sebelum kata waqaf.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - Simpan semua surah ke perangkat untuk dibaca offline
-- Ekspor/impor cadangan penanda dan tanda waqaf/ibtida' (JSON)
+- Ekspor/impor cadangan penanda, catatan ayat, dan tanda waqaf/ibtida' (JSON)
 
 ## Sumber data
 - **Riwayat Hafs:** teks Arab, Latin, dan terjemahan dari [equran.id](https://equran.id) API v2,

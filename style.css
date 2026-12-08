@@ -426,8 +426,27 @@ mark.qv { background: transparent; color: var(--qv-c); }
 /* Mode baca: tanpa kertas & tanpa bingkai luar, teks langsung di latar seperti mushaf digital. */
 /* Ruang atas setinggi bilah alat (disetel tepat oleh fitPage), ruang bawah tipis. */
 .page-wrap.read { padding-top: calc(64px + env(safe-area-inset-top)); padding-bottom: 10px; }
-.mushaf { --pm: 4px; --paper: var(--bg); display: flex; justify-content: center; }
+/* --pm: tepi luar halaman (catatan riwayat / tanda rub'); --pin: tepi dalam (1 halaman: sama dengan tepi luar). */
+.mushaf { --pm: 4px; --pin: var(--pm); --paper: var(--bg); display: flex; justify-content: center; }
 @media (min-width: 700px) { .mushaf { --pm: 42px; } .mushaf.has-notes { --pm: 128px; } }
+/* Layar lebar mendatar: 2 halaman berdampingan seperti mushaf terbuka — halaman ganjil di kanan, genap di
+   kiri. Satu bilah atas untuk kedua halaman; tepi dalam (lipatan tengah) sempit. */
+.page-wrap.spread-on { max-width: none; }
+.mushaf.spread { --pin: 14px; }
+/* Lebar layar dibagi 2 halaman: tepi catatan & panah dirampingkan agar huruf tetap besar. */
+.mushaf.spread.has-notes { --pm: 100px; --pin: 44px; }
+.mushaf.spread .pg-arrow { margin: 0 4px; }
+/* HP dimiringkan (mode gulir): halaman selebar mungkin, tepi catatan dirampingkan. */
+.page-wrap.scroll-on .mushaf.has-notes { --pm: 100px; }
+.sp { display: flex; flex-direction: column; min-width: 0; }
+.sp > .pg-bar { margin: 0 var(--pm) 10px; }
+.sp-pages { position: relative; display: flex; flex-direction: row-reverse; justify-content: center; }
+.sp-pages::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--line) 10%, var(--line) 90%, transparent);
+}
+.mushaf.spread .mpage.odd { padding: 0 var(--pm) 0 var(--pin); }
+.mushaf.spread .mpage.even { padding: 0 var(--pin) 0 var(--pm); }
 /* Panah pindah halaman di samping halaman: komputer bermouse saja (HP & tablet cukup digeser). */
 .pg-arrow { display: none; }
 @media (min-width: 700px) and (hover: hover) and (pointer: fine) {
@@ -477,8 +496,8 @@ button.pill:hover { background: color-mix(in srgb, var(--accent) 16%, var(--acce
   background: color-mix(in srgb, var(--gold) 55%, transparent);
 }
 .rm-t { display: none; }
-.mushaf.odd .rm { right: -6px; }
-.mushaf.even .rm { left: -6px; }
+.mpage.odd .rm { right: -6px; }
+.mpage.even .rm { left: -6px; }
 @media (min-width: 700px) {
   .rm {
     width: 36px; height: auto; min-height: calc(var(--lh) * .9); padding: 5px 1px;
@@ -490,11 +509,11 @@ button.pill:hover { background: color-mix(in srgb, var(--accent) 16%, var(--acce
     display: flex; flex-direction: column; align-items: center; gap: 1px;
     font-family: var(--arab-font); font-size: 10px; line-height: 1.3; color: var(--accent); white-space: nowrap;
   }
-  .mushaf.odd .rm { right: calc((var(--pm) - 36px) / 2); }
-  .mushaf.even .rm { left: calc((var(--pm) - 36px) / 2); }
+  .mpage.odd .rm { right: calc((var(--pm) - 36px) / 2); }
+  .mpage.even .rm { left: calc((var(--pm) - 36px) / 2); }
   /* Ada catatan riwayat di tepi luar: tanda pindah ke tepi dalam, menempel bingkai. */
-  .mushaf.has-notes.odd .rm { right: auto; left: calc(var(--pm) - 40px); }
-  .mushaf.has-notes.even .rm { left: auto; right: calc(var(--pm) - 40px); }
+  .mushaf.has-notes .mpage.odd .rm { right: auto; left: calc(var(--pin) - 40px); }
+  .mushaf.has-notes .mpage.even .rm { left: auto; right: calc(var(--pin) - 40px); }
 }
 .rm:hover, .rm:focus-visible { border-color: var(--accent); outline: none; }
 /* Dropdown nama surah & juz */
@@ -655,6 +674,45 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
   transform: translateX(-50%); background: var(--rmk-c); pointer-events: none;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
 }
+/* Catatan ayat: titik ungu kecil di pojok nomor ayat yang punya catatan. */
+:root { --nt-c: #7c3aed; }
+:root[data-theme="dark"] { --nt-c: #c4b5fd; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --nt-c: #c4b5fd; } }
+.frame .pw.nt::before {
+  content: ''; position: absolute; top: calc(50% - .62em); right: -.12em; width: .28em; height: .28em; border-radius: 50%;
+  background: var(--nt-c); box-shadow: 0 0 0 .06em var(--bg); pointer-events: none;
+}
+/* Ayat yang menunya sedang terbuka */
+.frame .pw.asel { background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.page-wrap.read .frame .pw.end { cursor: pointer; }
+.mark-mode .page-wrap.read .frame .pw.end { cursor: default; }
+/* Balon menu ayat */
+.word-sheet.am .pop-in { padding-bottom: 8px; }
+.am-list { display: grid; gap: 2px; }
+.am-it {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px;
+  border: 0; border-radius: 10px; background: none; color: var(--text);
+  font: inherit; font-size: 14.5px; text-align: left; cursor: pointer;
+}
+.am-it:hover, .am-it:focus-visible { background: var(--accent-soft); outline: none; }
+.am-it .ic { flex: none; width: 20px; height: 20px; color: var(--accent); }
+.am-it.on .ic { color: var(--gold); }
+.am-it[data-act="am-note"] .ic { color: var(--nt-c); }
+.note-box, .am-trans {
+  display: flex; flex-direction: column; gap: 3px; width: 100%; margin: 0 0 8px; padding: 8px 12px;
+  border: 1px solid var(--line); border-inline-start: 4px solid var(--nt-c); border-radius: 12px;
+  background: var(--bg); color: var(--text); font: inherit; text-align: left;
+}
+button.note-box { cursor: pointer; }
+button.note-box:hover { border-color: var(--nt-c); }
+.am-trans { border-inline-start-color: var(--accent); }
+.am-trans p { margin: 0; font-size: 14px; line-height: 1.55; }
+.note-lbl { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.note-lbl .ic { width: 15px; height: 15px; }
+.note-txt { font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ayat .note-box { margin: 10px 0 0; }
+.actions .icon-btn.nt-on { color: var(--nt-c); }
+.row-main small.note-snip { white-space: pre-line; }
 /* Bilah "ketuk ayat terakhir yang kamu baca" */
 .read-bar > span { display: flex; align-items: center; gap: 8px; }
 .read-bar .ic { flex: none; width: 20px; height: 20px; color: var(--rmk-c); }
@@ -703,8 +761,8 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
 .wbm.gd.opt { opacity: .7; }
 /* Catatan tepi di margin luar halaman: kanan untuk halaman ganjil, kiri untuk halaman genap */
 .pg-notes { position: absolute; top: 0; bottom: 0; width: var(--pm); }
-.mushaf.odd .pg-notes { right: 0; }
-.mushaf.even .pg-notes { left: 0; }
+.mpage.odd .pg-notes { right: 0; }
+.mpage.even .pg-notes { left: 0; }
 .pn {
   position: absolute; left: 3px; right: 3px; direction: rtl; text-align: center;
   padding: 1px 2px; border-radius: 5px; line-height: 1.45; cursor: pointer;
@@ -742,16 +800,28 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
 .app-foot p { margin: 0; }
 
 /* ---------- Settings ---------- */
-dialog#settings {
+dialog#settings, dialog#note-dlg {
   border: 0; padding: 0;
   width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px);
   border-radius: 20px; background: var(--surface); color: var(--text);
   box-shadow: var(--shadow); overflow: auto;
 }
-dialog#settings::backdrop { background: rgba(0, 0, 0, .45); }
+dialog#settings::backdrop, dialog#note-dlg::backdrop { background: rgba(0, 0, 0, .45); }
 @media (max-width: 600px) {
   dialog#settings { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 88%; border-radius: 20px 20px 0 0; }
 }
+/* Jendela catatan ayat: di tengah layar (tetap terlihat saat keyboard muncul). */
+.note-sheet .sheet-head h2 { font-size: 16px; }
+.note-sheet .hint { margin: 0 0 10px; }
+.note-sheet textarea {
+  display: block; width: 100%; box-sizing: border-box; min-height: 140px; resize: vertical;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 15px; line-height: 1.5;
+}
+.note-sheet textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.note-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.note-btns [data-act="note-del"] { margin-right: auto; color: #b4232a; }
+.note-btns .ic { width: 16px; height: 16px; }
 .sheet { padding: 8px 20px calc(20px + env(safe-area-inset-bottom)); }
 .sheet-head {
   position: sticky; top: 0; z-index: 1;
