@@ -39,6 +39,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   bernomor urut per ayat. Di halaman mushaf berupa bulatan bernomor (oranye = waqaf, hijau = ibtida'). Disimpan per kata
   (`wb["surah:ayat"] = {n, w, i, src, nm, t}`; `n` = jumlah kata ayat saat ditandai, supaya tanda
   tidak bergeser bila teks riwayat lain punya jumlah kata berbeda), tampil di tab Penanda, ikut cadangan
+- **Waqaf & ibtida' panduan** (`waqaf-panduan.json`): pasangan waqaf–ibtida' bawaan per ayat, tampil
+  bergaris tepi (tanda pribadi berwarna penuh), bisa dimatikan di Pengaturan. Format
+  `d["surah:ayat"] = [[kataWaqaf, kataIbtida, flag?, ke?], ...]`: kata boleh berupa frasa (waqaf = kata
+  terakhir, ibtida' = kata pertama), `flag` 1 = pasangan pilihan (bertanda *), `ke` = kemunculan ke-berapa
+  bila kata waqaf muncul lebih dari sekali. Letak kata dicari dengan mencocokkan huruf dasar ke teks yang
+  tampil (Hafs equran.id, Hafs KFGQPC, atau Syu'bah), dengan cadangan tanpa alif untuk beda ejaan.
+  Ibtida' = kemunculan terdekat di atau sebelum kata waqaf.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - Simpan semua surah ke perangkat untuk dibaca offline
 - Ekspor/impor cadangan penanda dan tanda waqaf/ibtida' (JSON)

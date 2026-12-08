@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "about": "Waqaf & ibtida' panduan. d[\"surah:ayat\"] = [[kataWaqaf, kataIbtida, flag?, ke?], ...] menurut urutan pasangan. Kata boleh berupa frasa; waqaf = kata terakhir frasa, ibtida' = kata pertama frasa. flag 1 = pasangan pilihan (dipakai bila tidak mampu sampai ujung ayat). ke = kemunculan ke-berapa kata waqaf bila kata itu muncul lebih dari sekali (bawaan: pertama). Letak kata dicari dengan mencocokkan huruf dasar (tanpa harakat).",
+  "d": {
+    "1:7": [["ٱلۡمَغۡضُوبِ عَلَيۡهِمۡ", "غَيۡرِ ٱلۡمَغۡضُوبِ", 1]],
+    "2:3": [["ٱلصَّلَوٰةَ", "وَيُقِيمُونَ"]],
+    "2:4": [["إِلَيۡكَ", "بِمَآ"]],
+    "2:5": [["وَأُوْلَٰٓئِكَ", "وَأُوْلَٰٓئِكَ"]],
+    "2:6": [["ءَأَنذَرۡتَهُمۡ", "ءَأَنذَرۡتَهُمۡ"]],
+    "2:7": [["وَلَهُمۡ", "وَلَهُمۡ"]],
+    "2:8": [["ٱلۡأٓخِرِ", "وَبِٱلۡيَوۡمِ"]],
+    "2:11": [["قَالُوٓاْ", "قَالُوٓاْ"]],
+    "2:13": [["ٱلنَّاسُ", "ءَامِنُواْ"], ["أَنُؤۡمِنُ", "قَالُوٓاْ"]],
+    "2:15": [["وَيَمُدُّهُمۡ", "وَيَمُدُّهُمۡ"]],
+    "2:16": [["تِّجَٰرَتُهُمۡ", "فَمَا رَبِحَت"]],
+    "2:17": [["بِنُورِهِمۡ", "ذَهَبَ"]],
+    "2:19": [["ظُلُمَٰتٞ", "فِيهِ"], ["ٱلصَّوَٰعِقِ", "مِّنَ"]]
+  }
+}

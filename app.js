@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v14'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v15'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -36,7 +36,9 @@ const BEDA_URL = localURL('beda-syubah.json');
 const BEDA_HAFS_URL = localURL('beda-hafs.json');
 // Tata letak Mushaf Madinah 15 baris (604 halaman), per riwayat teks di dalam bingkai.
 const PAGES_URL = { hafs: localURL('pages-hafs.json'), syubah: localURL('pages-syubah.json') };
-const DATA_URLS = [SYUBAH_URL, HAFS_KF_URL, BEDA_URL, BEDA_HAFS_URL, PAGES_URL.hafs, PAGES_URL.syubah];
+// Waqaf & ibtida' panduan (pasangan per ayat, dicocokkan ke teks yang tampil).
+const PANDUAN_URL = localURL('waqaf-panduan.json');
+const DATA_URLS = [SYUBAH_URL, HAFS_KF_URL, BEDA_URL, BEDA_HAFS_URL, PAGES_URL.hafs, PAGES_URL.syubah, PANDUAN_URL];
 
 const ARAB_FONTS = {
   amiri: { label: 'Amiri Quran', css: "'Amiri Quran', 'Scheherazade New', serif" },
@@ -61,6 +63,7 @@ const DEFAULT_SETTINGS = {
   view: 'ayat', // 'ayat' (per ayat + terjemahan) | 'halaman' (halaman mushaf 15 baris)
   showLatin: true,
   showTrans: true,
+  showPanduan: true, // tampilkan waqaf & ibtida' panduan
   theme: 'auto',
   hfLevel: 'mudah', // tingkat hafalan: 'mudah' | 'sedang' | 'sulit'
 };
@@ -515,13 +518,73 @@ function wbSyncLists(rec) {
   rec.i = rec.p.map((x) => x[1]).filter((x) => x !== null).sort((a, b) => a - b);
 }
 
+/* ---- Waqaf & ibtida' panduan ----
+   Data: d["surah:ayat"] = [[kataWaqaf, kataIbtida, flag?, ke?], ...] (urutan pasangan). Letak kata dicari
+   dengan mencocokkan huruf dasar ke teks yang sedang tampil, jadi berlaku untuk teks Hafs maupun Syu'bah. */
+let panduan = null;
+async function getPanduan() {
+  if (panduan) return panduan;
+  try { panduan = (await getLocal(PANDUAN_URL)).d || {}; } catch (e) { return {}; }
+  return panduan;
+}
+const pdSkel = (w) => w.replace(/[ٱأإآ]/g, 'ا').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/ة/g, 'ه')
+  .replace(/[^ء-غف-ي]/g, '').replace(/ء/g, '').replace(/ا+/g, 'ا');
+function pdResolve(text, entries) {
+  const sk = text.split(/[  ]+/).filter(isWordTok).map(pdSkel);
+  const skNoAlif = sk.map((x) => x.replace(/ا/g, ''));
+  const scan = (arr, pp) => {
+    const out = [];
+    for (let s = 0; s + pp.length <= arr.length; s++) if (pp.every((p, k) => arr[s + k] === p)) out.push(s);
+    return out;
+  };
+  const find = (phrase) => {
+    const ps = phrase.split(/\s+/).map(pdSkel).filter(Boolean);
+    let starts = scan(sk, ps);
+    // Ejaan berbeda (alif panjang vs alif kecil, mis. تجارتهم / تجٰرتهم): coba lagi tanpa alif.
+    if (!starts.length) starts = scan(skNoAlif, ps.map((x) => x.replace(/ا/g, '')));
+    return { starts, len: ps.length };
+  };
+  return entries.map(([wq, ib, flag = 0, ke = 0]) => {
+    const W = find(wq);
+    const w = W.starts.length ? W.starts[Math.min((ke || 1) - 1, W.starts.length - 1)] + W.len - 1 : null;
+    // Ibtida' = kemunculan terdekat di atau sebelum kata waqaf (mengulang ke belakang), bila tidak ada: sesudahnya.
+    const I = find(ib);
+    let i = null;
+    if (I.starts.length) {
+      const before = I.starts.filter((x) => w === null || x <= w);
+      i = before.length ? before[before.length - 1] : I.starts[0];
+    }
+    return [w, i, !!(flag & 1)];
+  });
+}
+function pdFor(s, a, text) {
+  if (!state.settings.showPanduan || !panduan) return null;
+  const e = panduan[`${s}:${a}`];
+  return e ? pdResolve(text, e) : null;
+}
+
 // Nomor tanda = nomor pasangannya. Supaya tidak menutupi huruf & harakat, tanda diletakkan di batas kata:
 // ibtida' di awal kata (sisi kanan), waqaf di akhir kata (sisi kiri). Hasil: HTML siap pakai per kata.
-function wbBadges(rec) {
+// gd = pasangan panduan hasil pdFor (tampil bergaris tepi, terpisah dari tanda pribadi yang berwarna penuh).
+function wbBadges(rec, gd = null) {
   const m = new Map();
-  if (!rec) return m;
+  if (!rec && !gd) return m;
   const parts = new Map(); // w → { i: html, w: html }
-  wbPairs(rec).forEach(([wq, ib], idx) => {
+  (gd || []).forEach(([wq, ib, opt], idx) => {
+    const n = arabDigits(idx + 1) + (opt ? '*' : '');
+    const note = opt ? ' (pilihan, bila tidak mampu sampai ujung ayat)' : '';
+    if (ib !== null) {
+      const p = parts.get(ib) || { i: '', w: '' };
+      p.i += `<span class="wbm wb-i gd${opt ? ' opt' : ''}" title="Ibtida' panduan ${idx + 1}${note}"><b>ابتداء</b><sub>${n}</sub></span>`;
+      parts.set(ib, p);
+    }
+    if (wq !== null) {
+      const p = parts.get(wq) || { i: '', w: '' };
+      p.w += `<span class="wbm wb-w gd${opt ? ' opt' : ''}" title="Waqaf panduan ${idx + 1}${note}"><b>وقف</b><sub>${n}</sub></span>`;
+      parts.set(wq, p);
+    }
+  });
+  (rec ? wbPairs(rec) : []).forEach(([wq, ib], idx) => {
     const n = arabDigits(idx + 1);
     const lone = wq === null || ib === null ? ' (belum berpasangan)' : '';
     if (ib !== null) {
@@ -543,10 +606,10 @@ function wbBadges(rec) {
 
 // Teks ayat → HTML. Pemisah (spasi/nbsp) dipertahankan apa adanya.
 // qv: tanda beda riwayat Syu'bah (indeks potongan); wb: tanda waqaf/ibtida' (indeks kata).
-function renderArab(text, qv, wb) {
+function renderArab(text, qv, wb, gd = null) {
   const parts = text.split(/([  ])/);
   const starts = new Map((qv || []).map((it, k) => [it[0], { len: it[1], n: k + 1 }]));
-  const badges = wbBadges(wb);
+  const badges = wbBadges(wb, gd);
   let raw = -1;
   let wi = -1;
   let closeAt = -1;
@@ -578,7 +641,8 @@ function ayatHTML(n, a) {
   const noteIsHafs = current && current.riwayah === 'bandingS';
   const text = arabText(n, a);
   const wb = wbFor(n, no, text);
-  const body = renderArab(text, qv, wb.ok && wb.rec ? wb.rec : null);
+  const gd = pdFor(n, no, text);
+  const body = renderArab(text, qv, wb.ok && wb.rec ? wb.rec : null, gd);
   let arab;
   if (syb) arab = `${body}&nbsp;<span class="end kfgqpc">${kfgqpcMark(no)}</span>`;
   else if (kf) arab = `${body}&nbsp;<span class="end kf-hafs">${kfgqpcMark(no)}</span>`;
@@ -591,7 +655,7 @@ function ayatHTML(n, a) {
         ${qv.map((it, k) => `<p><sup class="qv-n">${k + 1}</sup> <span class="${noteIsHafs ? 'kf-hafs' : 'kfgqpc'}" lang="ar" dir="rtl">${esc(it[2])}</span></p>`).join('')}
       </aside>` : '';
   return `
-    <article class="ayat${qv ? ' has-qv' : ''}${wb.ok && wb.rec ? ' has-wbm' : ''}" id="a${no}" data-ayat="${no}">
+    <article class="ayat${qv ? ' has-qv' : ''}${(wb.ok && wb.rec) || gd ? ' has-wbm' : ''}" id="a${no}" data-ayat="${no}">
       <div class="ayat-bar">
         <span class="num">${n}:${no}</span>
         <div class="actions">
@@ -654,6 +718,8 @@ async function renderSurah(n, target, seq) {
     if (seq !== routeSeq) return;
   }
 
+  await getPanduan();
+  if (seq !== routeSeq) return;
   current = { n, data: d, riwayah: riw, syubah, kfHafs, beda };
   let bedaCount = 0;
   if (beda) d.ayat.forEach((a) => { bedaCount += (beda[`${n}:${a.nomorAyat}`] || []).length; });
@@ -792,7 +858,7 @@ async function renderPage(p, seq, hafal = false) {
 
   let L, T, beda = null, list = null;
   try {
-    [L, T] = await Promise.all([getLayout(inner), mushafText(inner === 'syubah' ? SYUBAH_URL : HAFS_KF_URL)]);
+    [L, T] = await Promise.all([getLayout(inner), mushafText(inner === 'syubah' ? SYUBAH_URL : HAFS_KF_URL), getPanduan()]);
     if (withNotes) beda = (await getLocal(riw === 'banding' ? BEDA_URL : BEDA_HAFS_URL)).d || {};
   } catch (e) {
     if (seq === routeSeq) $('#reader').innerHTML = errorBox('Halaman mushaf belum bisa dimuat. Periksa koneksi internet, atau simpan data offline di Pengaturan saat sedang online.');
@@ -824,7 +890,7 @@ async function renderPage(p, seq, hafal = false) {
       const qv = beda ? beda[`${s}:${a}`] || [] : [];
       // Tanda waqaf/ibtida' pribadi (hanya bila susunan kata cocok dengan teks yang tampil).
       const wbr = wbFor(s, a, T[s - 1][a - 1]);
-      const badges = wbBadges(!hafal && wbr.ok ? wbr.rec : null);
+      const badges = hafal ? new Map() : wbBadges(wbr.ok ? wbr.rec : null, pdFor(s, a, T[s - 1][a - 1]));
       let wi = toks.slice(0, from).filter(isWordTok).length - 1;
       for (let r = from; r <= to; r++) {
         const t = toks[r];
@@ -1334,7 +1400,7 @@ function refreshPageBadges(s, a) {
   const els = $$(`.frame .pw[data-k="${s}:${a}"][data-w]`);
   if (!els.length) return;
   const wbr = wbFor(s, a, pageCur.T[s - 1][a - 1]);
-  const badges = wbBadges(wbr.ok ? wbr.rec : null);
+  const badges = wbBadges(wbr.ok ? wbr.rec : null, pdFor(s, a, pageCur.T[s - 1][a - 1]));
   els.forEach((el) => {
     $$('.wbs', el).forEach((x) => x.remove());
     const bd = badges.get(+el.dataset.w);
@@ -1457,6 +1523,7 @@ function openSettings() {
         <select name="arabFont">${opt(Object.fromEntries(Object.entries(ARAB_FONTS).map(([k, v]) => [k, v.label])), s.arabFont)}</select></label>
       <label class="switch"><input type="checkbox" name="showLatin" ${s.showLatin ? 'checked' : ''}><span>Tampilkan teks Latin</span></label>
       <label class="switch"><input type="checkbox" name="showTrans" ${s.showTrans ? 'checked' : ''}><span>Tampilkan terjemahan</span></label>
+      <label class="switch"><input type="checkbox" name="showPanduan" ${s.showPanduan ? 'checked' : ''}><span>Tampilkan waqaf &amp; ibtida' panduan</span></label>
       <label class="field"><span>Tema</span>
         <select name="theme">${opt({ auto: 'Ikuti perangkat', light: 'Terang', dark: 'Gelap' }, s.theme)}</select></label>
 
@@ -1488,7 +1555,7 @@ function openSettings() {
     if (v) v.textContent = t.value;
     saveState();
     applySettings();
-    if (t.name === 'riwayah' && (current || pageCur)) route();
+    if ((t.name === 'riwayah' || t.name === 'showPanduan') && (current || pageCur)) route();
     if (t.name === 'view' && (current || pageCur)) { dlg.close(); switchView(t.value); }
   });
   $('#import-file', dlg).addEventListener('change', importBackup);
