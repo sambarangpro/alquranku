@@ -34,7 +34,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     Halaman 1 tanpa tanda (seperti mushaf cetak). Juga tampil di mode hafalan.
   - **Dropdown surah & juz**: ketuk nama surah → daftar 114 surah (nama Latin & Arab, jumlah ayat,
     halaman awal); ketuk `Juz …, Hizb …` → daftar 30 juz (ayat & halaman awalnya). Yang sedang dibaca
-    disorot. Ketuk salah satu untuk pindah ke halaman awalnya; ayat awalnya disorot sebentar. Dropdown
+    disorot. Ketuk salah satu untuk pindah ke halaman awalnya; ayat awalnya menyala sekali (cahaya emas di sekeliling huruf, tanpa latar sorotan). Dropdown
     surah juga punya tombol "Pilih ayat" (deret nomor ayat). Berlaku juga di mode hafalan.
   - Bilah alat (kembali, tandai waqaf/ibtida', hafalan, per ayat, pengaturan) **tersembunyi**; muncul
     saat halaman diketuk, hilang lagi saat diketuk ulang atau saat pindah halaman. Selalu tampil
@@ -43,7 +43,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Lompat halaman**: ketuk atau tahan nomor halaman → deret nomor halaman 1–604 (dengan nama surah)
     yang digeser ke kanan-kiri, urut dari kanan seperti arah mushaf; ketuk nomornya.
   - **Lompat ayat**: tahan sebuah ayat di halaman (atau "Pilih ayat" di dropdown surah) → deret nomor ayat
-    surah itu (dengan nomor halamannya); ketuk untuk pindah, ayatnya disorot sebentar.
+    surah itu (dengan nomor halamannya); ketuk untuk pindah, ayatnya menyala sekali.
   - Geser layar untuk pindah halaman. Di komputer (bermouse, layar ≥ 700px) ada tombol panah bulat di
     samping kiri-kanan halaman (kiri = halaman berikutnya, kanan = sebelumnya, searah mushaf), juga tombol
     panah kiri/kanan di keyboard. HP & tablet sentuh tanpa tombol panah (cukup digeser).

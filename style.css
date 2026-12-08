@@ -593,8 +593,16 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
 .frame .ln.bsm { font-size: calc(var(--pg-fs) * .94); }
 .frame .pw { position: relative; border-radius: 4px; }
 .frame .pw.end { color: var(--gold); }
-.frame .pw.hl { background: color-mix(in srgb, var(--gold) 28%, transparent); }
 .frame .pw.qv { color: var(--qv-c); animation: qv-glow 2.4s ease-in-out infinite; }
+/* Ayat tujuan lompatan (pilih ayat/surah/juz, pencarian): menyala sekali, tanpa latar seperti teks terpilih. */
+@keyframes ayat-glow {
+  0%, 100% { text-shadow: none; }
+  30%, 55% {
+    text-shadow: 0 0 .08em color-mix(in srgb, var(--gold) 95%, transparent),
+                 0 0 .5em color-mix(in srgb, var(--gold) 75%, transparent);
+  }
+}
+.mushaf .frame .pw.hl { animation: ayat-glow 2s ease-in-out 1; }
 /* Tanda waqaf/ibtida' pribadi: melayang di atas kata (tidak menyela teks), bernomor per ayat */
 .w.has-wb, .frame .pw.has-wb { position: relative; }
 /* Diletakkan di batas kata (celah antarkata), bukan di tengah kata, agar tidak menutupi huruf & harakat:

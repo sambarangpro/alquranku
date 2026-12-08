@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v30'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v31'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -1148,11 +1148,9 @@ async function renderPage(p, seq, hafal = false) {
     const v = Math.min(604, Math.max(1, parseInt(go.value, 10) || p));
     if (v !== p) location.hash = `${base}${v}`;
   });
-  if (pageFocus) {
-    const k = pageFocus;
-    pageFocus = null;
-    flashAyat(k);
-  }
+  // Ayat tujuan lompatan menyala sekali setelah halaman selesai ditata (lihat di bawah).
+  const focusK = pageFocus;
+  pageFocus = null;
   if (!hafal) {
     try {
       if (!localStorage.getItem('alquranku:hint-menu')) {
@@ -1164,6 +1162,7 @@ async function renderPage(p, seq, hafal = false) {
   try { await document.fonts.load(`20px "${inner === 'syubah' ? 'KFGQPC Shouba' : 'KFGQPC Hafs'}"`); } catch (e) { /* abaikan */ }
   if (seq !== routeSeq) return;
   fitPage();
+  if (focusK) flashAyat(focusK);
   if (hafal) startQuiz({ p, inner, fontCls, level, words: quizWords, T });
 }
 
@@ -1297,11 +1296,16 @@ function flashNote(n) {
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => els.forEach((el) => el.classList.remove('flash')), 1800);
 }
-// Sorot sebentar semua kata satu ayat ("surah:ayat") di halaman.
+// Ayat tujuan ("surah:ayat") menyala sekali (cahaya emas di sekeliling huruf naik lalu padam),
+// tanpa latar sorotan seperti teks terpilih.
+let ayatFlashTimer = null;
 function flashAyat(k) {
+  $$('.frame .pw.hl').forEach((el) => el.classList.remove('hl'));
   const hl = $$(`.frame .pw[data-k="${k}"]`);
+  void document.body.offsetWidth; // ayat yang sama dipilih lagi: animasinya mulai ulang
   hl.forEach((el) => el.classList.add('hl'));
-  setTimeout(() => hl.forEach((el) => el.classList.remove('hl')), 2600);
+  clearTimeout(ayatFlashTimer);
+  ayatFlashTimer = setTimeout(() => hl.forEach((el) => el.classList.remove('hl')), 2100);
 }
 
 /* ---------------- Mode baca: bilah alat tersembunyi ----------------
