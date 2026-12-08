@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v16'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v17'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -28,6 +28,9 @@ const RIWAYAH = {
   syubah: "Syu'bah 'an 'Ashim",
 };
 const RIWAYAH_SHORT = { hafs: 'Hafs', banding: "Hafs + Syu'bah", bandingS: "Syu'bah + Hafs", syubah: "Syu'bah" };
+// Label tombol riwayat: tanda + dibuat rapat agar keempat tombol muat satu baris di HP.
+const riwLabel = (k) => esc(RIWAYAH_SHORT[k]).replace(' + ', '<span class="plus">+</span>');
+const riwButtons = (riw) => Object.keys(RIWAYAH).map((k) => `<button type="button" class="${k === riw ? 'active' : ''}" data-act="riwayah" data-r="${k}" aria-pressed="${k === riw}" title="${esc(RIWAYAH[k])}" aria-label="${esc(RIWAYAH[k])}">${riwLabel(k)}</button>`).join('');
 const innerIsSyubah = (r) => r === 'syubah' || r === 'bandingS';
 const localURL = (f) => new URL(f + '?v=1', location.href).href;
 const SYUBAH_URL = localURL('syubah.json');
@@ -738,9 +741,7 @@ async function renderSurah(n, target, seq) {
       <p class="surah-arab" lang="ar" dir="rtl">${esc(d.nama)}</p>
       <h2>${esc(d.namaLatin)}</h2>
       <p class="muted">${esc(d.arti)} · ${esc(d.tempatTurun)} · ${d.jumlahAyat} ayat</p>
-      <div class="seg riw-seg" role="group" aria-label="Riwayat bacaan">
-        ${Object.keys(RIWAYAH).map((k) => `<button type="button" class="${k === riw ? 'active' : ''}" data-act="riwayah" data-r="${k}" aria-pressed="${k === riw}" title="${esc(RIWAYAH[k])}">${esc(RIWAYAH_SHORT[k])}</button>`).join('')}
-      </div>
+      <div class="seg riw-seg" role="group" aria-label="Riwayat bacaan">${riwButtons(riw)}</div>
       ${syubah ? `<p class="hint riw-note">Teks Arab riwayat Syu'bah dari Mujamma' Malik Fahd (KFGQPC).
         ${isS ? (bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Hafs; bacaannya ada di catatan tepi.`
           : 'Tidak ada perbedaan bacaan Hafs di surah ini.') : ''}
@@ -963,9 +964,7 @@ async function renderPage(p, seq, hafal = false) {
       ${Object.entries(HF_LEVELS).map(([k, v]) => `<button type="button" class="${k === level ? 'active' : ''}" data-act="hf-level" data-l="${k}" aria-pressed="${k === level}" title="${esc(v.desc)}">${esc(v.label)}</button>`).join('')}
     </div>
     <p class="hint hf-desc">${esc(HF_LEVELS[level].desc)} · Riwayat ${esc(RIWAYAH_SHORT[inner])}</p>` : `
-    <div class="seg pg-seg" role="group" aria-label="Riwayat bacaan">
-      ${Object.keys(RIWAYAH).map((k) => `<button type="button" class="${k === riw ? 'active' : ''}" data-act="riwayah" data-r="${k}" aria-pressed="${k === riw}" title="${esc(RIWAYAH[k])}">${esc(RIWAYAH_SHORT[k])}</button>`).join('')}
-    </div>`}
+    <div class="seg riw-seg pg-seg" role="group" aria-label="Riwayat bacaan">${riwButtons(riw)}</div>`}
     <div class="mushaf ${odd ? 'odd' : 'even'} ${withNotes ? 'has-notes' : ''} ${hafal ? 'hafal' : ''}" style="--rows:${rows.length}">
       <div class="mpage">
         <div class="pg-top"><span>${esc(names)}</span><span>Juz ${juz}</span></div>

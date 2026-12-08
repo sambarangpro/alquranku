@@ -350,13 +350,20 @@ mark.qv {
 
 /* ---------- Tampilan per halaman (Mushaf Madinah 15 baris) ---------- */
 .page-wrap { max-width: 980px; margin: 0 auto; padding: 10px 8px 28px; }
-.pg-seg { display: flex; width: fit-content; margin: 4px auto 10px; flex-wrap: wrap; justify-content: center; }
-.pg-seg button { padding: 6px 10px; font-size: 12.5px; }
-/* HP: empat pilihan riwayat jadi 2 x 2 agar tidak berdesakan */
-@media (max-width: 480px) {
-  .seg.riw-seg, .pg-seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 340px; gap: 3px; margin-inline: auto; }
-  .seg.riw-seg button, .pg-seg button { padding: 7px 6px; font-size: 12px; white-space: nowrap; }
+/* Pilihan riwayat: satu baris di semua layar. Ukuran huruf & jarak menyesuaikan lebar layar,
+   sisa ruang dibagi rata ke keempat tombol agar tampak seimbang. */
+.seg.riw-seg {
+  display: flex; flex-wrap: nowrap; box-sizing: border-box;
+  width: 100%; max-width: 460px; gap: 2px; padding: 3px; margin-inline: auto;
 }
+.seg.riw-seg button {
+  flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+  padding: 7px clamp(3px, 1.3vw, 12px); font-size: clamp(11px, 3.3vw, 13px); line-height: 1.25;
+}
+.seg.riw-seg .plus { margin-inline: .2em; opacity: .65; }
+/* HP: di kotak judul surah, tombol riwayat memakai sebagian bantalan tepi kotak agar tetap muat satu baris. */
+@media (max-width: 420px) { .surah-head .seg.riw-seg { width: auto; max-width: none; margin-inline: -10px; } }
+.pg-seg { margin: 2px auto 10px; }
 /* Kertas halaman: bingkai selalu di tengah; catatan tepi ada di margin kertas (luar bingkai). */
 .mushaf { --pm: 8px; --paper: color-mix(in srgb, var(--surface) 88%, #f3dfa6); display: flex; justify-content: center; }
 .mushaf.has-notes { --pm: 30px; }
