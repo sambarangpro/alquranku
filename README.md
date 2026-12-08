@@ -51,7 +51,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     - Tersimpan di perangkat (`notes["surah:ayat"] = {text, nm, t}`, maksimal 4000 huruf) dan ikut
       ekspor/impor cadangan; saat impor, catatan yang lebih baru menang.
   - Tanpa kertas dan tanpa bingkai luar; teks langsung di latar. Kepala surah: tulisan `سورة …` memakai
-    huruf kaligrafi nama surah gaya Mushaf Madinah (*Surah name font v1*, lihat Sumber data), diletakkan
+    huruf kaligrafi nama surah gaya Mushaf Madinah (*Surah name font v1*, lihat Sumber data), berwarna sama
+    dengan teks ayat (di komputer & tablet ukurannya 1,15× huruf ayat, di HP 1,45×), diletakkan
     tepat di tengah bingkai (atas-bawah dihitung dari bentuk hurufnya, bukan dari ukuran font), lalu
     basmalah. Bingkainya bisa dipilih di Pengaturan: **pita berhias** (kisi di kedua sisi + bingkai
     lonjong, bawaan), **bingkai lonjong saja**, **pita polos bergaris ganda**, atau **garis hias

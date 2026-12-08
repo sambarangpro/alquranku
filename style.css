@@ -611,10 +611,12 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
 }
 .sh b {
   display: grid; place-items: center; height: 80%; min-width: 44%; padding: 0 1.1em; box-sizing: border-box;
-  font-weight: inherit; color: var(--accent); white-space: nowrap;
+  font-weight: inherit; color: var(--text); white-space: nowrap; /* warna sama dengan teks ayat */
 }
 .sh-t { display: inline-block; line-height: 1; white-space: nowrap; }
 .sh-q { font-family: 'Surah Name V1'; font-weight: 400; font-size: 1.45em; direction: ltr; unicode-bidi: isolate; }
+/* Komputer & tablet: nama surah lebih kecil, muat di dalam bingkai lonjongnya. */
+@media (min-width: 700px) { .sh-q { font-size: 1.15em; } }
 /* Cadangan bila font nama surah gagal dimuat: tulisan Arab biasa. */
 .sh-a { display: none; font-family: 'Amiri', 'Amiri Quran', serif; font-weight: 700; }
 .sh-fallback .sh-q { display: none; }
