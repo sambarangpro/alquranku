@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v27'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v28'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -77,6 +77,20 @@ const HIZB_START = [
   [29, 46], [31, 22], [33, 31], [34, 24], [36, 28], [37, 145], [39, 32], [40, 41], [41, 47], [43, 24],
   [46, 1], [48, 18], [51, 31], [55, 1], [58, 1], [62, 1], [67, 1], [72, 1], [78, 1], [87, 1],
 ];
+// Kepala halaman (nama surah & juz) mengikuti Mushaf Madinah cetak, dibaca langsung dari gambar halamannya.
+// Mushaf Madinah tidak memakai satu rumus tetap, jadi halaman yang memuat lebih dari satu surah dicatat
+// satu per satu: halaman → surah di kepala halaman (di juz 30 bisa 2–3 surah). Halaman lain berisi satu
+// surah saja. Tata letak Hafs & Syu'bah sama persis, jadi berlaku untuk keduanya.
+const HEAD_SURAH = Object.fromEntries((
+  '106:5 221:11 235:11 255:14 267:16 293:17 312:20 359:24 385:27 396:28 404:29 434:34 440:36 458:39 '
+  + '467:40 489:43 502:46 515:49 520:50 523:51 528:53 531:55 534:56 537:56 545:59 551:61 554:63 564:68 '
+  + '566:68 568:69 570:71 575:73 577:75 578:75 580:77 583:78 586:81 587:82 589:84 590:85 591:86.87 592:88 '
+  + '593:89 594:90 595:91.92 596:93.94 597:95.96 598:97.98 599:99.100 600:101.102 601:103.104.105 '
+  + '602:106.107.108 603:109.110.111 604:112.113.114'
+).split(' ').map((x) => { const [p, s] = x.split(':'); return [+p, s.split('.').map(Number)]; }));
+// Halaman yang juznya berganti di tengah halaman → juz yang tertulis di kepala halaman Mushaf Madinah.
+// (Halaman 62 & 502 sudah menulis juz baru; 121 & 201 masih juz lama.)
+const HEAD_JUZ = { 62: 4, 121: 6, 201: 10, 502: 26 };
 
 /* ---------------- Penyimpanan ----------------
    Semua data pengguna ada di satu objek agar mudah
@@ -1015,11 +1029,14 @@ async function renderPage(p, seq, hafal = false) {
     const nx = L.p.slice(p).flat().find((x) => x && Array.isArray(x[0]));
     first = nx ? nx[0].slice(0, 2) : [114, 1];
   }
-  pageCur = { p, first, hafal, T, fontCls, nameOf, beda, inner };
+  // Nama surah & juz mengikuti kepala halaman Mushaf Madinah (lihat HEAD_SURAH/HEAD_JUZ); selain halaman
+  // yang dicatat, isinya satu surah & satu juz. Hizb: hizb ayat pertama, tetapi bila kepala halaman sudah
+  // menulis juz baru (hal. 62 & 502), hizb pertama juz itu supaya pasangan juz–hizb tetap benar.
+  const headS = HEAD_SURAH[p] || [first[0]];
+  const juz = HEAD_JUZ[p] || juzOf(first[0], first[1]);
+  const hizb = Math.max(hizbOf(first[0], first[1]), juz * 2 - 1);
+  pageCur = { p, first, hafal, T, fontCls, nameOf, beda, inner, headS, juz };
   if (hafal && markMode) setMarkMode(false);
-  // Juz & hizb mengikuti ayat pertama di halaman.
-  const juz = juzOf(first[0], first[1]);
-  const hizb = hizbOf(first[0], first[1]);
   const names = surahsHere.map((s) => (nameOf(s) ? nameOf(s).namaLatin : `Surah ${s}`)).join(' · ');
   $('#ts').textContent = `${names} · Juz ${juz}, Hizb ${hizb}`;
   if (!hafal) {
@@ -1042,9 +1059,11 @@ async function renderPage(p, seq, hafal = false) {
   // Bilah atas yang selalu tampil (bersih, tanpa tombol alat): nama surah · saklar riwayat · juz.
   // Ketuk nama surah / juz → dropdown daftar surah / juz. Tahan sebuah ayat untuk memilih ayat;
   // ketuk/tahan nomor halaman untuk memilih halaman.
-  const su1 = nameOf(first[0]);
-  const surahShort = su1 ? su1.namaLatin : `Surah ${first[0]}`;
-  const surahLbl = `${first[0]}. ${surahShort}`;
+  // Label surah dicoba dari yang terlengkap; fitPage memakai yang pertama muat di bilah atas.
+  const latinOf = (s) => (nameOf(s) ? nameOf(s).namaLatin : `Surah ${s}`);
+  const surahLbl = headS.map((s) => `${s}. ${latinOf(s)}`).join(' · ');
+  const surahFits = [surahLbl, headS.map(latinOf).join(' · ')];
+  if (headS.length > 1) surahFits.push(`${latinOf(headS[0])} +${headS.length - 1}`, `${latinOf(headS[0])}…`);
   const juzLbl = `Juz ${juz}, Hizb ${hizb}`;
   $('#reader').innerHTML = `
     ${hafal ? `
@@ -1056,10 +1075,10 @@ async function renderPage(p, seq, hafal = false) {
       <div class="mpage">
         <div class="pg-bar">
           <button type="button" class="pill pg-surah dd-btn" data-act="dd" data-v="surah" aria-haspopup="true" aria-expanded="false"
-            data-full="${esc(surahLbl)}" data-short="${esc(surahShort)}" title="Pilih surah" aria-label="${esc(surahLbl)} — pilih surah">${esc(surahLbl)}</button>
+            data-fits="${esc(surahFits.join('|'))}" title="Pilih surah" aria-label="${esc(surahLbl)} — pilih surah"><span class="t">${esc(surahLbl)}</span></button>
           ${hafal ? '<span></span>' : `<div class="seg riw-sw" role="group" aria-label="Riwayat bacaan">${riwSwitch(riw)}</div>`}
           <button type="button" class="pill pg-juz dd-btn" data-act="dd" data-v="juz" aria-haspopup="true" aria-expanded="false"
-            title="Pilih juz" aria-label="${juzLbl} — pilih juz">${juzLbl}</button>
+            title="Pilih juz" aria-label="${juzLbl} — pilih juz"><span class="t">${juzLbl}</span></button>
         </div>
         <div class="frame ${fontCls} ${p <= 2 ? 'opening' : ''}" lang="ar" dir="rtl">${html}</div>
         <div class="pg-foot">
@@ -1158,10 +1177,15 @@ function fitPage() {
     l.classList.toggle('center', opening || ems[i] * fs < fw * 0.6);
   });
   // Nama surah panjang di layar sempit: tanpa nomor surah agar tidak terpotong.
+  // (Beberapa surah di kepala halaman juz 30: tanpa nomor, lalu nama pertama + jumlah sisanya, lalu
+  // nama pertama + "…". Daftar lengkapnya tetap terlihat di dropdown surah.)
   const sp = $('.pg-surah');
-  if (sp && sp.dataset.full) {
-    sp.textContent = sp.dataset.full;
-    if (sp.scrollWidth > sp.clientWidth) sp.textContent = sp.dataset.short;
+  const st = sp && $('.t', sp);
+  if (st && sp.dataset.fits) {
+    for (const t of sp.dataset.fits.split('|')) {
+      st.textContent = t;
+      if (st.scrollWidth <= st.clientWidth) break;
+    }
   }
   placeNotes();
 }
@@ -1329,7 +1353,8 @@ function openDD(kind, btn) {
   const bar = btn.closest('.pg-bar');
   if (!L || !bar) return;
   const pgOf = (s, a) => L.where.get(`${s}:${a}`);
-  const [fs, fa] = pageCur.first;
+  // Yang disorot = yang tertulis di bilah atas (kepala halaman Mushaf Madinah).
+  const { headS, juz } = pageCur;
   const latin = (s) => { const su = pageCur.nameOf(s); return su ? su.namaLatin : `Surah ${s}`; };
   let head = '';
   let items;
@@ -1337,12 +1362,11 @@ function openDD(kind, btn) {
     items = Array.from({ length: 114 }, (_, i) => {
       const s = i + 1;
       const su = pageCur.nameOf(s);
-      return ddItem(s, latin(s), `${su ? `${su.jumlahAyat} ayat · ` : ''}hal. ${pgOf(s, 1) || '–'}`, su ? su.nama : '', pgOf(s, 1), `${s}:1`, s === fs);
+      return ddItem(s, latin(s), `${su ? `${su.jumlahAyat} ayat · ` : ''}hal. ${pgOf(s, 1) || '–'}`, su ? su.nama : '', pgOf(s, 1), `${s}:1`, headS.includes(s));
     }).join('');
-    if (!pageCur.hafal) head = `<button type="button" class="dd-head" data-act="ayat-strip" data-s="${fs}">${icon('list')}<span>Pilih ayat — ${esc(latin(fs))}</span></button>`;
+    if (!pageCur.hafal) head = `<button type="button" class="dd-head" data-act="ayat-strip" data-s="${headS[0]}">${icon('list')}<span>Pilih ayat — ${esc(latin(headS[0]))}</span></button>`;
   } else {
-    const cur = juzOf(fs, fa);
-    items = JUZ_START.map(([s, a], i) => ddItem(i + 1, `Juz ${i + 1}`, `${latin(s)} ${a} · hal. ${pgOf(s, a) || '–'}`, '', pgOf(s, a), `${s}:${a}`, i + 1 === cur)).join('');
+    items = JUZ_START.map(([s, a], i) => ddItem(i + 1, `Juz ${i + 1}`, `${latin(s)} ${a} · hal. ${pgOf(s, a) || '–'}`, '', pgOf(s, a), `${s}:${a}`, i + 1 === juz)).join('');
   }
   const m = document.createElement('div');
   m.className = `dd-menu dd-${kind}`;

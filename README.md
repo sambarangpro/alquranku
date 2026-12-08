@@ -21,7 +21,9 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Tanpa kertas dan tanpa bingkai luar; teks langsung di latar. Kepala surah berupa pita berhias
     (pola kisi di kedua sisi, nama surah di bingkai lonjong di tengah), lalu basmalah.
   - Bilah atas yang selalu tampil: nama surah · saklar Hafs/Syu'bah · juz & hizb (`Juz 4, Hizb 8`).
-    Di HP sempit, nama surah yang panjang ditampilkan tanpa nomor surah agar tidak terpotong.
+    Nama surah & juz **mengikuti kepala halaman Mushaf Madinah cetak** (lihat bagian data di bawah);
+    di juz 30 bisa 2–3 surah (`103. Al-'Asr · 104. Al-Humazah · 105. Al-Fil`).
+    Di HP sempit, label dipendekkan bertahap: tanpa nomor surah → nama pertama `+2` → nama pertama `…`.
     Di bawah: nomor halaman (`Hal. 77 | ٧٧`).
   - **Dropdown surah & juz**: ketuk nama surah → daftar 114 surah (nama Latin & Arab, jumlah ayat,
     halaman awal); ketuk `Juz …, Hizb …` → daftar 30 juz (ayat & halaman awalnya). Yang sedang dibaca
@@ -119,8 +121,16 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   (awal rub'/seperempat hizb) di teks resmi KFGQPC Hafs & Syu'bah: 199 tanda ۞ cocok dengan daftar rub'
   Tanzil (selisih satu ayat hanya di rub' 15:49/15:50, bukan awal hizb); 40 rub' di ayat 1 surah memang
   tanpa ۞ di teks; dan setiap awal juz jatuh tepat di awal hizb ganjil. Dari pemeriksaan ini awal Juz 7
-  diperbaiki menjadi Al-Ma'idah 82 (sebelumnya 83). Di halaman mushaf, juz & hizb mengikuti ayat pertama
-  di halaman (mis. hal. 77: Juz 4, Hizb 8); di tampilan per ayat ada pembatas "Juz N · Hizb M" / "Hizb M".
+  diperbaiki menjadi Al-Ma'idah 82 (sebelumnya 83). Di tampilan per ayat ada pembatas "Juz N · Hizb M" / "Hizb M".
+- **Kepala halaman** (`HEAD_SURAH`, `HEAD_JUZ` di `app.js`): nama surah & juz di bilah atas halaman mushaf
+  disamakan dengan kepala halaman Mushaf Madinah cetak, dibaca langsung dari gambar halamannya. Mushaf Madinah
+  tidak memakai satu rumus tetap (mis. hal. 235 tetap "Hud" walau Yusuf mulai di situ, sedangkan hal. 502 sudah
+  "Al-Ahqaf"), jadi ke-54 halaman yang memuat lebih dari satu surah dicatat satu per satu; halaman lain hanya
+  berisi satu surah. Juz berganti di tengah halaman hanya di 4 halaman: hal. 62 tertulis Juz 4 dan hal. 502
+  Juz 26 (juz baru), hal. 121 Juz 6 dan hal. 201 Juz 10 (juz lama). Awal juz/hizb di tengah halaman tetap
+  terlihat dari tanda ۞ di teks. Hizb di bilah atas = hizb ayat pertama di halaman, kecuali bila kepala
+  halaman sudah menulis juz baru (hal. 62 → Hizb 7, hal. 502 → Hizb 51). Tata letak Hafs & Syu'bah sama
+  persis di semua 604 halaman (sudah diperiksa), jadi data ini berlaku untuk keduanya.
 
 ## Menjalankan di komputer
 ```powershell
