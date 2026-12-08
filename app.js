@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v15'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v16'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -899,6 +899,7 @@ async function renderPage(p, seq, hafal = false) {
         let cls = 'pw';
         let sup = '';
         let wAttr = '';
+        let qnAttr = '';
         if (isWordTok(t)) {
           wi++;
           wAttr = ` data-w="${wi}" data-t="${esc(t)}"`;
@@ -912,13 +913,14 @@ async function renderPage(p, seq, hafal = false) {
         }
         if (q) {
           cls += ' qv';
+          qnAttr = ` data-qn="${noteN + 1}"`; // nomor catatan (bertambah di kata terakhir frasa)
           if (r === q[0] + q[1] - 1) {
             noteN++;
             notes.push({ line: li, n: noteN, text: q[2] });
             sup += `<sup class="qv-n">${noteN}</sup>`;
           }
         }
-        out += `<span class="${cls}" data-k="${s}:${a}"${wAttr}>${esc(t)}${sup}</span>`;
+        out += `<span class="${cls}" data-k="${s}:${a}"${wAttr}${qnAttr}>${esc(t)}${sup}</span>`;
       }
       if (to === toks.length - 1) out += `<span class="pw end" data-k="${s}:${a}">${kfgqpcMark(a)}</span>`;
     }
@@ -941,11 +943,20 @@ async function renderPage(p, seq, hafal = false) {
   const level = HF_LEVELS[state.settings.hfLevel] ? state.settings.hfLevel : 'mudah';
 
   const odd = p % 2 === 1;
+  // Catatan tepi: setiap kata dibungkus .nw agar tidak pernah terpotong di tengah kata.
+  // Layar sempit (HP): tepi kertas hanya memuat nomor; bacaannya ditulis utuh di daftar bawah halaman.
+  const otherName = inner === 'syubah' ? 'Hafs' : "Syu'bah";
+  const noteWords = (t) => t.split(/[  ]+/).filter(Boolean).map((w) => `<span class="nw">${esc(w)}</span>`).join(' ');
   const notesHTML = withNotes ? `
-    <aside class="pg-notes" aria-label="Bacaan riwayat ${inner === 'syubah' ? 'Hafs' : "Syu'bah"}">
-      <span class="pg-notes-title">${inner === 'syubah' ? 'Hafs' : "Syu'bah"}</span>
-      ${notes.map((x) => `<div class="pn" data-line="${x.line}"><sup class="qv-n">${x.n}</sup><span class="${noteCls}" lang="ar" dir="rtl">${esc(x.text)}</span></div>`).join('')}
+    <aside class="pg-notes" aria-label="Bacaan riwayat ${otherName}">
+      <span class="pg-notes-title">${otherName}</span>
+      ${notes.map((x) => `<div class="pn" data-line="${x.line}" data-n="${x.n}" data-act="pn-show" title="Bacaan ${otherName} ${x.n}"><sup class="qv-n">${x.n}</sup><span class="pn-t ${noteCls}" lang="ar" dir="rtl">${noteWords(x.text)}</span></div>`).join('')}
     </aside>` : '';
+  const notesList = withNotes && notes.length ? `
+        <div class="pg-notes-list" aria-label="Bacaan riwayat ${otherName}">
+          <span class="pnl-title">Bacaan ${otherName}</span>
+          <div class="pnl-items">${notes.map((x) => `<button type="button" class="pnl" data-act="pn-show" data-n="${x.n}"><sup class="qv-n">${x.n}</sup><span class="${noteCls}" lang="ar" dir="rtl">${esc(x.text)}</span></button>`).join('')}</div>
+        </div>` : '';
   $('#reader').innerHTML = `
     ${hafal ? `
     <div class="seg hf-seg" role="group" aria-label="Tingkat kesulitan">
@@ -960,11 +971,14 @@ async function renderPage(p, seq, hafal = false) {
         <div class="pg-top"><span>${esc(names)}</span><span>Juz ${juz}</span></div>
         <div class="frame ${fontCls} ${p <= 2 ? 'opening' : ''}" lang="ar" dir="rtl">${html}</div>
         <div class="pg-no">${arabDigits(p)}</div>
+        ${notesList}
         ${notesHTML}
       </div>
     </div>
     ${withNotes ? `<p class="hint pg-hint">${notes.length
-      ? `${notes.length} kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat ${inner === 'syubah' ? 'Hafs' : "Syu'bah"}; bacaannya di tepi halaman, sejajar dengan barisnya.`
+      ? `${notes.length} kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat ${otherName};
+        <span class="only-wide">bacaannya di tepi halaman, sejajar dengan barisnya.</span><span class="only-narrow">nomornya di tepi halaman, bacaannya di bawah halaman.</span>
+        Ketuk nomor atau kata bertanda untuk menyorotnya.`
       : `Tidak ada perbedaan bacaan ${inner === 'syubah' ? 'Hafs' : "Syu'bah"} di halaman ini.`}</p>` : ''}
     <nav class="pg-nav">
       ${p < 604 ? `<a class="btn" href="${base}${p + 1}" aria-label="Halaman berikutnya">${icon('chev-left')} ${p + 1}</a>` : '<span></span>'}
@@ -1043,12 +1057,38 @@ function placeNotes() {
   $$('.pn', box).forEach((el) => {
     const ln = rowsEl[+el.dataset.line];
     if (!ln) return;
+    // Kata terpanjang harus muat utuh selebar catatan; bila tidak, huruf catatan ini dikecilkan.
+    const t = $('.pn-t', el);
+    if (t) {
+      t.style.fontSize = '';
+      if (getComputedStyle(t).display !== 'none') {
+        const cs = getComputedStyle(el);
+        const avail = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+        const widest = Math.max(0, ...$$('.nw', t).map((w) => w.offsetWidth));
+        if (widest > avail && avail > 0) {
+          const fs = parseFloat(getComputedStyle(t).fontSize);
+          t.style.fontSize = Math.max(9, Math.floor(fs * (avail / widest) * 10) / 10) + 'px';
+        }
+      }
+    }
     const r = ln.getBoundingClientRect();
     const want = r.top - top0 + (r.height - el.offsetHeight) / 2;
     const y = Math.max(want, floor);
     el.style.top = y + 'px';
     floor = y + el.offsetHeight + 2;
   });
+}
+// Sorot kata bertanda + catatannya (tepi & daftar bawah). scroll: bawa daftar bawah ke layar bila tampil.
+let flashTimer = null;
+function flashNote(n, scroll) {
+  if (!n) return;
+  $$('.flash').forEach((el) => el.classList.remove('flash'));
+  const els = $$(`.frame .pw[data-qn="${n}"], .pn[data-n="${n}"], .pnl[data-n="${n}"]`);
+  els.forEach((el) => el.classList.add('flash'));
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => els.forEach((el) => el.classList.remove('flash')), 1800);
+  const li = $(`.pnl[data-n="${n}"]`);
+  if (scroll && li && li.offsetParent) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 let fitTimer = null;
 window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { if (pageCur) fitPage(); }, 120); });
@@ -1694,6 +1734,9 @@ document.addEventListener('click', (e) => {
     const w = e.target.closest(current ? '.arab .w' : '.frame .pw[data-w]');
     if (w) { openWordSheet(w); return; }
   }
+  // Kata bertanda beda riwayat di halaman mushaf: sorot bacaannya di catatan.
+  const qw = e.target.closest('.frame .pw[data-qn]');
+  if (qw) { flashNote(qw.dataset.qn, true); return; }
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act;
@@ -1727,6 +1770,7 @@ document.addEventListener('click', (e) => {
     case 'mark-mode':
       setMarkMode(!markMode);
       break;
+    case 'pn-show': flashNote(btn.dataset.n, btn.classList.contains('pn')); break;
     case 'view-page': if (markMode) setMarkMode(false); switchView('halaman'); break;
     case 'view-ayat': switchView('ayat'); break;
     case 'view-set': {

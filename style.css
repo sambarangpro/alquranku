@@ -465,14 +465,52 @@ mark.qv {
 }
 .pn {
   position: absolute; left: 3px; right: 3px; direction: rtl; text-align: center;
-  padding: 1px 2px; border-radius: 5px; line-height: 1.45; overflow-wrap: anywhere;
+  padding: 1px 2px; border-radius: 5px; line-height: 1.45; cursor: pointer;
   border-inline-start: 2px solid color-mix(in srgb, #b4232a 55%, transparent);
   background: color-mix(in srgb, #b4232a 6%, transparent);
+  transition: background-color .25s;
 }
+/* Kata dalam catatan tidak pernah dipotong; pindah baris hanya di antara kata. */
+.pn .nw { display: inline-block; white-space: nowrap; }
 .pn .kfgqpc, .pn .kf-hafs { font-size: max(10px, calc(var(--pg-fs) * .85)); }
 .pn sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: 9px; color: #b4232a; font-weight: 600; margin-inline-end: 1px; }
+.pn.flash { background: color-mix(in srgb, var(--gold) 35%, transparent); }
 @media (min-width: 700px) { .pn { left: 10px; right: 10px; padding: 3px 6px; } .pn sup.qv-n { font-size: 10px; } }
-@media (max-width: 699px) { .pg-notes-title { display: none; } }
+/* Daftar bacaan di bawah halaman: hanya untuk layar sempit. */
+.pg-notes-list { display: none; }
+.pnl-title { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #b4232a; }
+.pnl-items { display: flex; flex-wrap: wrap; gap: 2px 12px; direction: rtl; }
+.pnl {
+  display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap;
+  border: 0; background: none; color: var(--text); font: inherit; padding: 0 5px; border-radius: 6px; cursor: pointer;
+  transition: background-color .25s;
+}
+.pnl .kfgqpc, .pnl .kf-hafs { font-size: max(18px, calc(var(--pg-fs) * 1.3)); line-height: 1.9; }
+.pnl sup.qv-n { font-family: Inter, system-ui, sans-serif; font-size: 11px; color: #b4232a; font-weight: 600; }
+.pnl.flash { background: color-mix(in srgb, var(--gold) 35%, transparent); }
+.frame .pw.qv { cursor: pointer; transition: background-color .25s; }
+.frame .pw.flash { background: color-mix(in srgb, #b4232a 22%, transparent); }
+.only-narrow { display: none; }
+@media (max-width: 699px) {
+  .pg-notes-title { display: none; }
+  .only-wide { display: none; }
+  .only-narrow { display: inline; }
+  /* Tepi kertas terlalu sempit untuk tulisan: cukup nomor bulat sejajar barisnya. */
+  .pn { left: 50%; right: auto; transform: translateX(-50%); padding: 0; border: 0; background: none; line-height: 1; }
+  .pn .pn-t { display: none; }
+  .pn sup.qv-n {
+    display: grid; place-items: center; min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 3px;
+    border-radius: 99px; background: #b4232a; color: #fff; font-size: 10px; vertical-align: baseline; margin: 0;
+  }
+  .pn.flash { background: none; }
+  .pn.flash sup.qv-n { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 55%, transparent); }
+  .pg-notes-list {
+    display: block; box-sizing: border-box; width: 0; min-width: 100%; /* tidak melebarkan kertas */
+    margin: 8px 0 2px; padding: 6px 10px 4px;
+    border-inline-start: 3px solid #b4232a; border-radius: 8px;
+    background: color-mix(in srgb, #b4232a 7%, transparent);
+  }
+}
 .pg-hint { text-align: center; max-width: 560px; margin: 10px auto 0; }
 .pg-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 14px 0 4px; }
 .pg-go { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
