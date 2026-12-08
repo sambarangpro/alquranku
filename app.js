@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v28'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v29'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -77,6 +77,33 @@ const HIZB_START = [
   [29, 46], [31, 22], [33, 31], [34, 24], [36, 28], [37, 145], [39, 32], [40, 41], [41, 47], [43, 24],
   [46, 1], [48, 18], [51, 31], [55, 1], [58, 1], [62, 1], [67, 1], [72, 1], [78, 1], [87, 1],
 ];
+// Awal setiap rub' (seperempat hizb; 240 rub', 4 per hizb) "surah:ayat", untuk tanda di tepi halaman seperti
+// Mushaf Madinah (ربع الحزب / نصف الحزب / ثلاثة أرباع الحزب / الحزب / الجزء). Dari metadata Tanzil (CC BY 3.0)
+// dan tanda ۞ di teks resmi KFGQPC; satu-satunya selisih (Tanzil 15:50, teks ۞ di 15:49) mengikuti teks.
+// Setiap rub' ke-4 = HIZB_START, setiap rub' ke-8 = JUZ_START.
+const RUB_START = ('1:1 2:26 2:44 2:60 2:75 2:92 2:106 2:124 2:142 2:158 2:177 2:189 2:203 2:219 2:233 2:243 '
+  + '2:253 2:263 2:272 2:283 3:15 3:33 3:52 3:75 3:93 3:113 3:133 3:153 3:171 3:186 4:1 4:12 4:24 4:36 4:58 '
+  + '4:74 4:88 4:100 4:114 4:135 4:148 4:163 5:1 5:12 5:27 5:41 5:51 5:67 5:82 5:97 5:109 6:13 6:36 6:59 6:74 '
+  + '6:95 6:111 6:127 6:141 6:151 7:1 7:31 7:47 7:65 7:88 7:117 7:142 7:156 7:171 7:189 8:1 8:22 8:41 8:61 9:1 '
+  + '9:19 9:34 9:46 9:60 9:75 9:93 9:111 9:122 10:11 10:26 10:53 10:71 10:90 11:6 11:24 11:41 11:61 11:84 '
+  + '11:108 12:7 12:30 12:53 12:77 12:101 13:5 13:19 13:35 14:10 14:28 15:1 15:49 16:1 16:30 16:51 16:75 16:90 '
+  + '16:111 17:1 17:23 17:50 17:70 17:99 18:17 18:32 18:51 18:75 18:99 19:22 19:59 20:1 20:55 20:83 20:111 21:1 '
+  + '21:29 21:51 21:83 22:1 22:19 22:38 22:60 23:1 23:36 23:75 24:1 24:21 24:35 24:53 25:1 25:21 25:53 26:1 '
+  + '26:52 26:111 26:181 27:1 27:27 27:56 27:82 28:12 28:29 28:51 28:76 29:1 29:26 29:46 30:1 30:31 30:54 31:22 '
+  + '32:11 33:1 33:18 33:31 33:51 33:60 34:10 34:24 34:46 35:15 35:41 36:28 36:60 37:22 37:83 37:145 38:21 '
+  + '38:52 39:8 39:32 39:53 40:1 40:21 40:41 40:66 41:9 41:25 41:47 42:13 42:27 42:51 43:24 43:57 44:17 45:12 '
+  + '46:1 46:21 47:10 47:33 48:18 49:1 49:14 50:27 51:31 52:24 53:26 54:9 55:1 56:1 56:75 57:16 58:1 58:14 '
+  + '59:11 60:7 62:1 63:4 65:1 66:1 67:1 68:1 69:1 70:19 72:1 73:20 75:1 76:19 78:1 80:1 82:1 84:1 87:1 90:1 '
+  + '94:1 100:9').split(' ');
+const RUB_IDX = new Map(RUB_START.map((k, i) => [k, i]));
+// Tulisan tanda tepi rub' ke-i (0 = 1:1): baris-baris Arab (bertumpuk seperti di Mushaf Madinah) + keterangan.
+function rubLabel(i) {
+  const hz = Math.floor(i / 4) + 1;
+  const q = i % 4;
+  if (i % 8 === 0) return { ar: ['الجزء', arabDigits(i / 8 + 1), 'الحزب', arabDigits(hz)], id: `Awal Juz ${i / 8 + 1} · Hizb ${hz}` };
+  if (q === 0) return { ar: ['الحزب', arabDigits(hz)], id: `Awal Hizb ${hz}` };
+  return { ar: [...['ربع', 'نصف', 'ثلاثة أرباع'][q - 1].split(' '), 'الحزب', arabDigits(hz)], id: `Awal ${['¼', '½', '¾'][q - 1]} Hizb ${hz}` };
+}
 // Kepala halaman (nama surah & juz) mengikuti Mushaf Madinah cetak, dibaca langsung dari gambar halamannya.
 // Mushaf Madinah tidak memakai satu rumus tetap, jadi halaman yang memuat lebih dari satu surah dicatat
 // satu per satu: halaman → surah di kepala halaman (di juz 30 bisa 2–3 surah). Halaman lain berisi satu
@@ -967,6 +994,7 @@ async function renderPage(p, seq, hafal = false) {
   const notes = []; // { line, n, text }
   let noteN = 0;
   const quizWords = []; // mode hafalan: urutan kata yang harus dilengkapi
+  const rubMarks = []; // { line, i }: awal rub' (seperempat hizb) di halaman ini
   const html = rows.map((ln, li) => {
     if (!ln) return '<div class="ln"></div>';
     if (ln[0] === 'H') {
@@ -979,6 +1007,9 @@ async function renderPage(p, seq, hafal = false) {
     let out = '';
     for (const [s, a, from, to] of ln) {
       if (!first) first = [s, a];
+      // Awal rub'/hizb/juz di baris ini → tanda tepi (halaman 1 tidak bertanda, seperti Mushaf Madinah).
+      const ri = from === 0 ? RUB_IDX.get(`${s}:${a}`) : undefined;
+      if (ri) rubMarks.push({ line: li, i: ri });
       if (!surahsHere.includes(s)) surahsHere.push(s);
       const toks = T[s - 1][a - 1].split(/[  ]/);
       const qv = beda ? beda[`${s}:${a}`] || [] : [];
@@ -1056,6 +1087,16 @@ async function renderPage(p, seq, hafal = false) {
       <span class="pg-notes-title">${otherName}</span>
       ${notes.map((x) => `<div class="pn" data-line="${x.line}" data-n="${x.n}" data-act="pn-show" title="Bacaan ${otherName} — ketuk untuk perbandingan"><span class="pn-t ${noteCls}" lang="ar" dir="rtl">${noteWords(x.text)}</span></div>`).join('')}
     </aside>` : '';
+  // Tanda tepi awal rub'/hizb/juz seperti Mushaf Madinah. Layar lebar: tulisan lengkap bertumpuk di tepi;
+  // HP: tanda emas kecil (tepi terlalu sempit) — ketuk untuk tulisan lengkapnya. Letak tingginya disetel fitPage.
+  const rubHTML = rubMarks.length ? `
+    <div class="rub-marks">
+      ${rubMarks.map(({ line, i }) => {
+        const lb = rubLabel(i);
+        return `<button type="button" class="rm" data-line="${line}" data-act="rub-info" data-ar="${esc(lb.ar.join(' '))}" data-id="${esc(lb.id)}"
+          title="${esc(lb.id)}" aria-label="${esc(lb.id)}"><span class="rm-t" lang="ar" dir="rtl">${lb.ar.map((x) => `<span>${esc(x)}</span>`).join('')}</span></button>`;
+      }).join('')}
+    </div>` : '';
   // Bilah atas yang selalu tampil (bersih, tanpa tombol alat): nama surah · saklar riwayat · juz.
   // Ketuk nama surah / juz → dropdown daftar surah / juz. Tahan sebuah ayat untuk memilih ayat;
   // ketuk/tahan nomor halaman untuk memilih halaman.
@@ -1086,6 +1127,7 @@ async function renderPage(p, seq, hafal = false) {
             aria-label="Halaman ${p}. Ketuk atau tahan untuk memilih halaman">Hal. ${p}<span class="sep" aria-hidden="true"></span><span lang="ar" aria-hidden="true">${arabDigits(p)}</span></button>
         </div>
         ${notesHTML}
+        ${rubHTML}
       </div>
     </div>
     ${hafal ? `<nav class="pg-nav">
@@ -1188,6 +1230,20 @@ function fitPage() {
     }
   }
   placeNotes();
+  placeRubMarks();
+}
+// Tanda tepi rub' disejajarkan dengan baris tempat rub' itu dimulai.
+function placeRubMarks() {
+  const box = $('.rub-marks');
+  if (!box) return;
+  const rowsEl = $$('.frame .ln');
+  const top0 = box.getBoundingClientRect().top;
+  $$('.rm', box).forEach((el) => {
+    const ln = rowsEl[+el.dataset.line];
+    if (!ln) return;
+    const r = ln.getBoundingClientRect();
+    el.style.top = `${r.top - top0 + (r.height - el.offsetHeight) / 2}px`;
+  });
 }
 
 // Catatan tepi diletakkan sejajar dengan baris tempat kata bertanda berada.
@@ -2289,6 +2345,8 @@ document.addEventListener('click', (e) => {
     case 'pg-strip': openPageStrip(); break;
     case 'ayat-strip': closeDD(); openAyatStrip(+btn.dataset.s); break;
     case 'dd': openDD(btn.dataset.v, btn); break;
+    // Keterangan dulu, lalu tulisan Arabnya diisolasi (RLI…PDI) agar urutan teks campuran tidak kacau.
+    case 'rub-info': toast(`${btn.dataset.id} — ⁧${btn.dataset.ar}⁩`); break;
     case 'dd-go': ddGo(+btn.dataset.p, btn.dataset.k); break;
     case 'ayat-go': goAyat(+btn.dataset.s, +btn.dataset.a); break;
     case 'nav-close': closeNavSheet(); break;

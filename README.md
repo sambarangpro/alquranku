@@ -23,8 +23,15 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Bilah atas yang selalu tampil: nama surah · saklar Hafs/Syu'bah · juz & hizb (`Juz 4, Hizb 8`).
     Nama surah & juz **mengikuti kepala halaman Mushaf Madinah cetak** (lihat bagian data di bawah);
     di juz 30 bisa 2–3 surah (`103. Al-'Asr · 104. Al-Humazah · 105. Al-Fil`).
-    Di HP sempit, label dipendekkan bertahap: tanpa nomor surah → nama pertama `+2` → nama pertama `…`.
+    Bila label tidak muat (lebar halaman mengikuti teks, tidak ikut melebar), label dipendekkan bertahap:
+    tanpa nomor surah → nama pertama `+2` → nama pertama `…`.
     Di bawah: nomor halaman (`Hal. 77 | ٧٧`).
+  - **Tanda tepi rub'/hizb/juz** seperti Mushaf Madinah, sejajar dengan baris tempat ayatnya dimulai:
+    `ربع الحزب ١`, `نصف الحزب ١`, `ثلاثة أرباع الحزب ١`, `الحزب ٢`, `الجزء ٢ الحزب ٣`. Di HP: tanda emas
+    kecil di tepi luar (ukuran huruf Al-Qur'an tidak dikecilkan); ketuk untuk melihat tulisannya
+    (mis. "Awal ½ Hizb 8 — نصف الحزب ٨"). Di layar lebar: tulisan lengkap bertumpuk dalam bingkai lonjong
+    di tepi luar (halaman ganjil kanan, genap kiri); bila catatan riwayat tampil, tanda pindah ke tepi dalam.
+    Halaman 1 tanpa tanda (seperti mushaf cetak). Juga tampil di mode hafalan.
   - **Dropdown surah & juz**: ketuk nama surah → daftar 114 surah (nama Latin & Arab, jumlah ayat,
     halaman awal); ketuk `Juz …, Hizb …` → daftar 30 juz (ayat & halaman awalnya). Yang sedang dibaca
     disorot. Ketuk salah satu untuk pindah ke halaman awalnya; ayat awalnya disorot sebentar. Dropdown
@@ -131,6 +138,10 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   terlihat dari tanda ۞ di teks. Hizb di bilah atas = hizb ayat pertama di halaman, kecuali bila kepala
   halaman sudah menulis juz baru (hal. 62 → Hizb 7, hal. 502 → Hizb 51). Tata letak Hafs & Syu'bah sama
   persis di semua 604 halaman (sudah diperiksa), jadi data ini berlaku untuk keduanya.
+- **Awal rub'** (`RUB_START` di `app.js`): 240 rub' (60 hizb × 4) dari metadata Tanzil (CC BY 3.0), dengan
+  rub' 15:50 diganti 15:49 sesuai tanda ۞ di teks KFGQPC. Diperiksa: setiap rub' ke-4 = awal hizb, setiap
+  rub' ke-8 = awal juz, dan semua posisi ۞ di teks Hafs & Syu'bah cocok. Tulisan tanda tepinya dicocokkan
+  dengan gambar halaman Mushaf Madinah (hal. 5, 7, 9, 11, 77, 121, 151, 264, 312, 566, 582, 600).
 
 ## Menjalankan di komputer
 ```powershell
