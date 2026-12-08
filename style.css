@@ -405,24 +405,28 @@ mark.qv { background: transparent; color: var(--qv-c); }
    hijau = dengung, biru = qalqalah, abu-abu = tidak dibaca, ungu = bacaan gharib.
    Kata beda riwayat tetap merah menyala seluruhnya (dan kata berketerangan tetap biru): warna tajwid
    tidak dipakai di dalam kata itu. */
+/* Warna dipilih pekat dan saling berjauhan (diukur): mad 6 tidak tertukar dengan hitam teks,
+   oranye/cokelat/merah mudah dibedakan. Huruf berwarna sedikit ditebalkan (garis tepi warna sendiri)
+   supaya warnanya lebih tampak pada goresan huruf yang tipis; huruf "tidak dibaca" tetap tipis & pudar. */
 :root {
-  --tj-m6: #8b1022; --tj-m4: #d92d20; --tj-mj: #e67700; --tj-m2: #a9822b;
-  --tj-g: #13883e; --tj-q: #1565c0; --tj-s: #9aa1aa; --tj-gr: #8e24aa;
+  --tj-m6: #a3003c; --tj-m4: #de1b22; --tj-mj: #e68000; --tj-m2: #9e7600;
+  --tj-g: #008f35; --tj-q: #0062d6; --tj-s: #a3a9b2; --tj-gr: #9c1fc4;
 }
 :root[data-theme="dark"] {
-  --tj-m6: #ff4060; --tj-m4: #ff8f73; --tj-mj: #ffc14d; --tj-m2: #d6b56c;
-  --tj-g: #4ade80; --tj-q: #64b5f6; --tj-s: #6b7380; --tj-gr: #ce93d8;
+  --tj-m6: #ff2d72; --tj-m4: #ff5a3c; --tj-mj: #ffa31a; --tj-m2: #d8b26a;
+  --tj-g: #2fe07a; --tj-q: #45b0ff; --tj-s: #6e7785; --tj-gr: #d27dff;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
-    --tj-m6: #ff4060; --tj-m4: #ff8f73; --tj-mj: #ffc14d; --tj-m2: #d6b56c;
-    --tj-g: #4ade80; --tj-q: #64b5f6; --tj-s: #6b7380; --tj-gr: #ce93d8;
+    --tj-m6: #ff2d72; --tj-m4: #ff5a3c; --tj-mj: #ffa31a; --tj-m2: #d8b26a;
+    --tj-g: #2fe07a; --tj-q: #45b0ff; --tj-s: #6e7785; --tj-gr: #d27dff;
   }
 }
 .tj-m6 { color: var(--tj-m6); } .tj-m4 { color: var(--tj-m4); } .tj-mj { color: var(--tj-mj); }
 .tj-m2 { color: var(--tj-m2); } .tj-g { color: var(--tj-g); } .tj-q { color: var(--tj-q); }
 .tj-s { color: var(--tj-s); } .tj-gr { color: var(--tj-gr); }
-.arab mark.qv .tj, .arab .w.kt .tj, .frame .pw.qv .tj, .frame .pw.kt .tj { color: inherit; }
+.tj:not(.tj-s):not(.tj-x) { -webkit-text-stroke: .018em currentColor; }
+.arab mark.qv .tj, .arab .w.kt .tj, .frame .pw.qv .tj, .frame .pw.kt .tj { color: inherit; -webkit-text-stroke: 0; }
 /* Keterangan warna (Pengaturan) & daftar tajwid di menu ayat */
 .tj-legend { display: grid; gap: 6px; margin: 2px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
 .tj-legend[hidden] { display: none; }
