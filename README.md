@@ -127,6 +127,23 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   dari rujukan yang pasti (guru/buku). Berkas ini dan `waqaf-panduan.json` disimpan cache-first di
   perangkat, jadi **setiap kali isinya berubah, naikkan nomor versinya** di `app.js`
   (`localURL('keterangan-bacaan.json', N)` / `localURL('waqaf-panduan.json', N)`).
+- **Penanda tajwid** (`tajwid.js`, bisa dimatikan di Pengaturan → "Tampilkan warna tajwid"): huruf
+  diwarnai seperti mushaf tajwid umum. Merah tua = mad 6 harakat (lazim, farq), merah = mad 4–5 harakat
+  (wajib muttashil, jaiz munfashil, shilah thawilah), oranye = mad 'aridh lissukun / lin di akhir ayat,
+  cokelat muda = mad 2 harakat (alif kecil, shilah qashirah), hijau = dengung (ghunnah, ikhfa', idgham
+  bighunnah, iqlab, ikhfa' syafawi, idgham mimi), biru = qalqalah (sughra; kubra di akhir ayat),
+  abu-abu = tidak dibaca (hamzah washal, lam syamsiyah, idgham bilaghunnah/mutamatsilain/mutajanisain/
+  mutaqaribain, huruf bertanda bulat), ungu = bacaan gharib. Di tengah ayat dihitung bersambung, di akhir
+  ayat dihitung berhenti (waqaf). Hukum dihitung langsung dari tanda-tanda teks KFGQPC (tanwin berurutan/
+  bertumpuk, huruf tanpa harakat, mim kecil iqlab, tanda mad, sukun, bulatan & persegi kecil), sama untuk
+  Hafs dan Syu'bah. Warna dipasang per huruf beserta tandanya (huruf tetap tersambung). Tampil di halaman
+  mushaf dan di tampilan per ayat bila teksnya KFGQPC (riwayat bertanda atau Syu'bah); teks equran.id tidak
+  diwarnai. Menu ayat (tahan ayat di halaman mushaf) → **"Tajwid ayat ini"**: daftar hukum ayat itu, urut
+  bacaan, tiap hukum dengan kata-katanya (huruf yang terkena hukum itu saja yang berwarna). Saat tajwid
+  tampil, kata beda riwayat & kata berketerangan tidak lagi merah/biru (agar tidak tertukar dengan warna
+  mad); tandanya cahaya yang menyala pelan. **Bacaan gharib** baru yang bertanda khusus di teks mushaf:
+  saktah (ۜ), shad bertanda sin kecil, imalah (titik/belah ketupat di bawah huruf), isymam dan tashil
+  (belah ketupat di atas huruf), nun kecil (21:88), naql (49:11); daftar lengkapnya menunggu guru.
 - **Hafalan per halaman** (tab Hafalan di beranda, atau ikon target di halaman mushaf): semua kata
   disembunyikan, hanya nomor ayat yang tampil. Lengkapi ayat kata demi kata dengan memilih dari 4 pilihan
   (tombol 1–4 di keyboard, H = bantuan). Tingkat:
@@ -186,6 +203,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   Yang jauh lebih pendek (50–89%) hanya 30 baris: 13 baris di halaman 1–2 dan 17 baris di bagian akhir surah:
   hal. 255:2, 528:9, 534:6, 545:6, 586:1, 593:2, 594:5, 600:10, 602:5/11/15, 603:10/15 dan 604:4/9/14/15.
   Semua baris lain dibuat rata kanan-kiri.
+- **Tajwid** (`tajwid.js`): diuji per huruf terhadap data tajwid Hafs quran.com (6.236 ayat, 327.261
+  huruf yang sejajar): 99,0% sama persis. Selisih terbesar disengaja: huruf pembawa tanwin ikut diwarnai
+  (quran.com mulai dari tanda tanwinnya), lam syamsiyah tanpa alif washal (لِلنَّاسِ) dan idgham
+  mutamatsilain antarkata (رَبِحَت تِّجَٰرَتُهُمۡ) ditandai abu-abu, mad lazim ءَآلذَّكَرَيۡنِ/ءَآللَّهُ (mad farq)
+  ditandai, dan iqlab di ujung ayat diganti qalqalah kubra karena waqaf. Tajwid Syu'bah dihitung dengan
+  aturan yang sama dari teks Shouba v0.8; 198 kata yang hasilnya berbeda dengan Hafs dikumpulkan untuk dicek
+  guru (berkas lokal, tidak diunggah).
 - **Tanda perbedaan Hafs** (`beda-hafs.json`): kebalikan `beda-syubah.json`, untuk mode Syu'bah + Hafs.
 - **Juz & hizb** (`JUZ_START`, `HIZB_START` di `app.js`): 30 juz, 60 hizb (1 juz = 2 hizb). Awal hizb dari
   metadata [Tanzil](https://tanzil.net/docs/quran_metadata) (CC BY 3.0), lalu dicocokkan dengan tanda ۞
@@ -217,6 +241,7 @@ Lalu buka http://localhost:5510
 - `index.html`: kerangka halaman
 - `style.css`: tampilan
 - `app.js`: logika (router, data, penanda, pengaturan, offline)
+- `tajwid.js`: mesin penanda tajwid (`Tajwid.analyze`, `Tajwid.list`), dipakai `app.js`
 - `sw.js`: service worker (mode offline)
 - `manifest.webmanifest`, ikon `icon*.png`/`icon.svg`: supaya bisa dipasang sebagai aplikasi
 

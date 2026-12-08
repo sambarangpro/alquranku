@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v37'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v38'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -142,6 +142,7 @@ const DEFAULT_SETTINGS = {
   showLatin: true,
   showTrans: true,
   showPanduan: true, // tampilkan waqaf & ibtida' panduan
+  tajwid: true, // warna tajwid (teks Mushaf Madinah KFGQPC: halaman mushaf & per ayat riwayat bertanda)
   theme: 'auto',
   hfLevel: 'mudah', // tingkat hafalan: 'mudah' | 'sedang' | 'sulit'
 };
@@ -774,10 +775,50 @@ function wbBadges(rec, gd = null) {
   return m;
 }
 
+/* ---------------- Tajwid ----------------
+   Warna tajwid dihitung tajwid.js dari teks Mushaf Madinah KFGQPC (Hafs/Syu'bah), per ayat, lalu disimpan
+   di memori. Hasilnya per token (dipisah spasi/nbsp seperti tampilan): potongan huruf + kode hukum. */
+const tjCache = new Map();
+const tjReady = () => !!(state.settings.tajwid && window.Tajwid);
+// nb = true: token dipisah spasi & nbsp (tampilan per ayat); false: spasi saja (halaman mushaf, sama dengan
+// data susunan baris).
+function tjFor(text, nb = true) {
+  const key = (nb ? '1' : '0') + text;
+  let r = tjCache.get(key);
+  if (!r) {
+    r = window.Tajwid.analyze(text.split(nb ? /[  ]/ : / /));
+    if (tjCache.size > 4000) tjCache.clear();
+    tjCache.set(key, r);
+  }
+  return r;
+}
+const tjGroup = (r) => (r && window.Tajwid.RULES[r] ? window.Tajwid.RULES[r][0] : '');
+// Potongan satu kata → HTML; potongan berurutan dengan warna sama digabung dalam satu span.
+function tjHTML(parts, fallback) {
+  if (!parts) return esc(fallback);
+  let html = '';
+  let g0 = null;
+  let buf = '';
+  const flush = () => { if (buf) html += g0 ? `<span class="tj tj-${g0}">${esc(buf)}</span>` : esc(buf); buf = ''; };
+  for (const { t, r } of parts) {
+    const g = tjGroup(r) || null;
+    if (g !== g0) { flush(); g0 = g; }
+    buf += t;
+  }
+  flush();
+  return html;
+}
+// Keterangan warna (Pengaturan).
+function tjLegendHTML() {
+  if (!window.Tajwid) return '';
+  return Object.entries(window.Tajwid.GROUPS).map(([g, lbl]) =>
+    `<div class="tj-lg tj-${g}"><span class="tj-dot"></span><span style="color:var(--text)">${esc(lbl)}</span></div>`).join('');
+}
+
 // Teks ayat → HTML. Pemisah (spasi/nbsp) dipertahankan apa adanya.
 // qv: tanda beda riwayat Syu'bah (indeks potongan); wb: tanda waqaf/ibtida' (indeks kata);
-// kt: kata yang punya keterangan cara baca (hasil ktFor).
-function renderArab(text, qv, wb, gd = null, kt = null) {
+// kt: kata yang punya keterangan cara baca (hasil ktFor); tj: hasil tjFor (warna tajwid) atau null.
+function renderArab(text, qv, wb, gd = null, kt = null, tj = null) {
   const parts = text.split(/([  ])/);
   const starts = new Map((qv || []).map((it, k) => [it[0], { len: it[1], n: k + 1 }]));
   const badges = wbBadges(wb, gd);
@@ -785,8 +826,10 @@ function renderArab(text, qv, wb, gd = null, kt = null) {
   let wi = -1;
   let closeAt = -1;
   let html = '';
+  let ti = -1; // urutan token (sama dengan text.split(/[  ]/), termasuk token kosong)
   for (const p of parts) {
     if (p === ' ' || p === ' ') { html += p === ' ' ? ' ' : '&nbsp;'; continue; }
+    ti++;
     if (!p) continue;
     raw++;
     const isW = isWordTok(p);
@@ -797,7 +840,7 @@ function renderArab(text, qv, wb, gd = null, kt = null) {
     const kx = isW && kt ? kt.get(wi) : null;
     const ktAttr = kx ? ` data-kt="${kx.join(',')}" title="Ada keterangan cara baca — ketuk"` : '';
     html += isW
-      ? `<span class="w${bd ? ' has-wb' : ''}${kx ? ' kt' : ''}" data-w="${wi}" data-t="${esc(p)}"${ktAttr}>${esc(p)}${bd || ''}</span>`
+      ? `<span class="w${bd ? ' has-wb' : ''}${kx ? ' kt' : ''}" data-w="${wi}" data-t="${esc(p)}"${ktAttr}>${tj ? tjHTML(tj[ti], p) : esc(p)}${bd || ''}</span>`
       : esc(p);
     if (raw === closeAt) { html += '</mark>'; closeAt = -1; }
   }
@@ -816,7 +859,9 @@ function ayatHTML(n, a) {
   const wb = wbFor(n, no, text);
   const gd = pdFor(n, no, text);
   const kt = ktFor(n, no, text, syb ? 'syubah' : 'hafs');
-  const body = renderArab(text, qv, wb.ok && wb.rec ? wb.rec : null, gd, kt);
+  // Warna tajwid hanya untuk teks Mushaf Madinah KFGQPC (riwayat bertanda / Syu'bah).
+  const tj = (syb || kf) && tjReady() ? tjFor(text) : null;
+  const body = renderArab(text, qv, wb.ok && wb.rec ? wb.rec : null, gd, kt, tj);
   let arab;
   if (syb) arab = `${body}&nbsp;<span class="end kfgqpc">${kfgqpcMark(no)}</span>`;
   else if (kf) arab = `${body}&nbsp;<span class="end kf-hafs">${kfgqpcMark(no)}</span>`;
@@ -837,7 +882,7 @@ function ayatHTML(n, a) {
         </div>
       </div>
       <div class="arab-wrap">
-        <p class="arab" lang="ar" dir="rtl">${arab}</p>
+        <p class="arab${tj ? ' tj-on' : ''}" lang="ar" dir="rtl">${arab}</p>
       </div>${wbWarn}
       ${syb ? '' : `<p class="latin">${esc(a.teksLatin)}</p>`}
       <p class="trans">${esc(a.teksIndonesia)}</p>
@@ -1077,6 +1122,7 @@ function buildPage(p, ctx) {
       const wbr = wbFor(s, a, T[s - 1][a - 1]);
       const badges = hafal ? new Map() : wbBadges(wbr.ok ? wbr.rec : null, pdFor(s, a, T[s - 1][a - 1]));
       const ktm = hafal ? null : ktFor(s, a, T[s - 1][a - 1], ctx.inner);
+      const tjp = ctx.tj ? tjFor(T[s - 1][a - 1], false) : null;
       let wi = toks.slice(0, from).filter(isWordTok).length - 1;
       for (let r = from; r <= to; r++) {
         const t = toks[r];
@@ -1109,7 +1155,7 @@ function buildPage(p, ctx) {
             notes.push({ line: li, n: ctx.noteN, text: q[2] });
           }
         }
-        out += `<span class="${cls}" data-k="${s}:${a}"${wAttr}${qnAttr}>${esc(t)}${sup}</span>`;
+        out += `<span class="${cls}" data-k="${s}:${a}"${wAttr}${qnAttr}>${tjp ? tjHTML(tjp[r], t) : esc(t)}${sup}</span>`;
       }
       if (to === toks.length - 1) out += `<span class="pw end" data-k="${s}:${a}">${kfgqpcMark(a)}</span>`;
     }
@@ -1133,7 +1179,7 @@ function buildPage(p, ctx) {
 // HTML satu halaman: bingkai, nomor halaman, catatan tepi, tanda tepi rub'. bar = bilah atas (1 halaman)
 // atau '' (2 halaman: bilah atasnya satu untuk kedua halaman).
 function pageHTML(pg, ctx, bar) {
-  const { fontCls, noteCls, withNotes, inner } = ctx;
+  const { fontCls, noteCls, withNotes, inner, tj } = ctx;
   // Catatan tepi (layar lebar saja), tanpa nomor: setiap kata dibungkus .nw agar tidak pernah terpotong
   // di tengah kata. Layar sempit (HP): catatan tepi disembunyikan; bacaannya dilihat lewat lembar
   // "Perbedaan bacaan" (ketuk kata merah).
@@ -1156,7 +1202,7 @@ function pageHTML(pg, ctx, bar) {
   return `
       <div class="mpage ${pg.p % 2 ? 'odd' : 'even'}" data-p="${pg.p}" style="--rows:${pg.rows}">
         ${bar}
-        <div class="frame ${fontCls}" lang="ar" dir="rtl">${pg.html}</div>
+        <div class="frame ${fontCls}${tj ? ' tj-on' : ''}" lang="ar" dir="rtl">${pg.html}</div>
         <div class="pg-foot">
           <button type="button" class="pill pg-pill" data-act="pg-strip" title="Ketuk atau tahan untuk memilih halaman"
             aria-label="Halaman ${pg.p}. Ketuk atau tahan untuk memilih halaman">Hal. ${pg.p}<span class="sep" aria-hidden="true"></span><span lang="ar" aria-hidden="true">${arabDigits(pg.p)}</span></button>
@@ -1209,7 +1255,7 @@ async function renderPage(p, seq, hafal = false) {
   if (seq !== routeSeq) return;
 
   const nameOf = (s) => (list && list[s - 1] ? list[s - 1] : null);
-  const ctx = { L, T, beda, hafal, nameOf, inner, fontCls, noteCls, withNotes, noteN: 0, quizWords: [] };
+  const ctx = { L, T, beda, hafal, nameOf, inner, fontCls, noteCls, withNotes, tj: !hafal && tjReady(), noteN: 0, quizWords: [] };
   const pages = ps.map((q) => buildPage(q, ctx));
   const uniq = (arr) => [...new Set(arr)];
   const range = (arr) => (arr.length > 1 ? `${arr[0]}–${arr[arr.length - 1]}` : `${arr[0]}`);
@@ -2065,7 +2111,7 @@ function openAyatMenu(w) {
   closeNavSheet();
   closeDD();
   toggleChrome(false);
-  amFor = { s, a, k: `${s}:${a}`, nm: su ? su.namaLatin : `Surah ${s}`, page: mp ? +mp.dataset.p : pageCur.p, el: w, trans: null };
+  amFor = { s, a, k: `${s}:${a}`, nm: su ? su.namaLatin : `Surah ${s}`, page: mp ? +mp.dataset.p : pageCur.p, el: w, trans: null, tj: false };
   // Terjemahan & teks salin butuh data surah: dimuat sejak menu dibuka.
   getJSON('/surat/' + s).catch(() => {});
   renderAyatMenu();
@@ -2092,15 +2138,56 @@ function renderAyatMenu() {
       <span class="note-lbl">${icon('note')} Catatan</span><span class="note-txt">${esc(note.text)}</span></button>` : ''}
     ${m.trans !== null ? `<div class="am-trans"><span class="note-lbl">${icon('text')} ${transLbl}</span>
       <p>${m.trans ? esc(m.trans) : 'Memuat terjemahan…'}</p></div>` : ''}
+    ${m.tj ? tjAyatHTML(m.s, m.a) : ''}
     <div class="am-list">
       ${it('am-note', 'note', note ? 'Ubah catatan' : 'Buat catatan')}
       ${it('am-read', rmOn ? 'readmark-on' : 'readmark', rmOn ? 'Hapus tanda bacaan terakhir' : 'Tandai bacaan terakhir', rmOn)}
       ${it('am-bm', bmOn ? 'bookmark-on' : 'bookmark', bmOn ? 'Hapus dari penanda' : 'Tambah ke penanda', bmOn)}
       ${it('am-copy', 'copy', 'Salin ayat')}
       ${m.trans === null ? it('am-trans', 'text', 'Lihat terjemahan') : ''}
+      ${!m.tj && window.Tajwid ? it('am-tj', 'list', 'Tajwid ayat ini') : ''}
     </div>`;
   showBedaPop(sh, html, [m.el], m.el);
   sh.classList.add('am');
+}
+// Satu kata dengan hanya huruf-huruf hukum `name` yang diwarnai (bila tak ada yang cocok: seluruh kata).
+function tjOnlyHTML(parts, fallback, name, g) {
+  const cls = `tj tj-${g || 'x'}`;
+  if (!parts) return `<span class="${cls}">${esc(fallback)}</span>`;
+  const hit = (r) => !!r && window.Tajwid.RULES[r] && window.Tajwid.RULES[r][1] === name;
+  if (!parts.some((x) => hit(x.r))) return `<span class="${cls}">${esc(fallback)}</span>`;
+  let html = '';
+  let on0 = null;
+  let buf = '';
+  const flush = () => { if (buf) html += on0 ? `<span class="${cls}">${esc(buf)}</span>` : esc(buf); buf = ''; };
+  for (const { t, r } of parts) {
+    const on = hit(r);
+    if (on !== on0) { flush(); on0 = on; }
+    buf += t;
+  }
+  flush();
+  return html;
+}
+// Daftar hukum tajwid satu ayat (menu ayat): urut sesuai bacaan, tiap hukum dengan kata-katanya (berwarna).
+function tjAyatHTML(s, a) {
+  if (!pageCur || !window.Tajwid) return '';
+  const text = pageCur.T[s - 1][a - 1];
+  const toks = text.split(/[  ]/);
+  const parts = tjFor(text);
+  const rows = new Map(); // nama hukum → { g, ws: Set(no. token) }
+  window.Tajwid.list(toks).forEach(({ r, w }) => {
+    const rule = window.Tajwid.RULES[r];
+    if (!rule) return;
+    const row = rows.get(rule[1]) || { g: rule[0], ws: new Set() };
+    row.ws.add(w);
+    rows.set(rule[1], row);
+  });
+  const body = rows.size ? [...rows].map(([name, { g, ws }]) => `
+      <div class="am-tj-row tj-${g || 'x'}"><span class="tj-dot"></span><span class="am-tj-name">${esc(name)}</span>
+        <div class="am-tj-w ${pageCur.fontCls}" lang="ar" dir="rtl">${[...ws].map((w) => `<span class="ww">${tjOnlyHTML(parts[w], toks[w], name, g)}</span>`).join(' ')}</div></div>`).join('')
+    : '<p class="am-tj-none">Tidak ada hukum tajwid yang ditandai di ayat ini.</p>';
+  return `<div class="am-tj"><span class="note-lbl">${icon('list')} Tajwid ayat ini</span>${body}
+    <p class="am-tj-none">Di tengah ayat dihitung bersambung; di akhir ayat dihitung berhenti (waqaf).</p></div>`;
 }
 async function amShowTrans() {
   const m = amFor;
@@ -2617,6 +2704,9 @@ function openSettings() {
       <label class="switch"><input type="checkbox" name="showLatin" ${s.showLatin ? 'checked' : ''}><span>Tampilkan teks Latin</span></label>
       <label class="switch"><input type="checkbox" name="showTrans" ${s.showTrans ? 'checked' : ''}><span>Tampilkan terjemahan</span></label>
       <label class="switch"><input type="checkbox" name="showPanduan" ${s.showPanduan ? 'checked' : ''}><span>Tampilkan waqaf &amp; ibtida' panduan</span></label>
+      <label class="switch"><input type="checkbox" name="tajwid" ${s.tajwid ? 'checked' : ''}><span>Tampilkan warna tajwid</span></label>
+      <div class="tj-legend" id="tj-legend"${s.tajwid ? '' : ' hidden'}>${tjLegendHTML()}
+        <p class="hint" style="margin:4px 0 0">Tampil di halaman mushaf, dan di tampilan per ayat bila teksnya Mushaf Madinah (tanda beda riwayat menyala, atau riwayat Syu'bah). Daftar hukum tajwid satu ayat: tahan ayat di halaman mushaf, lalu pilih "Tajwid ayat ini".</p></div>
       <label class="field"><span>Tema</span>
         <select name="theme">${opt({ auto: 'Ikuti perangkat', light: 'Terang', dark: 'Gelap' }, s.theme)}</select></label>
 
@@ -2655,7 +2745,8 @@ function openSettings() {
     if (v) v.textContent = t.value;
     saveState();
     applySettings();
-    if ((t.name === 'riwayah' || t.name === 'showPanduan') && (current || pageCur)) route();
+    if (t.name === 'tajwid') { const lg = $('#tj-legend', dlg); if (lg) lg.hidden = !t.checked; }
+    if ((t.name === 'riwayah' || t.name === 'showPanduan' || t.name === 'tajwid') && (current || pageCur)) route();
     if (t.name === 'pageSpread' && pageCur) route();
     if (t.name === 'shFrame') centerShNames();
     if (t.name === 'view' && (current || pageCur)) { dlg.close(); switchView(t.value); }
@@ -2898,6 +2989,7 @@ document.addEventListener('click', (e) => {
     case 'am-bm': if (amFor) { const m = amFor; closeWordSheet(); bookmarkFromPage(m.s, m.a); } break;
     case 'am-copy': if (amFor) { const m = amFor; closeWordSheet(); copyAyatFromPage(m.s, m.a, m.nm); } break;
     case 'am-trans': amShowTrans(); break;
+    case 'am-tj': if (amFor) { amFor.tj = true; renderAyatMenu(); } break;
     // Catatan ayat: dari tampilan per ayat, dari daftar di tab Penanda, atau dari jendela catatan.
     case 'note-edit': {
       if (btn.dataset.k) {
