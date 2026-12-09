@@ -1210,12 +1210,34 @@ body.mr-on.has-bar .mr-bar { bottom: calc(80px + env(safe-area-inset-bottom)); }
 body.mr-on.has-bar { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
 body.mr-on.has-bar .toast { bottom: calc(160px + env(safe-area-inset-bottom)); }
 @media (max-width: 380px) { .mr-bar .icon-btn { width: 34px; } .mr-bar .mr-play { width: 40px; height: 40px; } }
-/* Ayat yang sedang dibaca: latar emas lembut (warna huruf, tajwid & tanda beda riwayat tidak berubah). */
-.frame .pw.mr-cur {
-  background: color-mix(in srgb, var(--gold) 20%, transparent);
-  box-shadow: 0 0 0 .07em color-mix(in srgb, var(--gold) 20%, transparent);
+/* Ayat murottal (dipilih untuk diputar / sedang dibaca): menyala hijau, tanpa latar seperti teks terpilih.
+   Saat terputar cahayanya bernapas pelan; saat dijeda menyala diam. Warna huruf & tajwid tidak berubah;
+   kata beda riwayat (merah) dan keterangan cara baca (biru) tetap memakai cahayanya sendiri. */
+:root { --mr-c: #00a896; }
+:root[data-theme="dark"] { --mr-c: #3ddcc4; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --mr-c: #3ddcc4; } }
+.frame .pw.mr-cur:not(.qv):not(.kt), .ayat.mr-cur .arab {
+  text-shadow: 0 0 .06em var(--mr-c), 0 0 .26em color-mix(in srgb, var(--mr-c) 90%, transparent),
+               0 0 .7em color-mix(in srgb, var(--mr-c) 65%, transparent);
 }
-.ayat.mr-cur { background: var(--play-bg); border-color: var(--gold); }
+@keyframes mr-glow {
+  0%, 100% {
+    text-shadow: 0 0 .05em color-mix(in srgb, var(--mr-c) 85%, transparent),
+                 0 0 .2em color-mix(in srgb, var(--mr-c) 60%, transparent),
+                 0 0 .5em color-mix(in srgb, var(--mr-c) 35%, transparent);
+  }
+  50% {
+    text-shadow: 0 0 .1em var(--mr-c), 0 0 .36em var(--mr-c),
+                 0 0 1em color-mix(in srgb, var(--mr-c) 75%, transparent);
+  }
+}
+body.mr-playing .frame .pw.mr-cur:not(.qv):not(.kt), body.mr-playing .ayat.mr-cur .arab {
+  animation: mr-glow 2.2s ease-in-out infinite;
+}
+.ayat.mr-cur {
+  border-color: var(--mr-c);
+  box-shadow: 0 0 0 1px var(--mr-c), 0 0 16px color-mix(in srgb, var(--mr-c) 35%, transparent);
+}
 /* Panel murottal */
 dialog#mr-dlg {
   border: 0; padding: 0;

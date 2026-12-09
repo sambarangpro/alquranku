@@ -220,8 +220,11 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Syu'bah** (per surah): Ali al-Hudhaifi (bawaan, dengan data waktu per ayat), Ahmad Deeban, dan Saber
     Abdulhakam (mujawwad). Dua qari terakhir belum punya data waktu, jadi diputar seluruh surah tanpa sorot
     dan tanpa ulang ayat.
-  - **Sorot ayat & ikut halaman**: ayat yang dibaca berlatar cokelat lembut (warna huruf, tajwid, dan tanda
-    beda riwayat tetap); halaman/gulir ikut pindah, kecuali 15 detik setelah pengguna pindah halaman sendiri.
+  - **Sorot ayat & ikut halaman** (v53): ayat yang dipilih untuk diputar / sedang dibaca menyala hijau di
+    sekeliling hurufnya, tanpa latar seperti teks terpilih; saat terputar cahayanya bernapas pelan, saat dijeda
+    menyala diam. Di tampilan per ayat, tepi kartunya ikut menyala. Warna huruf & tajwid tetap; kata beda riwayat
+    (merah) dan keterangan cara baca (biru) tetap memakai cahayanya sendiri. Halaman/gulir ikut pindah, kecuali
+    15 detik setelah pengguna pindah halaman sendiri.
   - **Menghafal**: ulang tiap ayat (1/2/3/5/10×), jeda sesudah tiap ayat (tanpa, 2 detik, 5 detik, atau
     sepanjang ayat itu untuk menirukan), dan ulang rentang ayat (1/3/5× atau terus-menerus). Dari menu ayat
     "Ulang ayat ini (menghafal)" panel langsung terisi ayat itu.

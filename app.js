@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v52'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v53'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -6502,7 +6502,7 @@ function mrClose() {
   mrMark();
   const bar = $('#mr-bar');
   if (bar) bar.hidden = true;
-  document.body.classList.remove('mr-on');
+  document.body.classList.remove('mr-on', 'mr-playing');
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
   if (pageCur) fitPage();
 }
@@ -6565,6 +6565,8 @@ function mrShow() {
     pl.dataset.st = String(playing);
     pl.innerHTML = icon(playing ? 'pause' : 'play');
   }
+  // Cahaya ayat yang dibaca bernapas hanya saat suara benar-benar terputar (bukan dijeda/menunggu jeda antar-ayat).
+  document.body.classList.toggle('mr-playing', !!(playing && !MR.waiting));
   pl.setAttribute('aria-label', playing ? 'Jeda' : 'Putar');
   pl.title = playing ? 'Jeda' : 'Putar';
   const unit = seg && seg.a === -1 ? 'Surah' : 'Ayat';
