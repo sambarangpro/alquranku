@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v57'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v58'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -367,18 +367,21 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
   'bookmark-on': '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" fill="currentColor"/>',
-  // Bacaan terakhir (batas baca): mushaf terbuka dengan pita pembatas.
-  readmark: '<path d="M12 6.4C10.1 5.1 7.5 4.5 3.5 4.7v13.6c4-.2 6.6.4 8.5 1.7 1.9-1.3 4.5-1.9 8.5-1.7V4.7c-4-.2-6.6.4-8.5 1.7zM12 6.4V20"/><path d="M15 5.4v6.1l1.6-1.2 1.6 1.2V5.1"/>',
-  'readmark-on': '<path d="M12 6.4C10.1 5.1 7.5 4.5 3.5 4.7v13.6c4-.2 6.6.4 8.5 1.7 1.9-1.3 4.5-1.9 8.5-1.7V4.7c-4-.2-6.6.4-8.5 1.7zM12 6.4V20"/><path d="M15 5.4v6.1l1.6-1.2 1.6 1.2V5.1" fill="currentColor"/>',
+  // Bacaan terakhir (batas baca): pita pembatas ramping berujung belah (beda dari penanda/bookmark yang lebar).
+  readmark: '<path d="M8.5 2.75h7v18.5L12 17.6l-3.5 3.65z"/>',
+  'readmark-on': '<path d="M8.5 2.75h7v18.5L12 17.6l-3.5 3.65z" fill="currentColor"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   pen: '<path d="M13.5 20.25h6.75"/><path d="M15.9 3.9a2.2 2.2 0 0 1 3.1 0l1.1 1.1a2.2 2.2 0 0 1 0 3.1L8.6 19.6l-4.85 1.1 1.1-4.85z"/><path d="M14 5.8l4.2 4.2"/>',
-  page: '<rect x="4.5" y="2.75" width="15" height="18.5" rx="2"/><path d="M8 7h8M8 10.33h8M8 13.67h8M8 17h5"/>',
-  // Tampilan per ayat: baris-baris ayat bernomor (bulatan di kanan) dengan terjemahan di bawahnya.
-  ayat: '<circle cx="18.25" cy="6.75" r="2.1"/><path d="M14.25 5.5H3.75M11.25 9H3.75"/><circle cx="18.25" cy="16.75" r="2.1"/><path d="M14.25 15.5H3.75M11.25 19H3.75"/>',
-  // Hafalan
-  brain: '<path d="M12 4.6v15.2"/><path d="M12 4.6a3 3 0 0 0-5.3-1 2.8 2.8 0 0 0-2.6 3.6 3 3 0 0 0-1.4 4.3 3.1 3.1 0 0 0 .7 4.6 3 3 0 0 0 3.4 3.4 2.9 2.9 0 0 0 5.2.3"/><path d="M12 4.6a3 3 0 0 1 5.3-1 2.8 2.8 0 0 1 2.6 3.6 3 3 0 0 1 1.4 4.3 3.1 3.1 0 0 1-.7 4.6 3 3 0 0 1-3.4 3.4 2.9 2.9 0 0 1-5.2.3"/><path d="M7.5 8.2c1.4.1 2.4.9 2.6 2.3M16.5 8.2c-1.4.1-2.4.9-2.6 2.3M6.6 14c1.2-.4 2.6 0 3.3 1.2M17.4 14c-1.2-.4-2.6 0-3.3 1.2"/>',
+  // Halaman mushaf: 2 halaman terbuka, 3 baris di tiap sisi.
+  page: '<path d="M12 6.4C10.1 5.1 7.5 4.5 3.5 4.7v13.6c4-.2 6.6.4 8.5 1.7 1.9-1.3 4.5-1.9 8.5-1.7V4.7c-4-.2-6.6.4-8.5 1.7zM12 6.4V20"/><path d="M6 9.1h3.5M6 12.35h3.5M6 15.6h3.5M14.5 9.1H18M14.5 12.35H18M14.5 15.6H18"/>',
+  // Tampilan per ayat: 3 baris (baris terakhir lebih pendek, rata kanan, agar tak mirip ikon menu).
+  ayat: '<path d="M4 6.5h16M4 12h16M8.5 17.5H20"/>',
+  // Hafalan: lampu menyala (3 sinar), beda dari lampu "Bantuan" yang polos.
+  lamp: '<path d="M9.75 18.25h4.5M10.6 21h2.8"/><path d="M12 6.75a4.6 4.6 0 0 0-2.7 8.3c.45.35.7.85.7 1.45v.25h4v-.25c0-.6.25-1.1.7-1.45A4.6 4.6 0 0 0 12 6.75z"/><path d="M12 2.5V4M6.3 4.9l1.05 1.05M17.7 4.9l-1.05 1.05"/>',
+  // Tandai waqaf & ibtida': bendera segitiga.
+  flag: '<path d="M5.75 21.25V3.25"/><path d="M5.75 4.25l13.5 5.25-13.5 5.25z"/>',
   dots: '<circle cx="5.5" cy="12" r="1.35" fill="currentColor"/><circle cx="12" cy="12" r="1.35" fill="currentColor"/><circle cx="18.5" cy="12" r="1.35" fill="currentColor"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
@@ -388,6 +391,8 @@ const ICONS = {
   text: '<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>',
   // Murottal
   play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>',
+  // Tombol Murottal di bilah alat: play bergaris dengan isi tipis.
+  'play-o': '<path d="M7.25 4.4v15.2L20 12z" fill="currentColor" fill-opacity=".16"/>',
   pause: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/>',
   'skip-prev': '<path d="M18.5 5.5v13L9 12z" fill="currentColor"/><path d="M5.5 5.5v13"/>',
   'skip-next': '<path d="M5.5 5.5v13L15 12z" fill="currentColor"/><path d="M18.5 5.5v13"/>',
@@ -820,7 +825,7 @@ function renderBelajar(sub, seq) {
       <h2 class="bl-h">Hafalan</h2>
       <div class="bl-grid">
         ${blTile('href="#/belajar/tahfidz"', 'mic', 'Tahfidz', tfDueList().length ? `<b class="bl-due">${tfDueList().length} murajaah hari ini</b>` : 'menghafal &amp; murajaah')}
-        ${blTile('href="#/belajar/hafalan"', 'brain', 'Tes hafalan', 'per halaman')}
+        ${blTile('href="#/belajar/hafalan"', 'lamp', 'Tes hafalan', 'per halaman')}
         ${gmTile('sambung')}${gmTile('susun')}${gmTile('kata')}${gmTile('ayat')}
       </div>
       <h2 class="bl-h">Tajwid</h2>
@@ -960,7 +965,7 @@ async function renderHafalanHome(seq, which) {
       <div class="hf-form">
         <label>Hal. <input id="hf-page" type="number" min="1" max="604" value="${startP}" inputmode="numeric" aria-label="Nomor halaman"></label>
         <select id="hf-surah" aria-label="Atau pilih surah"><option value="">… atau pilih surah</option></select>
-        <button type="button" class="btn primary" data-act="hf-start">${icon('brain')} Mulai</button>
+        <button type="button" class="btn primary" data-act="hf-start">${icon('lamp')} Mulai</button>
       </div>
     </div>
     <div class="hf-card tq-card">
@@ -1035,7 +1040,7 @@ function renderBookmarks() {
   if (!items.length && !wbItems.length && !noteItems.length) {
     list.innerHTML = `<div class="empty"><p>Belum ada penanda atau catatan.<br>Di halaman mushaf, tahan sebuah ayat untuk
       membuat catatan atau menandainya. Di tampilan per ayat, ketuk ikon ${icon('bookmark')} atau ${icon('note')} pada ayat,
-      atau ikon ${icon('pen')} untuk memberi tanda waqaf &amp; ibtida'.</p></div>`;
+      atau ikon ${icon('flag')} untuk memberi tanda waqaf &amp; ibtida'.</p></div>`;
     return;
   }
   const noteHTML = noteItems.length ? `
@@ -1414,9 +1419,9 @@ async function renderSurah(n, target, seq) {
       <a class="icon-btn" href="${navBack()}" aria-label="Kembali">${icon('back')}</a>
       <div class="top-title app-name"><h1>Al-Qur'anku</h1></div>
       <nav class="rd-tools" aria-label="Alat baca">
-        ${rtBtn('headphones', 'Murottal', 'data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)"')}
+        ${rtBtn('play-o', 'Murottal', 'data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)"')}
         ${rtBtn('page', 'Per halaman', 'data-act="view-page" aria-label="Tampilan halaman mushaf 15 baris" title="Tampilan halaman mushaf (15 baris)"')}
-        ${rtBtn('pen', 'Waqaf', `data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'"`, "Tandai waqaf &amp; ibtida'", markMode)}
+        ${rtBtn('flag', 'Waqaf', `data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'"`, "Tandai waqaf &amp; ibtida'", markMode)}
         ${RT_SEP}${RT_SET}
       </nav>
     </header>
@@ -1778,11 +1783,11 @@ async function renderPage(p, seq, hafal = false, tf = null) {
       <nav class="rd-tools" aria-label="Alat baca">
       ${hafal
         ? rtBtn('page', 'Buka halaman', `href="#/hal/${p}" aria-label="Buka halaman ini (keluar dari hafalan)" title="Buka halaman (keluar hafalan)"`)
-        : `${rtBtn('headphones', 'Murottal', 'data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)"')}
+        : `${rtBtn('play-o', 'Murottal', 'data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)"')}
         ${rtBtn('readmark', 'Batas baca', `data-act="read-pick" aria-pressed="${readPick}" aria-label="Tandai bacaan terakhir" title="Tandai bacaan terakhir"`, 'Tandai bacaan terakhir', readPick)}
         <div class="rt-more" id="rt-more">
-          ${rtBtn('pen', 'Waqaf', `data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'"`, "Tandai waqaf &amp; ibtida'", markMode)}
-          ${rtBtn('brain', 'Hafalan', `href="#/hafalan/${p}" aria-label="Hafalan halaman ini" title="Hafalan halaman ini"`, 'Hafalan halaman ini')}
+          ${rtBtn('flag', 'Waqaf', `data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'"`, "Tandai waqaf &amp; ibtida'", markMode)}
+          ${rtBtn('lamp', 'Hafalan', `href="#/hafalan/${p}" aria-label="Hafalan halaman ini" title="Hafalan halaman ini"`, 'Hafalan halaman ini')}
           ${rtBtn('ayat', 'Per ayat', 'data-act="view-ayat" aria-label="Tampilan per ayat dengan terjemahan" title="Tampilan per ayat (dengan terjemahan)"', 'Tampilan per ayat')}
         </div>
         <button type="button" class="icon-btn rt rt-dots" data-act="rt-more" aria-expanded="false" aria-controls="rt-more" aria-label="Alat lainnya" title="Alat lainnya">${icon('dots')}</button>`}
@@ -3612,7 +3617,7 @@ async function gmScores() {
   $('#gm-scores').innerHTML = `
     <div class="list">
       <div class="list-label">Skor &amp; kemajuan</div>
-      ${hf ? lnRow('href="#/belajar/hafalan"', 'brain', 'Tes hafalan', `${hf} halaman sudah dites`) : ''}
+      ${hf ? lnRow('href="#/belajar/hafalan"', 'lamp', 'Tes hafalan', `${hf} halaman sudah dites`) : ''}
       ${tj ? lnRow('href="#/belajar/tajwid"', 'list', 'Tes tajwid', `${tj} halaman sudah dites`) : ''}
       ${rows.map(([k, v]) => {
         const [g, src] = k.split('|');
@@ -6939,7 +6944,7 @@ async function mrDeleteAll() {
   toast('Semua audio tersimpan dihapus');
   mrPanelRender();
 }
-// Tombol headphone di bilah alat: mulai dari ayat pertama halaman (atau ayat yang sedang dibaca di tampilan
+// Tombol Murottal (ikon play) di bilah alat: mulai dari ayat pertama halaman (atau ayat yang sedang dibaca di tampilan
 // per ayat); bila murottal sudah aktif, buka panelnya.
 function mrOpen() {
   if (MR.on) { mrPanel(); return; }

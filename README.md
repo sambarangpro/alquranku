@@ -111,8 +111,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     "Al-Qur'anku" — halaman, surah, juz & hizb sudah tampil di bilah surah · riwayat · juz dan di kepala
     surah. Mode hafalan tetap menulis "Hafalan · Halaman N" sebagai penanda mode.
   - **Tata bilah alat (v56)**: judul rata kiri di samping tombol kembali; alat di kanan, lalu
-    garis pemisah dan Pengaturan. Ikon baru bergaris halus: headphone (Murottal, hijau), mushaf terbuka
-    berpita (Batas baca), pena (Waqaf), otak (Hafalan), baris ayat bernomor (Per ayat), slider
+    garis pemisah dan Pengaturan. Ikon bergaris halus (v58): play (Murottal, hijau), pita (Batas baca),
+    bendera segitiga (Waqaf), lampu (Hafalan), 3 baris (Per ayat), mushaf 2 halaman 3 baris (Per halaman), slider
     (Pengaturan). Layar lebar (≥ 720px): tiap ikon berlabel pendek; saat 2 halaman berdampingan, isi
     bilah dilebarkan sejajar tepi bilah surah · riwayat · juz di bawahnya. HP: ikon saja — Murottal,
     Batas baca, menu ⋯ "Lainnya" (Tandai waqaf & ibtida', Hafalan halaman ini, Tampilan per ayat),
@@ -177,7 +177,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   dalam kata itu. **Bacaan gharib** baru yang bertanda khusus di teks mushaf:
   saktah (ۜ), shad bertanda sin kecil, imalah (titik/belah ketupat di bawah huruf), isymam dan tashil
   (belah ketupat di atas huruf), nun kecil (21:88), naql (49:11); daftar lengkapnya menunggu guru.
-- **Hafalan per halaman** (Belajar → Tes hafalan, atau tombol Hafalan — ikon otak — di halaman mushaf): semua kata
+- **Hafalan per halaman** (Belajar → Tes hafalan, atau tombol Hafalan — ikon lampu — di halaman mushaf): semua kata
   disembunyikan, hanya nomor ayat yang tampil. Lengkapi ayat kata demi kata dengan memilih dari 4 pilihan
   (tombol 1–4 di keyboard, H = bantuan). Tingkat:
   - **Mudah**: pengecoh berupa kata lain
@@ -205,7 +205,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     (kecuali sesudah hamzah/mad badal, dan huruf mad akhir kata sebelum hamzah washal). Ketiganya tidak
     diwarnai di halaman mushaf.
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat
-- **Tanda waqaf & ibtida' pribadi**: tombol pena di halaman surah atau di halaman mushaf
+- **Tanda waqaf & ibtida' pribadi**: tombol bendera di halaman surah atau di halaman mushaf
   (mode tandai tetap aktif saat pindah halaman), lalu ketuk kata →
   "Waqaf setelah kata ini" / "Ibtida' dari kata ini". Waqaf dan ibtida' **berpasangan** menurut urutan
   menandai: waqaf lalu ibtida'-nya (atau sebaliknya) = pasangan 1, dua tanda berikutnya = pasangan 2, dst.
@@ -222,7 +222,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   bila kata waqaf muncul lebih dari sekali. Letak kata dicari dengan mencocokkan huruf dasar ke teks yang
   tampil (Hafs equran.id, Hafs KFGQPC, atau Syu'bah), dengan cadangan tanpa alif untuk beda ejaan.
   Ibtida' = kemunculan terdekat di atau sebelum kata waqaf.
-- **Murottal**: tombol headphone di bilah alat (mulai dari ayat pertama halaman / ayat terakhir dibaca),
+- **Murottal**: tombol play (Murottal) di bilah alat (mulai dari ayat pertama halaman / ayat terakhir dibaca),
   tombol putar di tiap ayat (tampilan per ayat), atau tahan ayat di halaman mushaf → "Putar murottal dari
   ayat ini". Bilah pemutar di bawah layar (sebelumnya/putar/berikutnya, panel, tutup); kontrol juga muncul
   di layar kunci HP (Media Session). Qari mengikuti riwayat yang sedang tampil, dan saat saklar riwayat
