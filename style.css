@@ -1875,3 +1875,53 @@ input[type="range"] { accent-color: var(--brand); }
 
 /* Fokus papan ketik */
 .icon-btn:focus-visible, .btn:focus-visible, .row:focus-visible { outline-color: var(--brand); }
+
+/* ---------- Bilah alat bacaan (v56) ----------
+   Judul rata kiri di samping tombol kembali, alat di kanan dengan pemisah sebelum Pengaturan.
+   Layar lebar: ikon + label pendek. HP: ikon saja; alat yang jarang dipakai (waqaf, hafalan, per ayat)
+   masuk menu "Lainnya" (⋯) agar judul halaman tetap terbaca. */
+.rd-bar { gap: 6px; }
+.rd-bar .top-title { text-align: left; padding-left: 2px; }
+.rd-bar .top-title h1 { font-size: 16.5px; font-weight: 700; }
+.rd-tools { display: flex; align-items: center; gap: 2px; flex: none; }
+.rd-tools .ic { stroke-width: 1.8; }
+.rt-more { display: contents; }
+.rd-tools .rt { position: relative; transition: background-color .15s, color .15s; }
+.rd-tools .rt .lbl, .rd-tools .rt .lbl-l { display: none; }
+.rd-tools .rt[data-act="mr-open"] { color: var(--accent); }
+body.mr-on .rd-tools .rt[data-act="mr-open"] { background: var(--accent-soft); }
+.rd-tools .rt.on { color: var(--gold); background: var(--accent-soft); }
+.rt-sep { flex: none; width: 1px; height: 26px; margin-inline: 5px; background: var(--line); }
+.rd-tools .rt-dots[aria-expanded="true"] { background: color-mix(in srgb, var(--line) 55%, transparent); }
+/* Alat di menu Lainnya sedang aktif (mis. mode tandai waqaf): titik kecil di tombol ⋯. */
+.rd-tools:has(.rt-more .on) .rt-dots::after {
+  content: ''; position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold); box-shadow: 0 0 0 2px var(--bg);
+}
+@keyframes rt-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+
+@media (min-width: 720px) {
+  .rd-bar { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
+  .rd-tools .icon-btn.rt {
+    width: auto; min-width: 58px; height: 48px; padding: 5px 8px 4px;
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  }
+  .rd-tools .rt .lbl { display: block; font-size: 11px; font-weight: 600; line-height: 1.1; letter-spacing: 0; white-space: nowrap; color: var(--muted); }
+  .rd-tools .rt:hover .lbl, .rd-tools .rt.on .lbl, .rd-tools .rt[data-act="mr-open"] .lbl { color: inherit; }
+  .rd-tools .icon-btn.rt-dots { display: none; }
+}
+@media (max-width: 719px) {
+  .rd-tools { position: relative; }
+  .rt-more {
+    display: none; position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; min-width: 236px;
+    flex-direction: column; gap: 2px; padding: 6px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
+  }
+  .rt-more.open { display: flex; animation: rt-pop .14s ease-out; }
+  .rt-more .icon-btn.rt {
+    width: 100%; height: 46px; padding: 0 12px; border-radius: 11px;
+    display: flex; justify-content: flex-start; align-items: center; gap: 12px;
+  }
+  .rt-more .rt .lbl-l { display: inline; font-size: 14.5px; font-weight: 600; }
+  .rt-more .rt:not(.on) .ic { color: var(--muted); }
+}

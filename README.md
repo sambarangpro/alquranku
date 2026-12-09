@@ -78,7 +78,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     `SURAH_AYAT` di `app.js`: tempat turun dari equran.id (Kemenag RI), kecuali Al-Falaq & An-Nas
     yang dibuat Makkiyah (sama dengan metadata Tanzil dan deskripsi surah Kemenag sendiri; kolom tempat turun
     equran.id menulis Madinah). Jadi 86 Makkiyah dan 28 Madaniyah, dipakai juga di daftar & info surah. Jumlah ayat dari teks KFGQPC (hitungan Kufi, sama untuk Hafs & Syu'bah).
-  - **Tandai bacaan terakhir (per ayat)**: munculkan bilah alat → tombol buku berpita → ketuk ayat
+  - **Tandai bacaan terakhir (per ayat)**: munculkan bilah alat → tombol "Batas baca" (mushaf terbuka berpita) → ketuk ayat
     terakhir yang dibaca (bilah "Ketuk ayat terakhir yang kamu baca", ada tombol Batal / tombol Esc).
     Ayat itu diberi pita oranye kecil di atas penanda akhir ayatnya dan menyala sekali. Kartu beranda
     menjadi **"Bacaan terakhir"** (nama surah · Ayat N, Halaman H); mengetuknya membuka halaman itu dan
@@ -107,6 +107,15 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     saat halaman diketuk, hilang lagi saat diketuk ulang atau saat pindah halaman. Selalu tampil
     selama mode tandai aktif. Di atas bilah nama surah · riwayat · juz selalu disisakan ruang setinggi
     bilah alat, jadi saat bilah alat muncul tidak ada yang tertutup.
+  - **Tata bilah alat (v56)**: judul halaman rata kiri di samping tombol kembali; alat di kanan, lalu
+    garis pemisah dan Pengaturan. Ikon baru bergaris halus: headphone (Murottal, hijau), mushaf terbuka
+    berpita (Batas baca), pena (Waqaf), otak (Hafalan), baris ayat bernomor (Per ayat), slider
+    (Pengaturan). Layar lebar (≥ 720px): tiap ikon berlabel pendek; saat 2 halaman berdampingan, isi
+    bilah dilebarkan sejajar tepi bilah surah · riwayat · juz di bawahnya. HP: ikon saja — Murottal,
+    Batas baca, menu ⋯ "Lainnya" (Tandai waqaf & ibtida', Hafalan halaman ini, Tampilan per ayat),
+    Pengaturan — sehingga judul halaman tetap terbaca (sebelumnya terdesak habis). Bila mode tandai
+    waqaf aktif, tombol ⋯ diberi titik cokelat. Bilah tampilan per ayat memakai gaya yang sama
+    (Murottal, Per halaman, Waqaf, Pengaturan).
   - **Lompat halaman**: ketuk atau tahan nomor halaman → deret nomor halaman 1–604 (dengan nama surah)
     yang digeser ke kanan-kiri, urut dari kanan seperti arah mushaf; ketuk nomornya.
   - **Lompat ayat**: **ketuk nomor ayat** di halaman (atau "Pilih ayat" di dropdown surah) → deret nomor
@@ -165,7 +174,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   dalam kata itu. **Bacaan gharib** baru yang bertanda khusus di teks mushaf:
   saktah (ۜ), shad bertanda sin kecil, imalah (titik/belah ketupat di bawah huruf), isymam dan tashil
   (belah ketupat di atas huruf), nun kecil (21:88), naql (49:11); daftar lengkapnya menunggu guru.
-- **Hafalan per halaman** (Belajar → Tes hafalan, atau ikon target di halaman mushaf): semua kata
+- **Hafalan per halaman** (Belajar → Tes hafalan, atau tombol Hafalan — ikon otak — di halaman mushaf): semua kata
   disembunyikan, hanya nomor ayat yang tampil. Lengkapi ayat kata demi kata dengan memilih dari 4 pilihan
   (tombol 1–4 di keyboard, H = bantuan). Tingkat:
   - **Mudah**: pengecoh berupa kata lain
