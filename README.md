@@ -10,7 +10,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     per ayat / per halaman.
   - **Beranda** (`#/`): jadwal shalat, pengingat puasa hari ini (sampai Maghrib) & besok, lanjut membaca,
     rekap hari ini.
-  - **Belajar** (`#/belajar`): menu ubin per kelompok — Hafalan (Tes hafalan `#/belajar/hafalan`, Sambung
+  - **Belajar** (`#/belajar`): menu ubin per kelompok — Hafalan (Tahfidz `#/belajar/tahfidz`, Tes hafalan
+    `#/belajar/hafalan`, Sambung
     ayat, Susun ayat, Tebak kata, Tebak ayat), Tajwid (Tes tajwid `#/belajar/tajwid`, Tajwid kilat), Kuis &
     game (Kuis, Tebak surah) — dan daftar skor & kemajuan.
   - **Lainnya** (`#/lainnya`): rekap membaca, jadwal & kalender, pengaturan per kelompok (tampilan & huruf,
@@ -228,9 +229,39 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Simpan offline per surah** (panel murottal): disimpan di cache `alquranku-audio`, daftar di
     `localStorage['alquranku:audio']`; bisa dihapus per surah atau semua. Surah yang tersimpan diputar dari
     perangkat tanpa internet.
+- **Tahfidz** (Belajar → Tahfidz, `#/belajar/tahfidz`; sesi menghafal `#/tahfidz/<bagian>` layar penuh):
+  - **Bagian hafalan** dipilih tiap kali: satu **halaman mushaf** (`h582`, tampil seperti mushaf 15 baris) atau
+    **surah & rentang ayat** (`s78.1-16`, ayat bersambung dengan ukuran teks Arab dari Pengaturan). Teks
+    mengikuti riwayat di Pengaturan; tanda tajwid, tanda waqaf, dan catatan tepi tidak ditampilkan.
+  - **Menyembunyikan teks bertahap** (pilihan diingat): *Tingkat* — Semua · Huruf awal (huruf pertama tiap kata,
+    tetap di tempatnya) · Awal ayat (hanya kata pertama tiap ayat) · Tertutup; atau *Persen acak* 0–100%
+    (geser; kata yang tersembunyi bertambah, tidak berganti). Kata tersembunyi bisa **diketuk untuk diintip**
+    2,5 detik.
+  - **Rekam suara** saat teks tersembunyi (bila semua kata masih tampil, otomatis ditutup), lalu **putar ulang
+    sambil ayat ditampilkan** untuk mencocokkan hafalan: ketuk kata yang salah/terlewat untuk menandainya (merah);
+    kata yang tadi diintip bergaris emas. Izin mikrofon diminta peramban sekali; mikrofon dilepas saat keluar dari
+    sesi. Murottal yang sedang berbunyi dijeda. Layar dijaga tetap menyala selama merekam (bila didukung).
+    Rekaman terakhir tiap bagian disimpan di perangkat ini saja (IndexedDB), bisa diputar lagi dari sesi berikutnya.
+  - **Penilaian sendiri** sesudah mencocokkan (atau langsung lewat tombol "Nilai"): *Lancar* / *Ada salah* /
+    *Belum hafal*. Kata yang ditandai salah disimpan dan bergaris merah titik-titik saat teks tampil di sesi
+    berikutnya.
+  - **Jadwal murajaah interval bertahap**: Lancar menaikkan tingkat (1 → 5) dan murajaah berikutnya 1, 3, 7, 14,
+    30 hari lagi (murajaah sebelum jadwal tidak menaikkan tingkat); Ada salah: turun satu tingkat, ulang besok;
+    Belum hafal: kembali ke "sedang dihafal", lanjut besok. Daftar "Murajaah hari ini" (termasuk yang terlambat),
+    "Sedang dihafal", dan "Semua hafalan" (bisa dihapus beserta rekamannya).
+  - **Target**: cakupan (juz, surah, atau seluruh Al-Qur'an), urutan surah (dari awal, atau dari surah terakhir —
+    mis. juz 30 mulai An-Nas; ayat di dalam surah tetap urut), jatah hafalan baru per hari dalam baris, ayat, atau
+    halaman, dan hari libur. Ditampilkan: kemajuan (ayat yang sudah hafal), sisa, saran hafalan baru hari ini
+    (sisa jatah hari ini; satuan halaman → halaman berikutnya), dan perkiraan tanggal selesai. Baris dihitung
+    dari tata letak mushaf (baris yang dipakai bersama dibagi menurut jumlah kata); untuk satuan halaman baris
+    nama surah & basmalah ikut dihitung, sehingga seluruh mushaf ≈ 604 halaman.
+  - Kartu pengingat di Beranda (murajaah hari ini / sedang dihafal), dan jumlah murajaah di ubin Tahfidz.
+  - Bagian yang sudah hafal ikut menjadi sumber soal "Yang sudah dihafal" di permainan & kuis.
+  - Data: `tahfidz = { items: { "h582" | "s78.1-16": {add, st, lv, due, n, last, done, err} }, target, pref }`
+    (tanggal berupa nomor hari).
 - **Permainan & kuis** (menu Belajar, `#/main/<nama>`; layar penuh, kembali ke Belajar):
-  - Sebelum mulai, lembar pilihan: **sumber soal** (juz atau surah tertentu; seluruh Al-Qur'an; atau halaman
-    yang pernah dites di Tes hafalan) dan **jumlah soal** 10/20/30. Pilihan terakhir diingat
+  - Sebelum mulai, lembar pilihan: **sumber soal** (juz atau surah tertentu; seluruh Al-Qur'an; atau yang sudah
+    dihafal — bagian Tahfidz yang lancar & halaman yang pernah dites di Tes hafalan) dan **jumlah soal** 10/20/30. Pilihan terakhir diingat
     (`settings.gm = {src, n, dir}`); tombol pengaturan di bilah atas membukanya lagi.
   - **Sambung ayat**: satu ayat tampil (ayat panjang: 20 kata terakhir), pilih awal ayat sesudahnya (5 kata).
     Pengecoh dari surah yang sama dulu.
@@ -276,7 +307,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Waktu dicatat per hari dan per jenis:
     - membaca: halaman mushaf atau tampilan per ayat;
     - mendengar: murottal yang sedang berbunyi;
-    - tes: hafalan, tes tajwid, permainan & kuis.
+    - tahfidz, tes & permainan: menghafal di Tahfidz, tes hafalan, tes tajwid, permainan & kuis.
   - Membaca & tes dihitung selama halamannya tampil dan layar disentuh dalam 5 menit terakhir.
     Saat murottal berbunyi, waktunya masuk ke "mendengar".
   - Halaman terhitung dibaca setelah tampil 20 detik (sekali per hari). Di tampilan per ayat dipakai
@@ -289,8 +320,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - Simpan semua surah ke perangkat untuk dibaca offline
-- Ekspor/impor cadangan penanda, catatan ayat, tanda waqaf/ibtida', nilai tes, skor permainan, dan rekap
-  membaca (JSON).
+- Ekspor/impor cadangan penanda, catatan ayat, tanda waqaf/ibtida', nilai tes, skor permainan, Tahfidz (daftar
+  hafalan, jadwal murajaah, target), dan rekap membaca (JSON). Rekaman suara tidak ikut cadangan.
   Saat impor, rekap per hari diambil yang lebih besar, jadi impor berulang tidak menggandakan waktu.
 
 ## Sumber data

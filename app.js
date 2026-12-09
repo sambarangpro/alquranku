@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v48'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v49'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -172,6 +172,12 @@ const TQ_MAT = ['nun', 'mim', 'gh', 'qal', 'mad', 'sil', 'gr'];
 // jN = juz N, sN = surah N, all = seluruh Al-Qur'an, hf = halaman yang pernah dites hafalan.
 const GM_IDS = ['sambung', 'susun', 'kata', 'ayat', 'kilat', 'kuis', 'surah'];
 const GM_SRC_RE = /^(?:j(?:[1-9]|[12]\d|30)|s(?:[1-9]|[1-9]\d|10\d|11[0-4])|all|hf)$/;
+// Tahfidz: jarak murajaah per tingkat (hari), nilai hafalan, satuan jatah, kunci bagian & cakupan target.
+const TF_IV = [1, 3, 7, 14, 30];
+const TF_RATE = { b: 'Belum hafal', s: 'Ada salah', l: 'Lancar' };
+const TF_UNITS = { baris: 'baris', ayat: 'ayat', hal: 'halaman' };
+const TF_KEY_RE = /^(?:h([1-9]\d{0,2})|s([1-9]\d{0,2})\.([1-9]\d{0,2})-([1-9]\d{0,2}))$/; // h582 · s78.1-16
+const TF_SC_RE = /^(?:j(?:[1-9]|[12]\d|30)|s(?:[1-9]|[1-9]\d|10\d|11[0-4])|all)$/;
 const RK_TARGETS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]; // target harian rekap (menit; 0 = tanpa target)
 const DEFAULT_SETTINGS = {
   arabSize: 34,
@@ -253,6 +259,8 @@ function loadState() {
     // Skor permainan: { "permainan|sumber": { b (terbaik), l (terakhir), n (berapa kali main), t } }
     // Nilai dalam persen; Tajwid kilat: jumlah jawaban benar dalam 60 detik.
     game: cleanGame(raw.game),
+    // Tahfidz: { items: { "h582" | "s78.1-16": {add, st, lv, due, n, last, done, err} }, target, pref }
+    tahfidz: cleanTahfidz(raw.tahfidz),
     updatedAt: raw.updatedAt || 0,
   };
 }
@@ -306,6 +314,8 @@ const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-
 const stripTags = (html) => new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '';
 
 const ICONS = {
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   blank: '<path d="M3 6h18M3 12h5M16 12h5M3 18h12"/><path d="M10 12h4" stroke-dasharray="1.5 2.5"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
@@ -463,6 +473,7 @@ function route() {
   stopQuiz();
   tq = null;
   gmStop();
+  tfStop();
   if (bedaOpen) closeWordSheet();
   closeNavSheet();
   toggleChrome(false); // pindah halaman: bilah alat kembali tersembunyi
@@ -503,6 +514,7 @@ function route() {
     if (p >= 1 && p <= 604) return renderTajwidTes(p, seq);
   }
   if (parts[0] === 'main' && GAMES[parts[1]]) return renderGame(parts[1], seq);
+  if (parts[0] === 'tahfidz' && parts[1]) return renderTahfidzSesi(parts[1], seq);
   if (parts[0] === 'waktu') return renderWaktu(seq);
   if (parts[0] === 'rekap') return renderRekap(seq);
   if (tbk === 'baca') return renderBacaan(NAV.b, seq);
@@ -537,6 +549,7 @@ const tbOf = (hash) => { const p = hash.replace(/^#\/?/, '').split('/')[0]; retu
 function tbFor(parts) {
   const [p0, p1] = parts;
   if (p0 === 'main') return GAMES[p1] ? null : 'belajar'; // permainan: layar penuh
+  if (p0 === 'tahfidz') return p1 ? null : 'belajar'; // sesi menghafal: layar penuh
   const num = (hi) => { const v = parseInt(p1, 10); return v >= 1 && v <= hi; };
   if (p0 === 'surah' && num(114)) return null;
   if ((p0 === 'hal' || p0 === 'tajwid' || p0 === 'hafalan') && num(604)) return null;
@@ -653,6 +666,7 @@ function renderBeranda() {
     <main class="wrap home">
       ${wsCardHTML()}
       <div id="pz-box">${pzHTML()}</div>
+      ${tfHomeCardHTML()}
       ${contHTML()}
       ${rkCardHTML()}
       ${appFoot()}
@@ -741,8 +755,9 @@ function renderHalTab() {
 
 /* ---------------- Belajar ---------------- */
 // Sub-halaman Belajar: #/belajar/hafalan (tes hafalan per halaman), #/belajar/tajwid (tes hukum tajwid).
-const blSub = (parts) => (parts[0] === 'hafalan' ? 'hafalan' : parts[0] === 'belajar' && ['hafalan', 'tajwid'].includes(parts[1]) ? parts[1] : '');
+const blSub = (parts) => (parts[0] === 'hafalan' ? 'hafalan' : parts[0] === 'tahfidz' ? 'tahfidz' : parts[0] === 'belajar' && ['hafalan', 'tajwid', 'tahfidz'].includes(parts[1]) ? parts[1] : '');
 function renderBelajar(sub, seq) {
+  if (sub === 'tahfidz') return renderTahfidzHome(seq);
   if (sub) {
     const hf = sub === 'hafalan';
     document.title = `${hf ? 'Tes hafalan' : 'Tes hukum tajwid'} — Al-Qur'anku`;
@@ -760,6 +775,7 @@ function renderBelajar(sub, seq) {
     <main class="wrap bl-page">
       <h2 class="bl-h">Hafalan</h2>
       <div class="bl-grid">
+        ${blTile('href="#/belajar/tahfidz"', 'mic', 'Tahfidz', tfDueList().length ? `<b class="bl-due">${tfDueList().length} murajaah hari ini</b>` : 'menghafal &amp; murajaah')}
         ${blTile('href="#/belajar/hafalan"', 'target', 'Tes hafalan', 'per halaman')}
         ${gmTile('sambung')}${gmTile('susun')}${gmTile('kata')}${gmTile('ayat')}
       </div>
@@ -809,7 +825,7 @@ function renderLainnya() {
       </div>
       <div class="list">
         <div class="list-label">Data</div>
-        ${lnRow('data-act="set-open" data-g="data"', 'archive', 'Cadangan', 'Ekspor &amp; impor penanda, catatan, hafalan, nilai tes, skor permainan &amp; rekap')}
+        ${lnRow('data-act="set-open" data-g="data"', 'archive', 'Cadangan', 'Ekspor &amp; impor penanda, catatan, hafalan, tahfidz, nilai tes, skor &amp; rekap')}
       </div>
       <div class="ln-about">${aboutHTML()}</div>
     </main>`;
@@ -1538,8 +1554,8 @@ function buildPage(p, ctx) {
       const qv = beda ? beda[`${s}:${a}`] || [] : [];
       // Tanda waqaf/ibtida' pribadi (hanya bila susunan kata cocok dengan teks yang tampil).
       const wbr = wbFor(s, a, T[s - 1][a - 1]);
-      const badges = hafal ? new Map() : wbBadges(wbr.ok ? wbr.rec : null, pdFor(s, a, T[s - 1][a - 1]));
-      const ktm = hafal ? null : ktFor(s, a, T[s - 1][a - 1], ctx.inner);
+      const badges = hafal || ctx.tf ? new Map() : wbBadges(wbr.ok ? wbr.rec : null, pdFor(s, a, T[s - 1][a - 1]));
+      const ktm = hafal || ctx.tf ? null : ktFor(s, a, T[s - 1][a - 1], ctx.inner);
       const tjp = ctx.tj ? tjFor(T[s - 1][a - 1]) : null;
       let wi = toks.slice(0, from).filter(isWordTok).length - 1;
       for (let r = from; r <= to; r++) {
@@ -1631,23 +1647,27 @@ function pageHTML(pg, ctx, bar) {
 }
 
 // hafal = true: mode hafalan — semua kata disembunyikan, hanya nomor ayat yang terlihat.
-async function renderPage(p, seq, hafal = false) {
+// tf = bagian tahfidz { k, p }: halaman tampil utuh untuk dihafal (kata disembunyikan oleh tfApply).
+async function renderPage(p, seq, hafal = false, tf = null) {
   const riw = RIWAYAH[state.settings.riwayah] ? state.settings.riwayah : 'hafs';
   const inner = innerIsSyubah(riw) ? 'syubah' : 'hafs';
   const fontCls = inner === 'syubah' ? 'kfgqpc' : 'kf-hafs';
   const noteCls = inner === 'syubah' ? 'kf-hafs' : 'kfgqpc';
-  const withNotes = !hafal && (riw === 'banding' || riw === 'bandingS');
+  const withNotes = !hafal && !tf && (riw === 'banding' || riw === 'bandingS');
   const base = hafal ? '#/hafalan/' : '#/hal/';
   // 2 halaman: halaman ganjil (kanan) + genap sesudahnya (kiri), apa pun nomor halaman di alamat.
-  const mode = pageMode(hafal);
+  const mode = pageMode(hafal || !!tf);
   const spread = mode === 'spread';
   const p0 = spread ? p - ((p + 1) % 2) : p;
   const ps = spread ? [p0, p0 + 1] : [p];
   const pLbl = ps.join('–');
   stopQuiz();
-  document.title = `${hafal ? 'Hafalan · ' : ''}Halaman ${pLbl} — Al-Qur'anku`;
+  document.title = `${tf ? 'Tahfidz · ' : hafal ? 'Hafalan · ' : ''}Halaman ${pLbl} — Al-Qur'anku`;
   // Mode baca: bilah alat disembunyikan agar fokus membaca; muncul saat halaman diketuk.
-  app.innerHTML = `
+  if (tf) {
+    app.innerHTML = `${tfTop(`Tahfidz · Halaman ${p}`, '')}
+    <main class="page-wrap${mode === 'scroll' ? ' scroll-on' : ''}" id="reader"><div class="loading">Memuat halaman…</div></main>`;
+  } else app.innerHTML = `
     <header class="topbar${hafal ? '' : ' auto-hide'}">
       <a class="icon-btn" href="${hafal ? '#/belajar/hafalan' : navBack()}" aria-label="Kembali">${icon('back')}</a>
       <div class="top-title"><h1 id="tt">${hafal ? 'Hafalan · ' : ''}Halaman ${pLbl}</h1><p id="ts"></p></div>
@@ -1674,7 +1694,7 @@ async function renderPage(p, seq, hafal = false) {
   if (seq !== routeSeq) return;
 
   const nameOf = (s) => (list && list[s - 1] ? list[s - 1] : null);
-  const ctx = { L, T, beda, hafal, nameOf, inner, fontCls, noteCls, withNotes, tj: !hafal && tjReady(), noteN: 0, quizWords: [] };
+  const ctx = { L, T, beda, hafal, tf: !!tf, nameOf, inner, fontCls, noteCls, withNotes, tj: !hafal && !tf && tjReady(), noteN: 0, quizWords: [] };
   const pages = ps.map((q) => buildPage(q, ctx));
   const uniq = (arr) => [...new Set(arr)];
   const range = (arr) => (arr.length > 1 ? `${arr[0]}–${arr[arr.length - 1]}` : `${arr[0]}`);
@@ -1683,13 +1703,13 @@ async function renderPage(p, seq, hafal = false) {
   const headS = uniq(pages.flatMap((x) => x.headS));
   const juzs = uniq(pages.map((x) => x.juz));
   const hizbs = uniq(pages.map((x) => x.hizb));
-  pageCur = { p: ps[0], ps, mode, first, hafal, T, fontCls, nameOf, beda, inner, headS, juz: juzs[0], juzs };
+  pageCur = { p: ps[0], ps, mode, first, hafal: hafal || !!tf, tf: !!tf, T, fontCls, nameOf, beda, inner, headS, juz: juzs[0], juzs };
   setTimeout(rkTick, 0);
   if (hafal && markMode) setMarkMode(false);
   const juzLbl = `Juz ${range(juzs)}, Hizb ${range(hizbs)}`;
   const names = surahsHere.map((s) => (nameOf(s) ? nameOf(s).namaLatin : `Surah ${s}`)).join(' · ');
   $('#ts').textContent = `${names} · ${juzLbl}`;
-  if (!hafal) {
+  if (!hafal && !tf) {
     state.lastRead = { surah: first[0], ayat: first[1], namaLatin: nameOf(first[0]) ? nameOf(first[0]).namaLatin : `Surah ${first[0]}`, page: ps[0], t: Date.now() };
     saveState();
   }
@@ -1707,13 +1727,13 @@ async function renderPage(p, seq, hafal = false) {
         <div class="pg-bar">
           <button type="button" class="pill pg-surah dd-btn" data-act="dd" data-v="surah" aria-haspopup="true" aria-expanded="false"
             data-fits="${esc(surahFits.join('|'))}" title="Pilih surah" aria-label="${esc(surahLbl)} — pilih surah"><span class="t">${esc(surahLbl)}</span></button>
-          ${hafal ? '<span></span>' : `<div class="seg riw-sw" role="group" aria-label="Riwayat bacaan">${riwSwitch(riw)}</div>`}
+          ${hafal || tf ? '<span></span>' : `<div class="seg riw-sw" role="group" aria-label="Riwayat bacaan">${riwSwitch(riw)}</div>`}
           <button type="button" class="pill pg-juz dd-btn" data-act="dd" data-v="juz" aria-haspopup="true" aria-expanded="false"
             title="Pilih juz" aria-label="${juzLbl} — pilih juz"><span class="t">${juzLbl}</span></button>
         </div>`;
   // Panah pindah halaman di samping halaman (komputer bermouse saja; HP/tablet cukup digeser).
   // Arah mushaf: panah kiri = halaman berikutnya, panah kanan = halaman sebelumnya (2 halaman: lompat 2).
-  const arrow = (to, side, label) => (hafal ? '' : to >= 1 && to <= 604
+  const arrow = (to, side, label) => (hafal || tf ? '' : to >= 1 && to <= 604
     ? `<a class="pg-arrow" href="${base}${to}" aria-label="${label} (hal. ${to})" title="${label} (hal. ${to})">${icon(side)}</a>`
     : '<span class="pg-arrow off" aria-hidden="true"></span>');
   // 2 halaman: halaman kanan (ganjil) lebih dulu di urutan baca; letaknya dibalik oleh CSS (row-reverse).
@@ -1726,7 +1746,7 @@ async function renderPage(p, seq, hafal = false) {
       ${Object.entries(HF_LEVELS).map(([k, v]) => `<button type="button" class="${k === level ? 'active' : ''}" data-act="hf-level" data-l="${k}" aria-pressed="${k === level}" title="${esc(v.desc)}">${esc(v.label)}</button>`).join('')}
     </div>
     <p class="hint hf-desc">${esc(HF_LEVELS[level].desc)} · Riwayat ${esc(RIWAYAH_SHORT[inner])}</p>` : ''}
-    <div class="mushaf${spread ? ' spread' : ''}${withNotes ? ' has-notes' : ''}${hafal ? ' hafal' : ''}">
+    <div class="mushaf${spread ? ' spread' : ''}${withNotes ? ' has-notes' : ''}${hafal ? ' hafal' : ''}${tf ? ' tf' : ''}">
       ${arrow(ps[0] + ps.length, 'chev-left', 'Halaman berikutnya')}
       ${body}
       ${arrow(ps[0] - ps.length, 'chev-right', 'Halaman sebelumnya')}
@@ -1746,7 +1766,7 @@ async function renderPage(p, seq, hafal = false) {
   // Ayat tujuan lompatan menyala sekali setelah halaman selesai ditata (lihat di bawah).
   const focusK = pageFocus;
   pageFocus = null;
-  if (!hafal) {
+  if (!hafal && !tf) {
     try {
       if (!localStorage.getItem('alquranku:hint-menu')) {
         localStorage.setItem('alquranku:hint-menu', '1');
@@ -1761,10 +1781,11 @@ async function renderPage(p, seq, hafal = false) {
   try { await Promise.all([document.fonts.load(`20px "${inner === 'syubah' ? 'KFGQPC Shouba' : 'KFGQPC Hafs'}"`), loadShFont()]); } catch (e) { /* abaikan */ }
   if (seq !== routeSeq) return;
   fitPage();
-  if (!hafal) { showReadMark(); showNoteMarks(); }
+  if (!hafal && !tf) { showReadMark(); showNoteMarks(); }
   if (focusK) flashAyat(focusK);
   mrMark();
   if (hafal) startQuiz({ p, inner, fontCls, level, words: ctx.quizWords, T });
+  if (tf) tfStart(tf);
 }
 
 // Ukuran halaman tetap seperti mushaf cetak: bingkai berproporsi tetap (tinggi = PAGE_RATIO x lebar),
@@ -1811,6 +1832,14 @@ function fitPage() {
     availH = window.innerHeight - px(reader, 'paddingTop', 'paddingBottom') - px(document.body, 'paddingBottom')
       - outer($('.pg-bar', reader)) - outer($('.pg-foot', mp)) - 2;
   }
+  // Tahfidz: halaman utuh muat di antara bilah atas dan panel menghafal di bawah.
+  const tfm = !!(pageCur && pageCur.tf);
+  if (tfm) {
+    const outer = (el) => (el ? el.offsetHeight + px(el, 'marginTop', 'marginBottom') : 0);
+    const bar = $('#tf-bar');
+    availH = window.innerHeight - tbH - px(reader, 'paddingTop', 'paddingBottom') - outer($('.pg-bar', reader))
+      - outer($('.pg-foot', mp)) - (bar ? bar.offsetHeight : 200) - 8;
+  }
   // Layar lebar: halaman utuh (1 atau 2) muat setinggi layar.
   if (mode !== 'scroll' && window.innerWidth >= 700) fw = Math.min(fw, Math.max(320, availH / PAGE_RATIO));
   fw = Math.max(150, Math.floor(fw));
@@ -1818,7 +1847,7 @@ function fitPage() {
   // paling panjang MAX_RATIO x lebar, paling pendek MIN_RATIO x lebar (HP pendek). Ukuran huruf tidak
   // berubah kecuali jarak baris terlalu rapat. Sisa ruang (layar sangat tinggi) dibagi atas-bawah.
   let fh = fw * PAGE_RATIO;
-  if (!hafal && mode === 'single' && window.innerWidth < 700) fh = Math.max(fw * MIN_RATIO, Math.min(availH, fw * MAX_RATIO));
+  if ((!hafal || tfm) && mode === 'single' && window.innerWidth < 700) fh = Math.max(fw * MIN_RATIO, Math.min(availH, fw * MAX_RATIO));
   if (!hafal && availH > fh) reader.style.paddingTop = `${tbH + 4 + Math.floor((availH - fh) / 2)}px`;
   const lh = fh / 15;
   const K = LINE_EM[frame.classList.contains('kfgqpc') ? 'kfgqpc' : 'kf-hafs'];
@@ -2138,7 +2167,7 @@ let lpTimer = null, lpXY = null, lpFired = false;
 document.addEventListener('pointerdown', (e) => {
   lpFired = false;
   clearTimeout(lpTimer);
-  if (!pageCur || e.button > 0) return;
+  if (!pageCur || pageCur.tf || e.button > 0) return;
   const pill = e.target.closest('.pg-pill');
   const w = !pageCur.hafal && !pill && !markMode && !readPick && e.target.closest('.frame .pw[data-k]');
   if (!pill && !w) return;
@@ -2701,9 +2730,10 @@ const gmInner = () => (innerIsSyubah(state.settings.riwayah) ? 'syubah' : 'hafs'
 const gmFont = (inner) => (inner === 'syubah' ? 'kfgqpc' : 'kf-hafs');
 const gmEnd = (a, fc) => `&nbsp;<span class="end ${fc}">${kfgqpcMark(a)}</span>`;
 const gmHfPages = () => Object.keys(state.hafalan).map(Number).filter((p) => p >= 1 && p <= 604).sort((x, y) => x - y);
+const gmHfCount = () => gmHfPages().length + Object.values(state.tahfidz.items).filter((v) => v.st === 'hafal').length;
 function gmSrcLabel(src, list) {
   if (src === 'all') return "Seluruh Al-Qur'an";
-  if (src === 'hf') return 'Halaman yang dihafal';
+  if (src === 'hf') return 'Yang sudah dihafal';
   const n = +src.slice(1);
   if (src[0] === 'j') return `Juz ${n}`;
   const su = list && list.find((x) => x.nomor === n);
@@ -2747,11 +2777,18 @@ async function gmKeys(src) {
     for (let s = s1; s <= Math.min(s2, 114); s++) push(s, s === s1 ? a1 : 1, s === s2 ? a2 - 1 : SURAH_AYAT[s - 1]);
     return out;
   }
-  // Halaman yang pernah dites hafalan: ayat yang dimulai di halaman itu.
+  // Hafalan: halaman yang pernah dites hafalan (ayat yang dimulai di halaman itu) + bagian Tahfidz yang
+  // sudah hafal (halaman atau rentang ayat).
   const pages = new Set(gmHfPages());
-  if (!pages.size) return out;
+  const ayat = new Set();
+  Object.entries(state.tahfidz.items).forEach(([k, v]) => {
+    const u = v.st === 'hafal' && tfParse(k);
+    if (!u) return;
+    if (u.p) pages.add(u.p); else for (let a = u.a1; a <= u.a2; a++) ayat.add(`${u.s}:${a}`);
+  });
+  if (!pages.size && !ayat.size) return out;
   const { where } = await getLayout(layoutKind());
-  for (let s = 1; s <= 114; s++) for (let a = 1; a <= SURAH_AYAT[s - 1]; a++) if (pages.has(where.get(`${s}:${a}`))) out.push([s, a]);
+  for (let s = 1; s <= 114; s++) for (let a = 1; a <= SURAH_AYAT[s - 1]; a++) if (pages.has(where.get(`${s}:${a}`)) || ayat.has(`${s}:${a}`)) out.push([s, a]);
   return out;
 }
 
@@ -3067,7 +3104,7 @@ function gmStop() {
 async function renderGame(g, seq) {
   const G = GAMES[g];
   const cfg = { ...state.settings.gm, ...(gmCfg && gmCfg.g === g ? gmCfg : {}) };
-  if (cfg.src === 'hf' && !gmHfPages().length) cfg.src = 'j30';
+  if (cfg.src === 'hf' && !gmHfCount()) cfg.src = 'j30';
   document.title = `${G.label} — Al-Qur'anku`;
   app.innerHTML = `
     <header class="topbar">
@@ -3331,7 +3368,7 @@ function gmOpen(g, src0) {
   if (!G) return;
   const cfg = { ...state.settings.gm };
   if (src0 && GM_SRC_RE.test(src0)) cfg.src = src0;
-  const hfN = gmHfPages().length;
+  const hfN = gmHfCount();
   if (cfg.src === 'hf' && !hfN) cfg.src = 'j30';
   const kind = cfg.src === 'all' || cfg.src === 'hf' ? cfg.src : 'pilih';
   const selV = kind === 'pilih' ? cfg.src : 'j30';
@@ -3363,7 +3400,7 @@ function gmOpen(g, src0) {
       <label class="gm-r"><input type="radio" name="gm-k" value="all"${kind === 'all' ? ' checked' : ''}>
         <span><b>Seluruh Al-Qur'an</b><small>Acak dari 114 surah</small></span></label>
       <label class="gm-r${hfN ? '' : ' off'}"><input type="radio" name="gm-k" value="hf"${kind === 'hf' ? ' checked' : ''}${hfN ? '' : ' disabled'}>
-        <span><b>Halaman yang sudah dihafal</b><small>${hfN ? `Halaman yang pernah dites di Tes hafalan · ${hfN} halaman` : 'Belum ada. Kerjakan Tes hafalan dulu.'}</small></span></label>
+        <span><b>Yang sudah dihafal</b><small>${hfN ? `Hafalan di Tahfidz &amp; halaman yang pernah dites di Tes hafalan · ${hfN} bagian` : 'Belum ada. Hafalkan di Tahfidz atau kerjakan Tes hafalan dulu.'}</small></span></label>
       ${g === 'kilat' ? `
       <p class="gm-lbl">Materi</p>
       <div class="tq-mat" role="group" aria-label="Materi tajwid">${TQ_MAT.map((k) => { const on = state.settings.tjMat.includes(k); return `<button type="button" class="chip${on ? ' on' : ''}" data-act="tq-mat" data-m="${k}" aria-pressed="${on}">${esc(window.Tajwid.MATERI[k])}</button>`; }).join('')}</div>
@@ -3443,6 +3480,742 @@ async function gmScores() {
           `Terbaik ${gmScoreStr(g, v.b)} · terakhir ${gmScoreStr(g, v.l)} · ${v.n}× main`);
       }).join('')}
     </div>`;
+}
+
+/* ---------------- Tahfidz: menghafal, rekam suara, target & murajaah ----------------
+   Bagian hafalan dipilih tiap kali: halaman mushaf ("h582") atau surah & rentang ayat ("s78.1-16").
+   Mode menghafal: teks disembunyikan bertahap — 4 tingkat (semua · huruf awal · kata awal ayat · tertutup)
+   atau persen acak — dan kata yang tersembunyi bisa diketuk untuk diintip sebentar.
+   Rekam suara saat teks tersembunyi, lalu putar ulang sambil ayat ditampilkan untuk dicocokkan; kata yang
+   salah/terlewat bisa ditandai. Sesudahnya dinilai sendiri (Lancar / Ada salah / Belum hafal) → jadwal
+   murajaah interval bertahap: lancar diulang 1, 3, 7, 14, 30 hari lagi; ada salah / belum hafal: besok.
+   Target: cakupan (juz/surah/seluruh), urutan, jatah harian (baris/ayat/halaman), hari libur → perkiraan
+   tanggal selesai. Data di state.tahfidz (ikut cadangan). Rekaman terakhir tiap bagian disimpan di
+   IndexedDB perangkat ini saja (tidak ikut cadangan, tidak dikirim ke mana pun). */
+const TF_LV = [['Semua', 'Semua kata tampil'], ['Huruf awal', 'Hanya huruf awal tiap kata'], ['Awal ayat', 'Hanya kata pertama tiap ayat'], ['Tertutup', 'Semua kata disembunyikan']];
+const TF_MAX_REC = 15 * 60e3; // rekaman berhenti sendiri sesudah 15 menit
+const TF_HARI = ['Ahd', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+function tfParse(k) {
+  const m = TF_KEY_RE.exec(k || '');
+  if (!m) return null;
+  if (m[1]) { const p = +m[1]; return p <= 604 ? { k, p } : null; }
+  const s = +m[2], a1 = +m[3], a2 = +m[4];
+  if (s > 114 || a1 > a2 || a2 > SURAH_AYAT[s - 1]) return null;
+  return { k, s, a1, a2 };
+}
+const tfKeyOf = (u) => (u.p ? `h${u.p}` : `s${u.s}.${u.a1}-${u.a2}`);
+function tfName(s, list = mem.get('/surat')) { const x = list && list.find((y) => y.nomor === s); return x ? x.namaLatin : `Surah ${s}`; }
+function tfLabel(u, list) {
+  if (u.p) return `Halaman ${u.p}`;
+  return `${tfName(u.s, list)} ${u.a1}${u.a2 > u.a1 ? `–${u.a2}` : ''}`;
+}
+const tfNew = (today = rkTodayDn()) => ({ add: today, st: 'baru', lv: 0, due: today, n: 0, last: null, done: 0, err: [] });
+function tfDateStr(dn, opt = { weekday: 'long', day: 'numeric', month: 'long' }) {
+  return new Date(dn * 864e5).toLocaleDateString('id-ID', { timeZone: 'UTC', ...opt });
+}
+function tfRel(dn, today = rkTodayDn()) {
+  const d = dn - today;
+  if (d < -1) return `terlambat ${-d} hari`;
+  if (d === -1) return 'terlambat 1 hari';
+  if (d === 0) return 'hari ini';
+  if (d === 1) return 'besok';
+  if (d === 2) return 'lusa';
+  if (d < 7) return `${HARI[new Date(dn * 864e5).getUTCDay()]} (${d} hari lagi)`;
+  return `${tfDateStr(dn, { day: 'numeric', month: 'short' })} (${d} hari lagi)`;
+}
+
+// Jadwal sesudah dinilai. Lancar menaikkan tingkat hanya bila memang sudah waktunya (atau hafalan baru);
+// murajaah sebelum jadwal yang lancar mengulang jarak tingkat yang sama mulai hari ini.
+function tfNext(it, r, today = rkTodayDn()) {
+  const x = { ...it };
+  if (r === 'l') {
+    const wasDue = x.st !== 'hafal' || today >= x.due;
+    x.lv = wasDue ? Math.min(x.lv + 1, TF_IV.length) : Math.max(x.lv, 1);
+    x.due = today + TF_IV[x.lv - 1];
+    if (x.st !== 'hafal') { x.st = 'hafal'; x.done = today; }
+  } else if (r === 's') {
+    x.lv = Math.max(0, x.lv - 1);
+    x.due = today + 1;
+  } else {
+    x.lv = 0;
+    x.due = today + 1;
+    x.st = 'baru';
+    x.done = 0;
+  }
+  x.n = (x.n || 0) + 1;
+  x.last = { dn: today, r };
+  return x;
+}
+
+/* ---- Ayat, baris, dan target ---- */
+// Ayat yang dimulai di tiap halaman & bagian baris tiap ayat (dari tata letak mushaf; dihitung sekali).
+function tfLayoutInfo(L) {
+  if (L.tf) return L.tf;
+  const pa = new Map();
+  L.where.forEach((p, k) => { if (!pa.has(p)) pa.set(p, []); pa.get(p).push(k); });
+  // share: baris teks ayat (satuan "baris"); shareH: ditambah baris nama surah & basmalah yang dihitung
+  // pada ayat pertama surahnya (satuan "halaman", supaya seluruh mushaf = 604 halaman).
+  const share = new Map();
+  const shareH = new Map();
+  const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+  let headS = 1;
+  L.p.forEach((pg) => pg.forEach((ln) => {
+    if (!ln) return;
+    if (ln[0] === 'H') { headS = ln[1]; add(shareH, `${headS}:1`, 1); return; }
+    if (ln[0] === 'B') { add(shareH, `${headS}:1`, 1); return; }
+    if (!Array.isArray(ln[0])) return;
+    const tot = ln.reduce((t, [, , f, e]) => t + (e - f + 1), 0) || 1;
+    ln.forEach(([s, a, f, e]) => { const k = `${s}:${a}`; add(share, k, (e - f + 1) / tot); add(shareH, k, (e - f + 1) / tot); });
+  }));
+  return (L.tf = { pa, share, shareH });
+}
+function tfAyatOf(u, info) {
+  if (u.p) return info.pa.get(u.p) || [];
+  const out = [];
+  for (let a = u.a1; a <= u.a2; a++) out.push(`${u.s}:${a}`);
+  return out;
+}
+function tfScopeList(t) {
+  let segs = [];
+  if (t.sc === 'all') for (let s = 1; s <= 114; s++) segs.push([s, 1, SURAH_AYAT[s - 1]]);
+  else if (t.sc[0] === 's') { const s = +t.sc.slice(1); segs.push([s, 1, SURAH_AYAT[s - 1]]); }
+  else {
+    const j = +t.sc.slice(1);
+    const [s1, a1] = JUZ_START[j - 1];
+    const [s2, a2] = JUZ_START[j] || [115, 1];
+    for (let s = s1; s <= Math.min(s2, 114); s++) {
+      const hi = s === s2 ? a2 - 1 : SURAH_AYAT[s - 1];
+      if (hi >= (s === s1 ? a1 : 1)) segs.push([s, s === s1 ? a1 : 1, hi]);
+    }
+  }
+  if (t.ord === 'mundur') segs = segs.reverse();
+  const out = [];
+  segs.forEach(([s, a1, a2]) => { for (let a = a1; a <= a2; a++) out.push(`${s}:${a}`); });
+  return out;
+}
+function tfScLabel(sc, list) {
+  if (sc === 'all') return "Seluruh Al-Qur'an";
+  return sc[0] === 'j' ? `Juz ${sc.slice(1)}` : `QS ${tfName(+sc.slice(1), list)}`;
+}
+const tfAmt = (keys, unit, info) => {
+  if (unit === 'ayat') return keys.length;
+  const m = unit === 'hal' ? info.shareH : info.share;
+  const ln = keys.reduce((t, k) => t + (m.get(k) || 0), 0);
+  return unit === 'hal' ? ln / 15 : ln;
+};
+const tfFmt = (v, unit) => `${unit === 'ayat' ? Math.round(v) : unit === 'hal' ? Math.round(v * 10) / 10 : Math.round(v)} ${TF_UNITS[unit]}`;
+const tfIsOff = (dn, t) => t.off.includes(new Date(dn * 864e5).getUTCDay());
+
+// Ringkasan target & saran hafalan baru hari ini.
+function tfPlan(L) {
+  const info = tfLayoutInfo(L);
+  const today = rkTodayDn();
+  const items = Object.entries(state.tahfidz.items).map(([k, v]) => ({ u: tfParse(k), v })).filter((x) => x.u);
+  const done = new Set();
+  const doneToday = new Set();
+  items.forEach(({ u, v }) => {
+    if (v.st !== 'hafal') return;
+    tfAyatOf(u, info).forEach((k) => { done.add(k); if (v.done === today) doneToday.add(k); });
+  });
+  const t = state.tahfidz.target;
+  const plan = { info, done, today, t };
+  if (!t) return plan;
+  const scope = tfScopeList(t);
+  const inScope = new Set(scope);
+  const rest = scope.filter((k) => !done.has(k));
+  plan.total = scope.length;
+  plan.doneN = scope.length - rest.length;
+  plan.pct = scope.length ? Math.floor((plan.doneN / scope.length) * 100) : 0;
+  plan.restU = tfAmt(rest, t.unit, info);
+  plan.todayU = tfAmt([...doneToday].filter((k) => inScope.has(k)), t.unit, info);
+  plan.offToday = tfIsOff(today, t);
+  plan.metToday = plan.todayU >= t.per - 1e-9;
+  // Perkiraan selesai: sisa ÷ jatah, hanya di hari menghafal.
+  if (rest.length) {
+    let need = Math.ceil(plan.restU / t.per - 1e-9);
+    let dn = plan.metToday || plan.offToday ? today + 1 : today;
+    for (let guard = 0; guard < 20000; guard++, dn++) {
+      if (tfIsOff(dn, t)) continue;
+      if (--need <= 0) break;
+    }
+    plan.est = dn;
+  }
+  // Saran: lanjutkan yang sedang dihafal dulu; bila tidak ada, ayat berikutnya yang belum hafal.
+  const baru = items.filter(({ v }) => v.st === 'baru').sort((a, b) => a.v.add - b.v.add);
+  if (baru.length) plan.cont = baru[0].u;
+  else if (rest.length && !plan.metToday && !plan.offToday) {
+    const [s, a] = rest[0].split(':').map(Number);
+    if (t.unit === 'hal') plan.next = { p: L.where.get(rest[0]) };
+    else {
+      const want = Math.max(t.per - plan.todayU, t.unit === 'ayat' ? 1 : 0.5);
+      let a2 = a, got = tfAmt([rest[0]], t.unit, info);
+      while (got < want - 1e-9 && a2 < SURAH_AYAT[s - 1] && !done.has(`${s}:${a2 + 1}`)) { a2++; got += tfAmt([`${s}:${a2}`], t.unit, info); }
+      plan.next = { s, a1: a, a2, amt: got };
+    }
+    plan.next.k = tfKeyOf(plan.next);
+  }
+  return plan;
+}
+
+/* ---- Rekaman (IndexedDB, perangkat ini saja) ---- */
+let tfDbP = null;
+function tfDb() {
+  if (!tfDbP) {
+    tfDbP = new Promise((res, rej) => {
+      const r = indexedDB.open('alquranku-rekam', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('rec');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }).catch((e) => { tfDbP = null; throw e; });
+  }
+  return tfDbP;
+}
+async function tfRecDo(mode, k, v) {
+  try {
+    const db = await tfDb();
+    return await new Promise((res) => {
+      const st = db.transaction('rec', mode === 'get' ? 'readonly' : 'readwrite').objectStore('rec');
+      const q = mode === 'get' ? st.get(k) : mode === 'put' ? st.put(v, k) : st.delete(k);
+      q.onsuccess = () => res(mode === 'get' ? q.result || null : true);
+      q.onerror = () => res(null);
+    });
+  } catch (e) { return null; }
+}
+
+/* ---- Sesi menghafal ---- */
+let tfS = null; // { k, u, words, order, phase: 'hafal'|'rec'|'cek', rec, blob, url, recAt, peeked }
+let tfMic = null; // mikrofon dibuka sekali per sesi (izin peramban cukup sekali untuk situs ini)
+let tfWake = null;
+function tfStop() {
+  const S = tfS;
+  tfS = null;
+  if (S) {
+    if (S.rec) { S.rec.cancel = true; clearInterval(S.rec.timer); try { if (S.rec.mr.state !== 'inactive') S.rec.mr.stop(); } catch (e) { /* abaikan */ } }
+    if (S.url) URL.revokeObjectURL(S.url);
+    clearTimeout(S.peekT);
+  }
+  if (tfMic) { tfMic.getTracks().forEach((t) => t.stop()); tfMic = null; }
+  if (tfWake) { tfWake.release().catch(() => {}); tfWake = null; }
+  document.body.classList.remove('tf-on');
+}
+
+function tfTop(title, sub) {
+  return `
+    <header class="topbar">
+      <a class="icon-btn" href="#/belajar/tahfidz" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1 id="tt">${esc(title)}</h1><p id="ts">${esc(sub)}</p></div>
+      <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
+    </header>`;
+}
+
+async function renderTahfidzSesi(k, seq) {
+  const u = tfParse(k);
+  if (!u) { location.replace('#/belajar/tahfidz'); return; }
+  const items = state.tahfidz.items;
+  if (!items[k]) { items[k] = tfNew(); saveState(); }
+  if (u.p) return renderPage(u.p, seq, false, u);
+  const inner = gmInner();
+  const fc = gmFont(inner);
+  document.title = `Tahfidz · ${tfLabel(u)} — Al-Qur'anku`;
+  app.innerHTML = `${tfTop(`Tahfidz · ${tfLabel(u)}`, `Riwayat ${RIWAYAH_SHORT[inner]}`)}
+    <main class="wrap tf-wrap" id="reader"><div class="loading">Memuat ayat…</div></main>`;
+  window.scrollTo(0, 0);
+  let T, list;
+  try {
+    [T, list] = await Promise.all([mushafText(inner === 'syubah' ? SYUBAH_URL : HAFS_KF_URL), getJSON('/surat').catch(() => null)]);
+  } catch (e) {
+    if (seq === routeSeq) $('#reader').innerHTML = errorBox('Teks ayat belum bisa dimuat. Periksa koneksi internet, atau simpan data offline di Pengaturan saat sedang online.');
+    return;
+  }
+  if (seq !== routeSeq) return;
+  $('#tt').textContent = `Tahfidz · ${tfLabel(u, list)}`;
+  document.title = `Tahfidz · ${tfLabel(u, list)} — Al-Qur'anku`;
+  let html = u.a1 === 1 && u.s !== 1 && u.s !== 9 ? `<div class="tf-bsm">${esc(T[0][0])}</div>` : '';
+  for (let a = u.a1; a <= u.a2; a++) {
+    let wi = -1;
+    for (const t of T[u.s - 1][a - 1].split(/[  ]/)) {
+      if (!t) continue;
+      if (isWordTok(t)) { wi++; html += `<span class="pw" data-k="${u.s}:${a}" data-w="${wi}" data-t="${esc(t)}">${esc(t)}</span> `; }
+      else html += `<span class="pw mk">${esc(t)}</span> `;
+    }
+    html += `<span class="pw end">${kfgqpcMark(a)}</span> `;
+  }
+  $('#reader').innerHTML = `<div class="tf-flow ${fc}" lang="ar" dir="rtl">${html}</div>`;
+  try { await Promise.race([document.fonts.load(`24px "${inner === 'syubah' ? 'KFGQPC Shouba' : 'KFGQPC Hafs'}"`), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* abaikan */ }
+  if (seq !== routeSeq) return;
+  tfStart(u);
+}
+
+// Huruf awal kata (dengan harakatnya) + ZWJ supaya tampil dalam bentuk awal yang bersambung.
+function tfFirst(t) {
+  const m = /^[^ء-يٱ-ۓ]*[ء-يٱ-ۓ][ً-ٰٟۖ-ࣰۭ-ࣳ]*/.exec(t);
+  if (!m) return '';
+  return m[0].length < t.length ? `${m[0]}‍` : m[0];
+}
+
+function tfStart(u) {
+  const reader = $('#reader');
+  if (!reader) return;
+  // Halaman mushaf: pilihan surah/juz/halaman di bilah atas tidak dipakai saat menghafal.
+  $$('#reader [data-act="dd"], #reader [data-act="pg-strip"]').forEach((b) => { b.removeAttribute('data-act'); b.tabIndex = -1; b.classList.add('static'); });
+  const words = $$('#reader .pw[data-w]');
+  const it = state.tahfidz.items[u.k] || tfNew();
+  const err = new Set(it.err || []);
+  words.forEach((w, i) => {
+    w.dataset.i = i;
+    w.dataset.f = tfFirst(w.dataset.t || w.textContent);
+    if (w.dataset.w === '0' || i === 0) w.classList.add('a0');
+    if (err.has(`${w.dataset.k}:${w.dataset.w}`)) w.classList.add('was-err');
+  });
+  tfS = { k: u.k, u, words, order: shuffle(words.map((_, i) => i)), phase: 'hafal', peeked: new Set() };
+  document.body.classList.add('tf-on');
+  let bar = $('#tf-bar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'tf-bar'; bar.className = 'tf-bar'; app.appendChild(bar); }
+  tfApply();
+  tfBar();
+  if (pageCur && pageCur.tf) fitPage();
+  tfRecDo('get', u.k).then((r) => { if (r && tfS && tfS.k === u.k && !tfS.blob) { tfS.last = r; if (tfS.phase === 'hafal') tfBar(); } });
+}
+
+function tfApply() {
+  const S = tfS;
+  if (!S) return;
+  const P = state.tahfidz.pref;
+  const show = S.phase === 'cek';
+  let f = () => '';
+  if (!show) {
+    if (P.m === 'pct') { const set = new Set(S.order.slice(0, Math.round((S.words.length * P.pct) / 100))); f = (i) => (set.has(i) ? 'hid' : ''); }
+    else if (P.lv === 1) f = () => 'f1';
+    else if (P.lv === 2) f = (i, w) => (w.classList.contains('a0') ? '' : 'hid');
+    else if (P.lv === 3) f = () => 'hid';
+  }
+  S.words.forEach((w, i) => {
+    const m = f(i, w);
+    w.classList.toggle('hid', m === 'hid');
+    w.classList.toggle('f1', m === 'f1');
+    w.classList.remove('peek');
+    w.classList.toggle('peeked', show && S.peeked.has(i));
+  });
+  $('#reader').classList.toggle('tf-cek', show);
+}
+
+const tfTime = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function tfBar() {
+  const S = tfS;
+  const bar = $('#tf-bar');
+  if (!S || !bar) return;
+  const P = state.tahfidz.pref;
+  const it = state.tahfidz.items[S.k] || tfNew();
+  const today = rkTodayDn();
+  if (S.phase === 'rec') {
+    bar.innerHTML = `
+      <div class="tf-recon"><span class="tf-dot" aria-hidden="true"></span>Merekam <b id="tf-time">${tfTime(Date.now() - S.rec.t0)}</b></div>
+      <p class="tf-tip">Bacalah dari hafalan. Bila lupa, ketuk kata yang tersembunyi untuk mengintip.</p>
+      <div class="tf-acts">
+        <button type="button" class="btn" data-act="tf-rec-cancel">Batal</button>
+        <button type="button" class="btn primary" data-act="tf-rec-stop">${icon('check')} Selesai</button>
+      </div>`;
+  } else if (S.phase === 'cek') {
+    const nErr = $$('#reader .pw.err').length;
+    bar.innerHTML = `
+      ${S.url ? `<div class="tf-audio"><audio id="tf-audio" controls preload="auto" src="${S.url}"></audio>${S.recAt ? `<small>Rekaman ${esc(tfDateStr(rkDnOfKey(rkKeyOfTime(S.recAt)), { day: 'numeric', month: 'short' }))}, ${new Date(S.recAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</small>` : ''}</div>` : ''}
+      <p class="tf-tip">${S.url ? 'Dengarkan rekaman sambil mencocokkan dengan ayat. ' : 'Ayat ditampilkan. '}Ketuk kata yang salah atau terlewat untuk menandainya${S.peeked.size ? ` · kata yang diintip bergaris emas (${S.peeked.size})` : ''}.${nErr ? ` <b>${nErr} kata ditandai.</b>` : ''}</p>
+      <div class="tf-rates" role="group" aria-label="Nilai hafalan">
+        ${Object.entries(TF_RATE).map(([r, l]) => `<button type="button" class="tf-rate r-${r}" data-act="tf-rate" data-r="${r}"><b>${l}</b><small>${r === 'b' ? 'lanjut menghafal besok' : `ulang ${tfRel(tfNext(it, r, today).due, today)}`}</small></button>`).join('')}
+      </div>
+      <div class="tf-acts sm">
+        <button type="button" class="btn sm" data-act="tf-back">${icon('back')} Kembali menghafal</button>
+        <button type="button" class="btn sm" data-act="tf-rec">${icon('mic')} ${S.url ? 'Rekam ulang' : 'Rekam'}</button>
+      </div>`;
+  } else {
+    bar.innerHTML = `
+      <div class="tf-row">
+        <div class="seg tf-mode" role="group" aria-label="Cara menyembunyikan">
+          <button type="button" class="${P.m === 'lv' ? 'active' : ''}" data-act="tf-m" data-v="lv" aria-pressed="${P.m === 'lv'}">Tingkat</button>
+          <button type="button" class="${P.m === 'pct' ? 'active' : ''}" data-act="tf-m" data-v="pct" aria-pressed="${P.m === 'pct'}">Persen acak</button>
+        </div>
+      </div>
+      <div class="tf-row">
+        ${P.m === 'lv'
+          ? `<div class="seg tf-lv" role="group" aria-label="Tingkat sembunyi">${TF_LV.map(([l, d], i) => `<button type="button" class="${P.lv === i ? 'active' : ''}" data-act="tf-lv" data-v="${i}" aria-pressed="${P.lv === i}" title="${d}">${l}</button>`).join('')}</div>`
+          : `<label class="tf-pct"><input type="range" id="tf-pct" min="0" max="100" step="10" value="${P.pct}" aria-label="Persen kata disembunyikan"><b id="tf-pv">${P.pct}%</b></label>`}
+      </div>
+      <p class="tf-tip">${P.m === 'lv' ? esc(TF_LV[P.lv][1]) : `${P.pct}% kata disembunyikan acak`} · ketuk kata tersembunyi untuk mengintip.</p>
+      <div class="tf-acts">
+        <button type="button" class="btn" data-act="tf-rec">${icon('mic')} Rekam</button>
+        ${S.last ? `<button type="button" class="btn" data-act="tf-last" title="Putar rekaman terakhir">${icon('play')} Rekaman terakhir</button>` : ''}
+        <button type="button" class="btn primary" data-act="tf-cek">${icon('check')} Nilai</button>
+      </div>`;
+    const r = $('#tf-pct');
+    if (r) r.addEventListener('input', () => {
+      P.pct = +r.value;
+      $('#tf-pv').textContent = `${P.pct}%`;
+      const tip = $('#tf-bar .tf-tip');
+      if (tip) tip.textContent = `${P.pct}% kata disembunyikan acak · ketuk kata tersembunyi untuk mengintip.`;
+      tfApply();
+    });
+    if (r) r.addEventListener('change', saveState);
+  }
+  document.body.style.setProperty('--tf-h', `${bar.offsetHeight + 12}px`);
+}
+
+function tfPhase(ph) {
+  const S = tfS;
+  if (!S) return;
+  S.phase = ph;
+  tfApply();
+  tfBar();
+}
+
+async function tfRecStart() {
+  const S = tfS;
+  if (!S || S.phase === 'rec') return;
+  if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('Peramban ini belum bisa merekam suara. Coba Chrome atau Safari versi terbaru.', 4500);
+    return;
+  }
+  try {
+    if (!tfMic || tfMic.getAudioTracks().every((t) => t.readyState === 'ended')) {
+      tfMic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    }
+  } catch (e) {
+    toast(e && e.name === 'NotAllowedError'
+      ? 'Izin mikrofon belum diberikan. Izinkan mikrofon untuk situs ini di pengaturan peramban, lalu coba lagi.'
+      : 'Mikrofon tidak bisa dibuka. Periksa apakah HP/komputer punya mikrofon yang aktif.', 5500);
+    return;
+  }
+  if (tfS !== S) { if (tfMic) { tfMic.getTracks().forEach((t) => t.stop()); tfMic = null; } return; }
+  if (MR.on && MR.playing) mrToggle(false); // murottal ikut terekam bila tetap berbunyi
+  const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']
+    .find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+  let mr;
+  try { mr = new MediaRecorder(tfMic, mime ? { mimeType: mime } : undefined); } catch (e) { toast('Perekam suara tidak bisa dimulai.'); return; }
+  const chunks = [];
+  const rec = { mr, t0: Date.now() };
+  mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.onstop = () => {
+    clearInterval(rec.timer);
+    if (tfWake) { tfWake.release().catch(() => {}); tfWake = null; }
+    if (rec.cancel || tfS !== S) return;
+    const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
+    S.rec = null;
+    if (!blob.size) { toast('Rekaman kosong. Coba rekam lagi.'); tfPhase('hafal'); return; }
+    if (S.url) URL.revokeObjectURL(S.url);
+    S.blob = blob;
+    S.url = URL.createObjectURL(blob);
+    S.recAt = Date.now();
+    S.last = { blob, t: S.recAt };
+    tfRecDo('put', S.k, { blob, t: S.recAt });
+    tfPhase('cek');
+    window.scrollTo(0, 0);
+  };
+  mr.start(1000);
+  // Merekam dimaksudkan tanpa melihat teks: bila semua kata masih tampil, tutup semuanya.
+  const P = state.tahfidz.pref;
+  if ((P.m === 'lv' && P.lv === 0) || (P.m === 'pct' && P.pct === 0)) {
+    P.m = 'lv';
+    P.lv = 3;
+    saveState();
+    toast('Teks disembunyikan selama merekam');
+  }
+  S.rec = rec;
+  rec.timer = setInterval(() => {
+    const t = $('#tf-time');
+    const ms = Date.now() - rec.t0;
+    if (t) t.textContent = tfTime(ms);
+    if (ms >= TF_MAX_REC) tfRecStop();
+  }, 500);
+  try { if (navigator.wakeLock) tfWake = await navigator.wakeLock.request('screen'); } catch (e) { /* abaikan */ }
+  tfPhase('rec');
+}
+function tfRecStop(cancel) {
+  const S = tfS;
+  if (!S || !S.rec) return;
+  if (cancel) { S.rec.cancel = true; clearInterval(S.rec.timer); }
+  try { S.rec.mr.stop(); } catch (e) { /* abaikan */ }
+  if (cancel) { S.rec = null; tfPhase('hafal'); }
+}
+function tfPlayLast() {
+  const S = tfS;
+  if (!S || !S.last || !S.last.blob) return;
+  if (S.url) URL.revokeObjectURL(S.url);
+  S.blob = S.last.blob;
+  S.url = URL.createObjectURL(S.blob);
+  S.recAt = S.last.t;
+  tfPhase('cek');
+  const au = $('#tf-audio');
+  if (au) au.play().catch(() => {});
+}
+function tfRateNow(r) {
+  const S = tfS;
+  if (!S || !TF_RATE[r]) return;
+  const today = rkTodayDn();
+  const it = tfNext(state.tahfidz.items[S.k] || tfNew(today), r, today);
+  it.err = $$('#reader .pw.err').map((w) => `${w.dataset.k}:${w.dataset.w}`).slice(0, 300);
+  state.tahfidz.items[S.k] = it;
+  saveState();
+  toast(r === 'b' ? `${TF_RATE[r]} · lanjut menghafal besok` : `${TF_RATE[r]} · murajaah berikutnya ${tfRel(it.due, today)}`, 3500);
+  location.hash = '#/belajar/tahfidz';
+}
+// Ketuk kata: saat menghafal → intip sebentar; saat mencocokkan → tandai salah/terlewat.
+function tfTap(w) {
+  const S = tfS;
+  if (!S) return false;
+  const i = +w.dataset.i;
+  if (S.phase === 'cek') {
+    w.classList.toggle('err');
+    w.classList.remove('was-err');
+    const tip = $('#tf-bar .tf-tip b');
+    const n = $$('#reader .pw.err').length;
+    if (tip) tip.textContent = n ? `${n} kata ditandai.` : '';
+    else if (n) $('#tf-bar .tf-tip').insertAdjacentHTML('beforeend', ` <b>${n} kata ditandai.</b>`);
+    return true;
+  }
+  if (!w.classList.contains('hid') && !w.classList.contains('f1')) return true;
+  S.peeked.add(i);
+  w.classList.add('peek');
+  setTimeout(() => w.classList.remove('peek'), 2500);
+  return true;
+}
+
+/* ---- Halaman Tahfidz (Belajar → Tahfidz) ---- */
+function tfDueList(today = rkTodayDn()) {
+  return Object.entries(state.tahfidz.items).filter(([k, v]) => tfParse(k) && v.st === 'hafal' && v.due <= today).sort((a, b) => a[1].due - b[1].due);
+}
+function tfBaruList() {
+  return Object.entries(state.tahfidz.items).filter(([k, v]) => tfParse(k) && v.st === 'baru').sort((a, b) => a[1].add - b[1].add);
+}
+
+async function renderTahfidzHome(seq) {
+  document.title = "Tahfidz — Al-Qur'anku";
+  app.innerHTML = `
+    <header class="topbar">
+      <a class="icon-btn" href="#/belajar" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1>Tahfidz</h1><p>Menghafal, rekam suara &amp; murajaah</p></div>
+    </header>
+    <main class="wrap tf-home"><div id="list"><div class="loading">Memuat…</div></div>${appFoot()}</main>`;
+  window.scrollTo(0, 0);
+  let L, list;
+  try { [L, list] = await Promise.all([getLayout(layoutKind()), getJSON('/surat').catch(() => null)]); } catch (e) {
+    if (seq === routeSeq) $('#list').innerHTML = errorBox('Data halaman belum bisa dimuat. Periksa koneksi internet.');
+    return;
+  }
+  if (seq !== routeSeq) return;
+  const plan = tfPlan(L);
+  const { today, t } = plan;
+  const lbl = (k) => tfLabel(tfParse(k), list);
+  const due = tfDueList(today);
+  const baru = tfBaruList();
+  const all = Object.entries(state.tahfidz.items).filter(([k]) => tfParse(k)).sort((a, b) => (a[1].st === b[1].st ? a[1].due - b[1].due : a[1].st === 'baru' ? -1 : 1));
+  const itSub = (v) => (v.st === 'baru'
+    ? `Sedang dihafal · mulai ${tfDateStr(v.add, { day: 'numeric', month: 'short' })}`
+    : `Murajaah ${tfRel(v.due, today)} · tingkat ${v.lv}/${TF_IV.length}${v.last ? ` · terakhir: ${TF_RATE[v.last.r].toLowerCase()}` : ''}`);
+
+  let todayHTML = '';
+  if (plan.cont) {
+    todayHTML = `<p>Lanjutkan hafalan: <b>${esc(tfLabel(plan.cont, list))}</b></p>
+      <a class="btn primary" href="#/tahfidz/${tfKeyOf(plan.cont)}">${icon('mic')} Lanjut menghafal</a>`;
+  } else if (plan.next) {
+    todayHTML = `<p>Hafalan baru hari ini: <b>${esc(tfLabel(plan.next, list))}</b>${plan.next.amt !== undefined && t.unit !== 'ayat' ? ` <small>(± ${tfFmt(plan.next.amt, t.unit)})</small>` : ''}</p>
+      <a class="btn primary" href="#/tahfidz/${plan.next.k}">${icon('mic')} Mulai menghafal</a>`;
+  } else if (t && plan.total && plan.doneN >= plan.total) todayHTML = '<p><b>Target sudah selesai dihafal. Masya Allah!</b> Pasang target berikutnya, dan jaga dengan murajaah.</p>';
+  else if (t && plan.offToday) todayHTML = '<p>Hari ini libur hafalan baru. Murajaah tetap jalan.</p>';
+  else if (t && plan.metToday) todayHTML = `<p><b>Jatah hari ini sudah terpenuhi</b> (${tfFmt(plan.todayU, t.unit)}). Masya Allah, barakallahu fik.</p>`;
+
+  const tgHTML = t ? `
+      <div class="tf-card">
+        <div class="tf-card-h"><h2>Target: ${esc(tfScLabel(t.sc, list))}</h2><button type="button" class="btn sm" data-act="tf-target">Ubah</button></div>
+        <div class="tf-prog" role="img" aria-label="${plan.pct}% sudah hafal"><div style="width:${plan.pct}%"></div></div>
+        <p><b>${plan.doneN}</b> dari ${plan.total} ayat sudah hafal (${plan.pct}%)${plan.restU ? ` · sisa ± ${tfFmt(plan.restU, t.unit)}` : ''}</p>
+        <p>Jatah ${tfFmt(t.per, t.unit)} per hari${t.off.length ? ` · libur ${t.off.map((d) => HARI[d]).join(', ')}` : ''} · ${t.ord === 'mundur' ? 'mulai dari surah terakhir' : 'urut dari awal'}</p>
+        ${plan.est ? `<p>Perkiraan selesai: <b>${esc(tfDateStr(plan.est, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</b></p>` : ''}
+      </div>` : `
+      <div class="tf-card">
+        <h2>Target hafalan</h2>
+        <p>Pasang target (juz, surah, atau seluruh Al-Qur'an) dan jatah harian. Aplikasi menyarankan hafalan baru tiap hari dan memperkirakan tanggal selesai.</p>
+        <button type="button" class="btn primary" data-act="tf-target">${icon('target')} Pasang target</button>
+      </div>`;
+
+  $('#list').classList.remove('list');
+  $('#list').innerHTML = `
+    <div class="tf-card tf-today">
+      <h2>Hari ini · ${esc(tfDateStr(today))}</h2>
+      ${todayHTML}
+      <p class="tf-mj">${due.length ? `Murajaah: <b>${due.length} bagian</b> (daftar di bawah)` : 'Tidak ada murajaah hari ini.'}</p>
+      <button type="button" class="btn" data-act="tf-new">${icon('plus')} Hafalan baru (pilih sendiri)</button>
+    </div>
+    ${due.length ? `<div class="list"><div class="list-label">Murajaah hari ini</div>${due.map(([k, v]) => lnRow(`href="#/tahfidz/${k}"`, 'repeat', esc(lbl(k)), esc(itSub(v)))).join('')}</div>` : ''}
+    ${baru.length ? `<div class="list"><div class="list-label">Sedang dihafal</div>${baru.map(([k, v]) => lnRow(`href="#/tahfidz/${k}"`, 'mic', esc(lbl(k)), esc(itSub(v)))).join('')}</div>` : ''}
+    ${tgHTML}
+    ${all.length ? `<div class="list tf-all"><div class="list-label">Semua hafalan (${all.length})</div>${all.map(([k, v]) => `
+      <div class="tf-it">${lnRow(`href="#/tahfidz/${k}"`, v.st === 'baru' ? 'mic' : 'check', esc(lbl(k)), esc(itSub(v)))}
+        <button type="button" class="icon-btn" data-act="tf-del" data-k="${k}" aria-label="Hapus ${esc(lbl(k))} dari daftar" title="Hapus dari daftar">${icon('trash')}</button></div>`).join('')}</div>` : ''}
+    <p class="hint tf-note">Teks mengikuti riwayat di Pengaturan (${RIWAYAH_SHORT[layoutKind()]}). Rekaman suara hanya disimpan di perangkat ini (rekaman terakhir tiap bagian) dan tidak ikut cadangan.</p>`;
+}
+
+/* ---- Lembar: hafalan baru & target ---- */
+function tfDlg(label, html) {
+  let dlg = $('#tf-dlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'tf-dlg';
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
+  dlg.setAttribute('aria-label', label);
+  dlg.innerHTML = `
+    <form method="dialog" class="sheet gm-sheet tf-sheet">
+      <div class="sheet-head"><h2>${esc(label)}</h2><button class="icon-btn" value="close" aria-label="Tutup">${icon('close')}</button></div>
+      ${html}
+    </form>`;
+  if (!dlg.open) dlg.showModal();
+  return dlg;
+}
+const tfSurahOpts = (sel, list) => Array.from({ length: 114 }, (_, i) => `<option value="${i + 1}"${sel === i + 1 ? ' selected' : ''}>${i + 1}. ${esc(tfName(i + 1, list))} (${SURAH_AYAT[i]} ayat)</option>`).join('');
+function tfNewOpen() {
+  const list = mem.get('/surat');
+  const lr = state.lastRead;
+  const s0 = lr ? lr.surah : 78;
+  const p0 = lr && lr.page ? lr.page : 582;
+  const dlg = tfDlg('Hafalan baru', `
+      <p class="hint">Pilih bagian yang akan dihafal: satu halaman mushaf, atau surah &amp; rentang ayat.</p>
+      <div class="seg tf-unit" role="group" aria-label="Satuan">
+        <button type="button" class="active" data-act="tf-unit" data-v="h" aria-pressed="true">Halaman</button>
+        <button type="button" data-act="tf-unit" data-v="s" aria-pressed="false">Surah &amp; ayat</button>
+      </div>
+      <div class="tf-f" data-u="h"><label>Halaman <input id="tf-p" type="number" min="1" max="604" value="${p0}" inputmode="numeric"></label></div>
+      <div class="tf-f" data-u="s" hidden>
+        <label>Surah <select id="tf-s">${tfSurahOpts(s0, list)}</select></label>
+        <div class="tf-ab"><label>Ayat <input id="tf-a1" type="number" min="1" value="1" inputmode="numeric"></label>
+          <label>sampai <input id="tf-a2" type="number" min="1" value="${Math.min(5, SURAH_AYAT[s0 - 1])}" inputmode="numeric"></label></div>
+      </div>
+      <button type="button" class="btn primary gm-go" data-act="tf-go">${icon('mic')} Mulai menghafal</button>`);
+  const fix = () => {
+    const n = SURAH_AYAT[+$('#tf-s', dlg).value - 1];
+    ['#tf-a1', '#tf-a2'].forEach((q) => { const el = $(q, dlg); el.max = n; });
+  };
+  $('#tf-s', dlg).addEventListener('change', () => { fix(); $('#tf-a1', dlg).value = 1; $('#tf-a2', dlg).value = Math.min(5, $('#tf-a2', dlg).max); });
+  fix();
+}
+function tfGo() {
+  const dlg = $('#tf-dlg');
+  if (!dlg) return;
+  const uSel = $('[data-act="tf-unit"].active', dlg);
+  let u;
+  if (!uSel || uSel.dataset.v === 'h') {
+    const p = parseInt($('#tf-p', dlg).value, 10);
+    if (!(p >= 1 && p <= 604)) { toast('Nomor halaman 1–604'); return; }
+    u = { p };
+  } else {
+    const s = +$('#tf-s', dlg).value;
+    const n = SURAH_AYAT[s - 1];
+    let a1 = parseInt($('#tf-a1', dlg).value, 10);
+    let a2 = parseInt($('#tf-a2', dlg).value, 10);
+    if (!(a1 >= 1 && a1 <= n) || !(a2 >= 1 && a2 <= n)) { toast(`Nomor ayat 1–${n}`); return; }
+    if (a1 > a2) [a1, a2] = [a2, a1];
+    u = { s, a1, a2 };
+  }
+  dlg.close();
+  location.hash = `#/tahfidz/${tfKeyOf(u)}`;
+}
+function tfTargetOpen() {
+  const list = mem.get('/surat');
+  const t = state.tahfidz.target || { sc: 'j30', ord: 'mundur', per: 5, unit: 'baris', off: [] };
+  const seg = (act, vals, cur) => `<div class="seg" role="group">${vals.map(([v, l]) => `<button type="button" class="${v === cur ? 'active' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
+  tfDlg('Target hafalan', `
+      <p class="gm-lbl">Yang ingin dihafal</p>
+      <select id="tf-sc" class="tf-sel" aria-label="Cakupan target">
+        <optgroup label="Juz">${Array.from({ length: 30 }, (_, i) => `<option value="j${i + 1}"${t.sc === `j${i + 1}` ? ' selected' : ''}>Juz ${i + 1}</option>`).join('')}</optgroup>
+        <optgroup label="Surah">${Array.from({ length: 114 }, (_, i) => `<option value="s${i + 1}"${t.sc === `s${i + 1}` ? ' selected' : ''}>${i + 1}. ${esc(tfName(i + 1, list))}</option>`).join('')}</optgroup>
+        <option value="all"${t.sc === 'all' ? ' selected' : ''}>Seluruh Al-Qur'an</option>
+      </select>
+      <p class="gm-lbl">Urutan surah</p>
+      ${seg('tf-ord', [['maju', 'Dari awal'], ['mundur', 'Dari surah terakhir']], t.ord)}
+      <p class="hint">"Dari surah terakhir": mis. juz 30 dimulai dari An-Nas, lalu Al-Falaq, dst. Ayat di dalam surah tetap urut.</p>
+      <p class="gm-lbl">Jatah hafalan baru per hari</p>
+      <div class="tf-per"><input id="tf-per" type="number" min="0.5" max="999" step="0.5" value="${t.per}" inputmode="decimal" aria-label="Jumlah per hari">
+        ${seg('tf-tunit', Object.entries(TF_UNITS), t.unit)}</div>
+      <p class="gm-lbl">Hari libur hafalan baru</p>
+      <div class="tq-mat" role="group" aria-label="Hari libur">${HARI.map((d, i) => `<button type="button" class="chip${t.off.includes(i) ? ' on' : ''}" data-act="tf-off" data-d="${i}" aria-pressed="${t.off.includes(i)}" title="${d}">${TF_HARI[i]}</button>`).join('')}</div>
+      <p class="hint">Di hari libur tidak ada hafalan baru; murajaah tetap dijadwalkan.</p>
+      <button type="button" class="btn primary gm-go" data-act="tf-tsave">${icon('check')} Simpan target</button>
+      ${state.tahfidz.target ? '<button type="button" class="btn tf-tdel" data-act="tf-tdel">Hapus target</button>' : ''}`);
+}
+function tfTargetSave() {
+  const dlg = $('#tf-dlg');
+  if (!dlg) return;
+  const sc = $('#tf-sc', dlg).value;
+  const unit = ($('[data-act="tf-tunit"].active', dlg) || {}).dataset;
+  const ord = ($('[data-act="tf-ord"].active', dlg) || {}).dataset;
+  const off = $$('[data-act="tf-off"].on', dlg).map((b) => +b.dataset.d);
+  const t = cleanTahfidz({ target: { sc, unit: unit && unit.v, ord: ord && ord.v, per: parseFloat($('#tf-per', dlg).value), off } }).target;
+  if (!t) { toast('Isi jatah per hari dengan angka lebih dari 0'); return; }
+  if (off.length === 7) { toast('Sisakan minimal satu hari untuk hafalan baru'); return; }
+  state.tahfidz.target = t;
+  saveState();
+  dlg.close();
+  route();
+}
+
+// Beranda: pengingat murajaah & hafalan yang sedang berjalan.
+function tfHomeCardHTML() {
+  const today = rkTodayDn();
+  const due = tfDueList(today);
+  const baru = tfBaruList();
+  if (!due.length && !baru.length && !state.tahfidz.target) return '';
+  const parts = [];
+  if (due.length) parts.push(`<span><b>Murajaah:</b> ${due.length} bagian hari ini</span>`);
+  if (baru.length) parts.push(`<span><b>Sedang dihafal:</b> ${esc(baru.slice(0, 2).map(([k]) => tfLabel(tfParse(k))).join(' · '))}${baru.length > 2 ? ` +${baru.length - 2}` : ''}</span>`);
+  if (!parts.length) {
+    const t = state.tahfidz.target;
+    const doneToday = Object.values(state.tahfidz.items).some((v) => v.done === today);
+    parts.push(`<span><b>Tahfidz:</b> ${tfIsOff(today, t) ? 'hari ini libur hafalan baru' : doneToday ? 'hafalan baru hari ini sudah ada' : 'saatnya hafalan baru hari ini'}</span>`);
+  }
+  return `<a class="pz-card tf-hcard" href="#/belajar/tahfidz">${icon('mic')}<span>${parts.join('')}</span>${icon('chev-right')}</a>`;
+}
+
+// Cadangan
+function cleanTahfidz(t) {
+  const out = { items: {}, target: null, pref: { m: 'lv', lv: 0, pct: 30 } };
+  if (!t || typeof t !== 'object') return out;
+  const int = (x, lo, hi, d) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
+  const DN0 = 10000, DN1 = 200000; // rentang nomor hari yang wajar (1997–2517)
+  for (const [k, v] of Object.entries(t.items && typeof t.items === 'object' ? t.items : {})) {
+    if (!tfParse(k) || !v || typeof v !== 'object') continue;
+    const add = int(v.add, DN0, DN1, 0);
+    if (!add) continue;
+    const last = v.last && typeof v.last === 'object' && int(v.last.dn, DN0, DN1, 0) && TF_RATE[v.last.r] ? { dn: v.last.dn, r: v.last.r } : null;
+    out.items[k] = {
+      add, st: v.st === 'hafal' ? 'hafal' : 'baru', lv: int(v.lv, 0, TF_IV.length, 0), due: int(v.due, DN0, DN1, add),
+      n: int(v.n, 0, 1e6, 0), last, done: int(v.done, 0, DN1, 0),
+      err: Array.isArray(v.err) ? v.err.filter((x) => typeof x === 'string' && /^\d{1,3}:\d{1,3}:\d{1,3}$/.test(x)).slice(0, 300) : [],
+    };
+  }
+  const g = t.target;
+  if (g && typeof g === 'object' && TF_SC_RE.test(g.sc) && TF_UNITS[g.unit] && Number.isFinite(g.per) && g.per > 0 && g.per <= 999) {
+    const off = Array.isArray(g.off) ? [...new Set(g.off.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
+    out.target = {
+      sc: g.sc, ord: g.ord === 'mundur' ? 'mundur' : 'maju', unit: g.unit,
+      per: g.unit === 'hal' ? Math.max(0.5, Math.round(g.per * 2) / 2) : Math.max(1, Math.round(g.per)),
+      off: off.length === 7 ? [] : off,
+    };
+  }
+  const p = t.pref && typeof t.pref === 'object' ? t.pref : {};
+  out.pref = { m: p.m === 'pct' ? 'pct' : 'lv', lv: int(p.lv, 0, 3, 0), pct: Number.isInteger(p.pct) && p.pct >= 0 && p.pct <= 100 && p.pct % 10 === 0 ? p.pct : 30 };
+  return out;
+}
+// Impor: per bagian diambil yang terakhir dinilai; target dari cadangan dipakai bila di sini belum ada.
+function tfMerge(t) {
+  const c = cleanTahfidz(t);
+  const ld = (x) => (x.last ? x.last.dn : x.add);
+  let n = 0;
+  for (const [k, v] of Object.entries(c.items)) {
+    const m = state.tahfidz.items[k];
+    if (!m || ld(v) > ld(m) || (ld(v) === ld(m) && v.n > m.n)) { state.tahfidz.items[k] = v; n++; }
+  }
+  if (!state.tahfidz.target && c.target) state.tahfidz.target = c.target;
+  return n;
 }
 
 /* ---------------- Jadwal shalat & kalender Islam ----------------
@@ -3886,7 +4659,7 @@ function wsGps() {
    kembali tampil. */
 const RK_IDLE = 5 * 60e3; // batas diam
 const RK_PAGE_MS = 20e3; // halaman terhitung dibaca
-const RK_KINDS = [['b', 'Membaca'], ['m', 'Mendengar murottal'], ['t', 'Tes hafalan & tajwid']];
+const RK_KINDS = [['b', 'Membaca'], ['m', 'Mendengar murottal'], ['t', 'Tahfidz, tes & permainan']];
 // Halaman awal tiap juz Mushaf Madinah 604 halaman (cadangan bila data tata letak belum termuat).
 const RK_JUZ_PAGES = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
 const RK_HJ3 = ['Muh', 'Saf', 'RAw', 'RAk', 'JAw', 'JAk', 'Raj', 'Sya', 'Ram', 'Syw', 'Dzq', 'Dzh'];
@@ -3917,7 +4690,7 @@ function rkKindNow() {
   if (document.hidden || Date.now() - rkLastAct > RK_IDLE) return null;
   if (current) return 'b';
   if (pageCur) return pageCur.hafal ? 't' : 'b';
-  if (tq || gm) return 't';
+  if (tq || gm || tfS) return 't';
   return null;
 }
 // Halaman yang sedang tampil (untuk "halaman dibaca"): halaman mushaf, atau halaman ayat teratas di tampilan per ayat.
@@ -5096,7 +5869,7 @@ function openSettings(g) {
       <p class="hint">Setelah tersimpan, teks Arab, Latin &amp; terjemahan bisa dibaca tanpa internet.</p>` : ''}
 
       ${has('data') ? `
-      <p class="hint">Penanda, catatan ayat, tanda waqaf &amp; ibtida', nilai hafalan &amp; tes tajwid, skor permainan, rekap membaca, posisi terakhir dibaca, dan pengaturan tersimpan di perangkat ini. Buat cadangan untuk dipindah ke perangkat lain.</p>
+      <p class="hint">Penanda, catatan ayat, tanda waqaf &amp; ibtida', nilai hafalan &amp; tes tajwid, skor permainan, tahfidz, rekap membaca, posisi terakhir dibaca, dan pengaturan tersimpan di perangkat ini. Buat cadangan untuk dipindah ke perangkat lain.</p>
       <div class="row-btns">
         <button type="button" class="btn" data-act="export">Ekspor cadangan</button>
         <label class="btn">Impor cadangan<input type="file" id="import-file" accept="application/json,.json" hidden></label>
@@ -5198,7 +5971,7 @@ function exportBackup() {
   const payload = {
     app: 'alquranku', version: 1, exportedAt: new Date().toISOString(),
     bookmarks: state.bookmarks, wb: state.wb, notes: state.notes, hafalan: state.hafalan, tajwidTes: state.tajwidTes, lastRead: state.lastRead, readMark: state.readMark, settings: state.settings,
-    rekap: state.rekap, game: state.game,
+    rekap: state.rekap, game: state.game, tahfidz: state.tahfidz,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -5272,6 +6045,7 @@ async function importBackup(e) {
     }
     const rkDays = data.rekap ? rkMerge(data.rekap) : 0;
     if (data.game) gmMerge(data.game);
+    if (data.tahfidz) tfMerge(data.tahfidz);
     if (data.lastRead && (!state.lastRead || (data.lastRead.t || 0) > (state.lastRead.t || 0))) state.lastRead = data.lastRead;
     if (data.readMark && data.readMark.surah && data.readMark.ayat
       && (!state.readMark || (data.readMark.t || 0) > (state.readMark.t || 0))) state.readMark = data.readMark;
@@ -6026,6 +6800,11 @@ document.addEventListener('click', (e) => {
   if (navOpen && !e.target.closest('#nav-sheet')) { closeNavSheet(); return; }
   // Dropdown surah/juz terbuka: ketuk di luarnya hanya menutup dropdown.
   if ($('.dd-menu') && !e.target.closest('.dd-menu, .dd-btn')) { closeDD(); return; }
+  // Tahfidz: ketuk kata → intip (saat menghafal) atau tandai salah (saat mencocokkan).
+  if (tfS && !e.target.closest('#tf-bar')) {
+    const w = e.target.closest('#reader .pw[data-w]');
+    if (w && tfTap(w)) return;
+  }
   // Memilih ayat bacaan terakhir: ketuk kata mana pun dari ayat itu.
   if (readPick && pageCur && !pageCur.hafal && !current) {
     const w = e.target.closest('.frame .pw[data-k]');
@@ -6089,6 +6868,38 @@ document.addEventListener('click', (e) => {
     case 'gm-sus': gmSusunTap(+btn.dataset.i); break;
     case 'gm-sus-hint': gmSusunTap(-1, true); break;
     case 'gm-kstart': gmKilatStart(); break;
+    // Tahfidz
+    case 'tf-m': state.tahfidz.pref.m = btn.dataset.v === 'pct' ? 'pct' : 'lv'; saveState(); tfApply(); tfBar(); break;
+    case 'tf-lv': state.tahfidz.pref.lv = Math.min(3, Math.max(0, +btn.dataset.v || 0)); saveState(); tfApply(); tfBar(); break;
+    case 'tf-rec': tfRecStart(); break;
+    case 'tf-rec-stop': tfRecStop(); break;
+    case 'tf-rec-cancel': tfRecStop(true); break;
+    case 'tf-last': tfPlayLast(); break;
+    case 'tf-cek': tfPhase('cek'); break;
+    case 'tf-back': { const au = $('#tf-audio'); if (au) au.pause(); tfPhase('hafal'); break; }
+    case 'tf-rate': tfRateNow(btn.dataset.r); break;
+    case 'tf-new': tfNewOpen(); break;
+    case 'tf-go': tfGo(); break;
+    case 'tf-target': tfTargetOpen(); break;
+    case 'tf-tsave': tfTargetSave(); break;
+    case 'tf-unit': case 'tf-ord': case 'tf-tunit':
+      $$(`[data-act="${act}"]`, btn.parentElement).forEach((b) => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn); });
+      if (act === 'tf-unit') $$('#tf-dlg .tf-f').forEach((f) => { f.hidden = f.dataset.u !== btn.dataset.v; });
+      break;
+    case 'tf-off': btn.classList.toggle('on'); btn.setAttribute('aria-pressed', btn.classList.contains('on')); break;
+    case 'tf-tdel':
+      if (confirm('Hapus target hafalan? Daftar hafalan dan jadwal murajaah tidak ikut terhapus.')) {
+        state.tahfidz.target = null; saveState(); $('#tf-dlg').close(); route();
+      }
+      break;
+    case 'tf-del': {
+      const k = btn.dataset.k;
+      const u = tfParse(k);
+      if (u && confirm(`Hapus "${tfLabel(u)}" dari daftar hafalan? Jadwal murajaah dan rekaman terakhirnya ikut terhapus.`)) {
+        delete state.tahfidz.items[k]; saveState(); tfRecDo('del', k); route();
+      }
+      break;
+    }
     case 'hl-go': {
       const v = parseInt(($('#hl-page') || {}).value, 10);
       if (v >= 1 && v <= 604) location.hash = `#/hal/${v}`;
