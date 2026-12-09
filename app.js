@@ -20,7 +20,7 @@ if (ROT_IN) document.documentElement.classList.add('rot-in'); // bacaan memenuhi
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v61'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v62'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';

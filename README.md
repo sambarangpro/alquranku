@@ -525,7 +525,10 @@ Lalu buka http://localhost:5510
 - `kota.js`: daftar kabupaten/kota untuk jadwal shalat (dimuat saat memilih lokasi)
 - `sw.js`: service worker (mode offline)
 - Huruf: `hafs.woff2`, `shouba.woff2` (KFGQPC), `dk-madina.woff2` (DigitalKhatt, OFL 1.1), `surah-name-v1.woff2`
-- `manifest.webmanifest`, ikon `icon*.png`/`icon.svg`: supaya bisa dipasang sebagai aplikasi
+- `manifest.webmanifest`, ikon `icon*.png`/`icon.svg`: supaya bisa dipasang sebagai aplikasi.
+  Sejak v62 manifest **tidak mengunci arah layar** (dulu `"orientation": "portrait"`): aplikasi terpasang
+  ikut berputar otomatis mengikuti perangkat bila putar-otomatis perangkat menyala; tombol **Putar**
+  tetap ada sebagai cara manual (mis. saat rotasi perangkat dikunci).
 
 ## Hak cipta
 Copyright © 2026 Sambarang Production — untuk aplikasi ini (kode dan tampilan).
