@@ -107,7 +107,10 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     saat halaman diketuk, hilang lagi saat diketuk ulang atau saat pindah halaman. Selalu tampil
     selama mode tandai aktif. Di atas bilah nama surah · riwayat · juz selalu disisakan ruang setinggi
     bilah alat, jadi saat bilah alat muncul tidak ada yang tertutup.
-  - **Tata bilah alat (v56)**: judul halaman rata kiri di samping tombol kembali; alat di kanan, lalu
+  - **Judul bilah = nama aplikasi (v57)**: di halaman mushaf & tampilan per ayat, judul bilah atas cukup
+    "Al-Qur'anku" — halaman, surah, juz & hizb sudah tampil di bilah surah · riwayat · juz dan di kepala
+    surah. Mode hafalan tetap menulis "Hafalan · Halaman N" sebagai penanda mode.
+  - **Tata bilah alat (v56)**: judul rata kiri di samping tombol kembali; alat di kanan, lalu
     garis pemisah dan Pengaturan. Ikon baru bergaris halus: headphone (Murottal, hijau), mushaf terbuka
     berpita (Batas baca), pena (Waqaf), otak (Hafalan), baris ayat bernomor (Per ayat), slider
     (Pengaturan). Layar lebar (≥ 720px): tiap ikon berlabel pendek; saat 2 halaman berdampingan, isi

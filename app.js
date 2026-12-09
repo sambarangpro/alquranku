@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v56'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v57'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -1412,7 +1412,7 @@ async function renderSurah(n, target, seq) {
   app.innerHTML = `
     <header class="topbar rd-bar">
       <a class="icon-btn" href="${navBack()}" aria-label="Kembali">${icon('back')}</a>
-      <div class="top-title"><h1 id="tt">Surah ${n}</h1><p id="ts"></p></div>
+      <div class="top-title app-name"><h1>Al-Qur'anku</h1></div>
       <nav class="rd-tools" aria-label="Alat baca">
         ${rtBtn('headphones', 'Murottal', 'data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)"')}
         ${rtBtn('page', 'Per halaman', 'data-act="view-page" aria-label="Tampilan halaman mushaf 15 baris" title="Tampilan halaman mushaf (15 baris)"')}
@@ -1473,8 +1473,6 @@ async function renderSurah(n, target, seq) {
   let bedaCount = 0;
   if (beda) d.ayat.forEach((a) => { bedaCount += (beda[`${n}:${a.nomorAyat}`] || []).length; });
   document.title = `${d.namaLatin} — Al-Qur'anku`;
-  $('#tt').textContent = d.namaLatin;
-  $('#ts').textContent = `${d.arti} · ${d.jumlahAyat} ayat`;
 
   // Penanda pembatas di daftar ayat: "Juz N · Hizb M" di awal juz, "Hizb M" di awal hizb kedua tiap juz.
   const juzAt = new Map();
@@ -1775,7 +1773,8 @@ async function renderPage(p, seq, hafal = false, tf = null) {
   } else app.innerHTML = `
     <header class="topbar rd-bar${hafal ? '' : ' auto-hide'}">
       <a class="icon-btn" href="${hafal ? '#/belajar/hafalan' : navBack()}" aria-label="Kembali">${icon('back')}</a>
-      <div class="top-title"><h1 id="tt">${hafal ? 'Hafalan · ' : ''}Halaman ${pLbl}</h1><p id="ts"></p></div>
+      ${hafal ? `<div class="top-title"><h1 id="tt">Hafalan · Halaman ${pLbl}</h1><p id="ts"></p></div>`
+        : `<div class="top-title app-name"><h1>Al-Qur'anku</h1></div>`}
       <nav class="rd-tools" aria-label="Alat baca">
       ${hafal
         ? rtBtn('page', 'Buka halaman', `href="#/hal/${p}" aria-label="Buka halaman ini (keluar dari hafalan)" title="Buka halaman (keluar hafalan)"`)
@@ -1825,7 +1824,7 @@ async function renderPage(p, seq, hafal = false, tf = null) {
   if (hafal && markMode) setMarkMode(false);
   const juzLbl = `Juz ${range(juzs)}, Hizb ${range(hizbs)}`;
   const names = surahsHere.map((s) => (nameOf(s) ? nameOf(s).namaLatin : `Surah ${s}`)).join(' · ');
-  $('#ts').textContent = `${names} · ${juzLbl}`;
+  if ($('#ts')) $('#ts').textContent = `${names} · ${juzLbl}`;
   if (!hafal && !tf) {
     state.lastRead = { surah: first[0], ayat: first[1], namaLatin: nameOf(first[0]) ? nameOf(first[0]).namaLatin : `Surah ${first[0]}`, page: ps[0], t: Date.now() };
     saveState();

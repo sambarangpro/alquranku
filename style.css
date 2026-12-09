@@ -1925,3 +1925,6 @@ body.mr-on .rd-tools .rt[data-act="mr-open"] { background: var(--accent-soft); }
   .rt-more .rt .lbl-l { display: inline; font-size: 14.5px; font-weight: 600; }
   .rt-more .rt:not(.on) .ic { color: var(--muted); }
 }
+
+/* v57: judul bilah bacaan = nama aplikasi */
+.rd-bar .app-name h1 { font-size: 17px; font-weight: 700; color: var(--text); }
