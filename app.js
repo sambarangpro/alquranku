@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v44'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v45'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -190,6 +190,10 @@ const DEFAULT_SETTINGS = {
   mrRep: 1, // ulang tiap ayat
   mrGap: 0, // jeda sesudah tiap ayat (MR_GAPS)
   mrFollow: true, // sorot ayat yang dibaca & ikut pindah halaman
+  // Jadwal shalat & kalender (falak.js)
+  wsMetode: 'kemenag', // metode jadwal shalat: 'kemenag' | 's18' | 'uqura'
+  lokasi: null, // { nama, prov, lat, lon, tz, elev?, tw?, gps? } — hanya disimpan di perangkat
+  hjAdj: {}, // koreksi awal bulan Hijriah mengikuti rukyat/sidang isbat: { "1448-7": -1 | 1 }
 };
 
 function loadState() {
@@ -209,6 +213,9 @@ function loadState() {
   if (!MR_REPS.includes(settings.mrRep)) settings.mrRep = 1;
   if (!MR_GAPS.includes(settings.mrGap)) settings.mrGap = 0;
   settings.mrFollow = settings.mrFollow !== false;
+  if (!['kemenag', 's18', 'uqura'].includes(settings.wsMetode)) settings.wsMetode = 'kemenag';
+  if (!okLokasi(settings.lokasi)) settings.lokasi = null;
+  settings.hjAdj = cleanAdj(settings.hjAdj);
   return {
     settings,
     bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
@@ -276,6 +283,9 @@ const ICONS = {
   headphones: '<path d="M3.5 18v-5.5a8.5 8.5 0 0 1 17 0V18"/><path d="M20.5 19a2 2 0 0 1-2 2H17a1 1 0 0 1-1-1v-4.5a1 1 0 0 1 1-1h3.5zM3.5 19a2 2 0 0 0 2 2H7a1 1 0 0 0 1-1v-4.5a1 1 0 0 0-1-1H3.5z"/>',
   repeat: '<path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/>',
   download: '<path d="M12 3.5v11.5M7 10.5l5 5 5-5"/><path d="M4.5 20.5h15"/>',
+  // Jadwal shalat
+  pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  locate: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>',
 };
 const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -415,6 +425,7 @@ function route() {
     const p = parseInt(parts[1], 10);
     if (p >= 1 && p <= 604) return renderTajwidTes(p, seq);
   }
+  if (parts[0] === 'waktu') return renderWaktu(seq);
   const tab = ['juz', 'penanda', 'hafalan'].includes(parts[0]) ? parts[0] : 'surah';
   renderHome(tab, seq);
 }
@@ -454,6 +465,7 @@ async function renderHome(tab, seq) {
       <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
     </header>
     <main class="wrap">
+      ${wsCardHTML()}
       ${cont}
       <nav class="tabs">
         ${Object.entries(tabs).map(([k, label]) => `
@@ -476,6 +488,7 @@ async function renderHome(tab, seq) {
       </footer>
     </main>`;
   window.scrollTo(0, 0);
+  if ($('#ws-card')) wsStart();
 
   if (tab === 'penanda') return renderBookmarks();
   if (tab === 'hafalan') return renderHafalanHome(seq);
@@ -2362,6 +2375,422 @@ document.addEventListener('keydown', (e) => {
   else if ((e.key === 'Enter' || e.key === ' ') && tq.answered && !e.target.closest('button, a')) { e.preventDefault(); tq.i++; tqShow(); }
 });
 
+/* ---------------- Jadwal shalat & kalender Islam ----------------
+   Hisab di perangkat (falak.js), tanpa internet. Lokasi hanya disimpan di perangkat. */
+const HARI = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const HARI_S = ['Ahad', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const BLN3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const WS_LABEL = { imsak: 'Imsak', subuh: 'Subuh', terbit: 'Terbit', dhuha: 'Dhuha', dzuhur: 'Dzuhur', ashar: 'Ashar', maghrib: 'Maghrib', isya: 'Isya' };
+const WS_EVENTS = ['subuh', 'terbit', 'dzuhur', 'ashar', 'maghrib', 'isya']; // untuk "berikutnya"
+const WS_WAJIB = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+// Catatan bulan (yang ada tuntunannya).
+const HJ_NOTE = {
+  1: 'Bulan haram (QS. At-Taubah: 36). Puasa paling utama sesudah Ramadhan adalah puasa di bulan Allah, Muharram (HR. Muslim).',
+  7: 'Bulan haram (QS. At-Taubah: 36).',
+  8: "Nabi ﷺ paling banyak berpuasa sunnah di bulan Sya'ban (HR. Bukhari & Muslim).",
+  9: 'Bulan puasa wajib.',
+  10: 'Puasa enam hari di bulan Syawal, boleh berurutan atau terpisah (HR. Muslim).',
+  11: 'Bulan haram (QS. At-Taubah: 36).',
+  12: 'Bulan haram (QS. At-Taubah: 36). Sepuluh hari pertama Dzulhijjah adalah hari-hari paling utama untuk beramal shalih (HR. Bukhari).',
+};
+const hasFalak = () => typeof Falak !== 'undefined';
+const tzName = (tz) => ({ 7: 'WIB', 8: 'WITA', 9: 'WIT' }[tz] || `UTC${tz >= 0 ? '+' : ''}${tz}`);
+const pad2 = (n) => String(n).padStart(2, '0');
+const hhmm = (min) => (min === null || min === undefined ? '–' : `${pad2(Math.floor(min / 60) % 24)}:${pad2(Math.floor(min) % 60)}`);
+const gregStr = (y, m, d, short) => {
+  const w = HARI[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return short ? `${w}, ${d} ${BLN3[m - 1]} ${y}` : `${w}, ${d} ${BLN[m - 1]} ${y}`;
+};
+const hijriStr = (h) => `${h.d} ${Falak.BULAN[h.m - 1]} ${h.y} H`;
+const hjAdj = (hy, hm) => state.settings.hjAdj[`${hy}-${hm}`] || 0;
+const wsTz = () => (state.settings.lokasi ? state.settings.lokasi.tz : -new Date().getTimezoneOffset() / 60);
+
+function okLokasi(l) {
+  return !!l && typeof l === 'object' && typeof l.nama === 'string' && Number.isFinite(l.lat) && Number.isFinite(l.lon)
+    && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && Number.isFinite(l.tz) && l.tz >= -12 && l.tz <= 14
+    && (l.elev === undefined || (Number.isFinite(l.elev) && l.elev >= 0 && l.elev <= 5000));
+}
+function cleanAdj(a) {
+  const out = {};
+  if (a && typeof a === 'object') for (const [k, v] of Object.entries(a)) if (/^\d{4}-(?:[1-9]|1[0-2])$/.test(k) && (v === 1 || v === -1)) out[k] = v;
+  return out;
+}
+
+// Waktu sekarang di zona lokasi: tanggal & menit sejak tengah malam.
+function wsNow() {
+  const t = Date.now() + wsTz() * 3600e3;
+  const d = new Date(t);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), min: d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60, sec: d.getUTCSeconds(), dn: Falak.dayNum(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) };
+}
+const wsJCache = new Map();
+// Jadwal shalat satu tanggal (Masehi) di lokasi terpilih, atau null tanpa lokasi.
+function wsJadwal(dn) {
+  const L = state.settings.lokasi;
+  if (!L || !hasFalak()) return null;
+  const [y, m, d] = Falak.ymdOfDayNum(dn);
+  const met = state.settings.wsMetode;
+  const ram = met === 'uqura' && Falak.hijri(y, m, d, hjAdj).m === 9;
+  const key = `${dn}|${L.lat}|${L.lon}|${L.tz}|${L.elev}|${L.tw}|${met}|${ram}`;
+  if (!wsJCache.has(key)) {
+    if (wsJCache.size > 400) wsJCache.clear();
+    wsJCache.set(key, Falak.jadwal(y, m, d, L.lat, L.lon, L.tz, met, { ramadhan: ram, elev: L.elev, tw: !!L.tw }));
+  }
+  return wsJCache.get(key);
+}
+// Keadaan saat ini: tanggal, Hijriah (berganti saat Maghrib), waktu shalat sekarang & berikutnya.
+function wsInfo() {
+  const n = wsNow();
+  const j = wsJadwal(n.dn);
+  let h = Falak.hijri(n.y, n.m, n.d, hjAdj);
+  let malam = false;
+  if (j && j.maghrib !== null && n.min >= j.maghrib) {
+    h = Falak.hijri(...Falak.ymdOfDayNum(n.dn + 1), hjAdj);
+    malam = true;
+  }
+  let cur = null, next = null;
+  if (j) {
+    for (const k of WS_EVENTS) {
+      if (j[k] === null) continue;
+      if (n.min >= j[k]) cur = k;
+      else if (!next) next = { k, at: j[k], dn: n.dn };
+    }
+    if (cur === 'terbit') cur = null; // antara terbit dan Dzuhur: bukan waktu shalat wajib
+    if (!next) { const j2 = wsJadwal(n.dn + 1); if (j2 && j2.subuh !== null) next = { k: 'subuh', at: j2.subuh + 1440, dn: n.dn + 1 }; }
+    if (!cur && n.min < (j.subuh ?? 0)) cur = 'isya'; // lewat tengah malam: masih waktu Isya
+  }
+  const left = next ? Math.max(0, Math.round((next.at - n.min) * 60)) : 0; // detik
+  return { n, j, h, malam, cur, next, left };
+}
+const leftStr = (s, long) => {
+  const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+  if (long) return `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}`;
+  if (hh) return `${hh} jam ${mm} menit lagi`;
+  return mm ? `${mm} menit lagi` : 'kurang dari 1 menit';
+};
+
+/* Kartu di beranda */
+function wsCardHTML() {
+  if (!hasFalak()) return '';
+  const I = wsInfo();
+  const L = state.settings.lokasi;
+  const hj = `${hijriStr(I.h)}${I.malam ? ' <small>(sejak Maghrib)</small>' : ''}`;
+  if (!L) {
+    return `
+      <div class="ws-card ws-none" id="ws-card">
+        <a class="ws-top" href="#/waktu"><span>${gregStr(I.n.y, I.n.m, I.n.d)}</span><b>${hj}</b>${icon('chev-right')}</a>
+        <button type="button" class="btn" data-act="ws-loc">${icon('pin')} Atur lokasi untuk jadwal shalat</button>
+      </div>`;
+  }
+  return `
+    <a class="ws-card" id="ws-card" href="#/waktu" aria-label="Jadwal shalat & kalender Islam">
+      <span class="ws-top"><span>${gregStr(I.n.y, I.n.m, I.n.d)}</span><b>${hj}</b>${icon('chev-right')}</span>
+      ${I.next ? `<span class="ws-next">Menuju <b>${WS_LABEL[I.next.k]}</b> ${hhmm(I.next.at % 1440)} · <span id="ws-left">${leftStr(I.left)}</span></span>` : ''}
+      <span class="ws-row">${WS_WAJIB.map((k) => `
+        <span class="${k === I.cur ? 'cur' : ''}${I.next && k === I.next.k ? ' nx' : ''}"><small>${WS_LABEL[k]}</small><b>${hhmm(I.j[k])}</b></span>`).join('')}
+      </span>
+      <span class="ws-loc">${icon('pin')} ${esc(L.nama)} · ${tzName(L.tz)}</span>
+    </a>`;
+}
+
+/* Halaman jadwal & kalender */
+let wsCal = null; // { hy, hm } bulan Hijriah yang tampil
+let wsSel = null; // dayNum tanggal terpilih di kalender
+function renderWaktu(seq) {
+  document.title = "Jadwal Shalat & Kalender — Al-Qur'anku";
+  if (!hasFalak()) { app.innerHTML = errorBox('Modul hisab belum termuat.'); return; }
+  const L = state.settings.lokasi;
+  const I = wsInfo();
+  wsCal = { hy: I.h.y, hm: I.h.m };
+  wsSel = null;
+  app.innerHTML = `
+    <header class="topbar">
+      <a class="icon-btn" href="#/" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1>Jadwal Shalat &amp; Kalender</h1><p>${L ? esc(L.nama) : 'Lokasi belum diatur'}</p></div>
+      <button class="icon-btn" data-act="ws-loc" aria-label="Ganti lokasi">${icon('pin')}</button>
+    </header>
+    <main class="wrap ws-page" id="ws-page">
+      <section class="ws-today" id="ws-today">${wsTodayHTML(I)}</section>
+      <section class="ws-cal" id="ws-cal">${wsCalHTML(I)}</section>
+      <footer class="app-foot"><p>${COPYRIGHT}</p></footer>
+    </main>`;
+  window.scrollTo(0, 0);
+  wsStart();
+}
+
+function wsTodayHTML(I) {
+  const L = state.settings.lokasi;
+  const met = Falak.METODE[state.settings.wsMetode];
+  const head = `
+    <div class="ws-clock"><b id="ws-clock">${hhmm(I.n.min)}<small>:${pad2(I.n.sec)}</small></b> <span>${tzName(wsTz())}</span></div>
+    <p class="ws-dates">${gregStr(I.n.y, I.n.m, I.n.d)}<br><b>${hijriStr(I.h)}</b>${I.malam ? ' <small>(tanggal baru sejak Maghrib)</small>' : ''}</p>`;
+  if (!L) {
+    return `${head}
+      <div class="empty"><p>Atur lokasi untuk melihat jadwal shalat.</p>
+        <button type="button" class="btn primary" data-act="ws-loc">${icon('pin')} Atur lokasi</button></div>`;
+  }
+  const todayH = Falak.hijri(I.n.y, I.n.m, I.n.d, hjAdj);
+  const keys = (todayH.m === 9 ? ['imsak'] : []).concat(['subuh', 'terbit', 'dhuha', 'dzuhur', 'ashar', 'maghrib', 'isya']);
+  const nextToday = I.next && I.next.dn === I.n.dn ? I.next.k : null;
+  return `${head}
+    ${I.next ? `<p class="ws-nextbig">${WS_LABEL[I.next.k]}${I.next.dn !== I.n.dn ? ' (besok)' : ''} dalam <b id="ws-left">${leftStr(I.left, true)}</b></p>` : ''}
+    <div class="ws-list">${keys.map((k) => `
+      <div class="ws-it${k === I.cur ? ' cur' : ''}${k === nextToday ? ' nx' : ''}${WS_WAJIB.includes(k) ? '' : ' minor'}">
+        <span>${WS_LABEL[k]}${k === I.cur ? ' <small>sekarang</small>' : ''}</span><b>${hhmm(I.j[k])}</b></div>`).join('')}
+    </div>
+    ${todayH.m === 9 ? '<p class="hint">Imsak: batas kehati-hatian 10 menit sebelum Subuh. Makan sahur tetap boleh sampai azan Subuh.</p>' : ''}
+    <label class="field ws-met"><span>Metode hitung</span>
+      <select id="ws-metode">${Object.entries(Falak.METODE).map(([k, v]) => `<option value="${k}" ${k === state.settings.wsMetode ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>
+    <p class="hint">${esc(met.ket)}. Ashar: bayangan 1× tinggi benda. ${L.gps ? 'Lokasi dari GPS perangkat.' : `${esc(L.nama)}${L.prov ? `, ${esc(L.prov)}` : ''}.`}</p>
+    <details class="ws-month"><summary>Jadwal sebulan (${BLN[I.n.m - 1]} ${I.n.y})</summary>${wsMonthTable(I.n.y, I.n.m, I.n.dn)}</details>`;
+}
+
+function wsMonthTable(y, m, todayDn) {
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cols = ['subuh', 'terbit', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+  let rows = '';
+  for (let d = 1; d <= days; d++) {
+    const dn = Falak.dayNum(y, m, d);
+    const j = wsJadwal(dn);
+    rows += `<tr${dn === todayDn ? ' class="today"' : ''}><th>${d} <small>${HARI_S[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}</small></th>${cols.map((k) => `<td>${hhmm(j[k])}</td>`).join('')}</tr>`;
+  }
+  return `<div class="ws-tbl-wrap"><table class="ws-tbl"><thead><tr><th>Tgl</th>${cols.map((k) => `<th>${WS_LABEL[k]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// Tanda hari (puasa sunnah, hari raya, larangan puasa). dow: 0 = Ahad.
+function hjTags(h, dow) {
+  const { m, d } = h;
+  if (m === 10 && d === 1) return [['raya', 'Idul Fitri — dilarang berpuasa']];
+  if (m === 12 && d === 10) return [['raya', 'Idul Adha — dilarang berpuasa']];
+  if (m === 12 && d >= 11 && d <= 13) return [['larang', `Hari Tasyriq (${d} Dzulhijjah) — dilarang berpuasa`]];
+  if (m === 9) return [['wajib', `Puasa Ramadhan hari ke-${d}`]];
+  const t = [];
+  if (m === 12 && d === 9) t.push(['sunnah', 'Puasa Arafah']);
+  if (m === 1 && d === 9) t.push(['sunnah', "Puasa Tasu'a"]);
+  if (m === 1 && d === 10) t.push(['sunnah', 'Puasa Asyura']);
+  if (m === 10 && d >= 2 && d <= 7) t.push(['sunnah', 'Puasa enam hari Syawal (boleh juga di hari lain bulan Syawal)']);
+  if (d >= 13 && d <= 15) t.push(['sunnah', 'Puasa ayyamul bidh (tanggal 13, 14, 15)']);
+  if (dow === 1) t.push(['sunnah', 'Puasa Senin']);
+  if (dow === 4) t.push(['sunnah', 'Puasa Kamis']);
+  return t;
+}
+
+function wsCalHTML(I) {
+  if (!wsCal) wsCal = { hy: I.h.y, hm: I.h.m };
+  const { hy, hm } = wsCal;
+  const info = Falak.monthInfo(hy, hm, hjAdj);
+  const first = Falak.ymdOfDayNum(info.start);
+  const last = Falak.ymdOfDayNum(info.start + info.len - 1);
+  const haram = [1, 7, 11, 12].includes(hm);
+  const lead = new Date(Date.UTC(...[first[0], first[1] - 1, first[2]])).getUTCDay();
+  if (wsSel === null || wsSel < info.start || wsSel >= info.start + info.len) {
+    wsSel = I.n.dn >= info.start && I.n.dn < info.start + info.len ? I.n.dn : info.start;
+  }
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<span class="ws-d empty"></span>';
+  for (let i = 0; i < info.len; i++) {
+    const dn = info.start + i;
+    const [y, m, d] = Falak.ymdOfDayNum(dn);
+    const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const tags = hjTags({ m: hm, d: i + 1 }, dow);
+    const kinds = [...new Set(tags.map((t) => t[0]))];
+    cells += `<button type="button" class="ws-d${dn === I.n.dn ? ' today' : ''}${dn === wsSel ? ' sel' : ''}${kinds.map((k) => ' k-' + k).join('')}${dow === 5 ? ' jum' : ''}" data-act="ws-day" data-dn="${dn}" aria-label="${i + 1} ${Falak.BULAN[hm - 1]}, ${gregStr(y, m, d)}">
+      <b>${i + 1}</b><small>${d === 1 || i === 0 ? `${d} ${BLN3[m - 1]}` : d}</small>${kinds.length ? `<i>${kinds.map((k) => `<em class="dot-${k}"></em>`).join('')}</i>` : ''}</button>`;
+  }
+  // Rincian tanggal terpilih
+  const [sy, sm, sd] = Falak.ymdOfDayNum(wsSel);
+  const sh = Falak.hijri(sy, sm, sd, hjAdj);
+  const stags = hjTags(sh, new Date(Date.UTC(sy, sm - 1, sd)).getUTCDay());
+  const sj = wsJadwal(wsSel);
+  const adj = hjAdj(hy, hm);
+  const rawStart = Falak.ymdOfDayNum(info.start - adj);
+  return `
+    <div class="ws-cal-head">
+      <button type="button" class="icon-btn" data-act="ws-cal-prev" aria-label="Bulan sebelumnya">${icon('chev-left')}</button>
+      <div><h2>${Falak.BULAN[hm - 1]} ${hy} H${haram ? ' <span class="ws-haram">Bulan haram</span>' : ''}</h2>
+        <p>${first[2]} ${BLN3[first[1] - 1]}${first[0] !== last[0] ? ` ${first[0]}` : ''} – ${last[2]} ${BLN3[last[1] - 1]} ${last[0]} · ${info.len} hari</p></div>
+      <button type="button" class="icon-btn" data-act="ws-cal-next" aria-label="Bulan berikutnya">${icon('chev-right')}</button>
+    </div>
+    ${HJ_NOTE[hm] ? `<p class="ws-note">${esc(HJ_NOTE[hm])}</p>` : ''}
+    <div class="ws-grid">${HARI_S.map((h) => `<span class="ws-wd">${h}</span>`).join('')}${cells}</div>
+    <div class="ws-detail">
+      <p><b>${sh.d} ${Falak.BULAN[sh.m - 1]} ${sh.y} H</b> · ${gregStr(sy, sm, sd)}</p>
+      ${stags.length ? `<ul>${stags.map(([k, t]) => `<li class="tg-${k}">${esc(t)}</li>`).join('')}</ul>` : '<p class="hint">Tidak ada puasa khusus pada tanggal ini.</p>'}
+      ${sj ? `<p class="hint">${WS_WAJIB.map((k) => `${WS_LABEL[k]} ${hhmm(sj[k])}`).join(' · ')}</p>` : ''}
+      <p class="hint">Tanggal Hijriah dimulai saat Maghrib pada malam sebelumnya.</p>
+    </div>
+    <div class="ws-legend"><span><em class="dot-sunnah"></em>Puasa sunnah</span><span><em class="dot-wajib"></em>Puasa Ramadhan</span><span><em class="dot-raya"></em>Hari raya</span><span><em class="dot-larang"></em>Dilarang puasa</span></div>
+    ${I.n.dn < info.start || I.n.dn >= info.start + info.len ? '<button type="button" class="btn ghost" data-act="ws-cal-today">Kembali ke bulan ini</button>' : ''}
+    <div class="ws-adj">
+      <p class="hint">Awal ${Falak.BULAN[hm - 1]} menurut hisab: <b>${gregStr(...rawStart)}</b> (kriteria MABIMS: tinggi hilal ≥ 3°, elongasi ≥ 6,4°).
+        ${adj ? `Digeser ${adj > 0 ? '+1' : '−1'} hari menjadi <b>${gregStr(...first)}</b>.` : ''}
+        Bila hasil rukyat/sidang isbat berbeda, geser awal bulan ini:</p>
+      <div class="seg" role="group" aria-label="Koreksi awal bulan">
+        <button type="button" class="${adj === -1 ? 'active' : ''}" data-act="ws-adj" data-v="-1">−1 hari</button>
+        <button type="button" class="${adj === 0 ? 'active' : ''}" data-act="ws-adj" data-v="0">Sesuai hisab</button>
+        <button type="button" class="${adj === 1 ? 'active' : ''}" data-act="ws-adj" data-v="1">+1 hari</button>
+      </div>
+    </div>`;
+}
+
+// Detak: perbarui jam & hitung mundur; gambar ulang saat waktu shalat/tanggal berganti.
+let wsTimer = null, wsSig = '';
+function wsStart() {
+  wsSig = '';
+  clearInterval(wsTimer);
+  wsTick();
+  wsTimer = setInterval(wsTick, 1000);
+}
+function wsTick() {
+  const card = $('#ws-card'), page = $('#ws-page');
+  if (!card && !page) { clearInterval(wsTimer); wsTimer = null; return; }
+  const I = wsInfo();
+  const sig = `${I.n.dn}|${I.malam}|${I.cur}|${I.next && I.next.k}|${I.h.d}|${state.settings.wsMetode}|${JSON.stringify(state.settings.lokasi)}`;
+  if (wsSig && sig !== wsSig) { wsSig = sig; wsRefresh(); return; }
+  wsSig = sig;
+  const lf = $('#ws-left');
+  if (lf) lf.textContent = leftStr(I.left, !!page);
+  const ck = $('#ws-clock');
+  if (ck) ck.innerHTML = `${hhmm(I.n.min)}<small>:${pad2(I.n.sec)}</small>`;
+}
+// Gambar ulang bagian jadwal (kartu beranda atau halaman jadwal) tanpa memuat ulang halaman.
+function wsRefresh() {
+  wsJCache.clear();
+  const card = $('#ws-card');
+  if (card) { card.outerHTML = wsCardHTML(); wsStart(); return; }
+  const page = $('#ws-page');
+  if (page) {
+    const I = wsInfo();
+    const open = $('.ws-month', page) && $('.ws-month', page).open;
+    $('#ws-today').innerHTML = wsTodayHTML(I);
+    if (open && $('.ws-month', page)) $('.ws-month', page).open = true;
+    $('#ws-cal').innerHTML = wsCalHTML(I);
+    const tp = $('.topbar .top-title p');
+    if (tp) tp.textContent = state.settings.lokasi ? state.settings.lokasi.nama : 'Lokasi belum diatur';
+    wsSig = '';
+    if (!wsTimer) wsStart();
+  }
+}
+function wsCalMove(delta) {
+  let { hy, hm } = wsCal;
+  hm += delta;
+  if (hm < 1) { hm = 12; hy--; } else if (hm > 12) { hm = 1; hy++; }
+  wsCal = { hy, hm };
+  wsSel = null;
+  $('#ws-cal').innerHTML = wsCalHTML(wsInfo());
+}
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'ws-metode') return;
+  if (!Falak.METODE[e.target.value]) return;
+  state.settings.wsMetode = e.target.value;
+  saveState();
+  wsRefresh();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && wsTimer) { wsSig = ''; wsTick(); } });
+
+/* Pilih lokasi: GPS atau daftar kabupaten/kota */
+let kotaLoad = null;
+function loadKota() {
+  if (window.KOTA) return Promise.resolve(window.KOTA);
+  if (!kotaLoad) {
+    kotaLoad = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = `kota.js?v=${APP_VERSION.slice(1)}`;
+      s.onload = () => (window.KOTA ? res(window.KOTA) : rej(new Error('kosong')));
+      s.onerror = () => { kotaLoad = null; rej(new Error('gagal')); };
+      document.head.appendChild(s);
+    });
+  }
+  return kotaLoad;
+}
+function wsLocOpen() {
+  let dlg = $('#ws-dlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'ws-dlg';
+    dlg.setAttribute('aria-label', 'Lokasi jadwal shalat');
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
+  const L = state.settings.lokasi;
+  dlg.innerHTML = `
+    <form method="dialog" class="sheet">
+      <div class="sheet-head"><h2>Lokasi jadwal shalat</h2>
+        <button class="icon-btn" value="close" aria-label="Tutup">${icon('close')}</button></div>
+      ${L ? `<p class="hint">Sekarang: <b>${esc(L.nama)}</b>${L.prov ? `, ${esc(L.prov)}` : ''} · ${tzName(L.tz)}</p>` : ''}
+      <button type="button" class="btn primary ws-gps" data-act="ws-gps">${icon('locate')} Pakai lokasi saya (GPS)</button>
+      <p class="hint" id="ws-gps-msg"></p>
+      <label class="search">${icon('search')}
+        <input id="ws-q" type="search" placeholder="Cari kabupaten/kota atau provinsi" autocomplete="off" aria-label="Cari kabupaten/kota"></label>
+      <div class="list ws-kota" id="ws-kota"><div class="loading">Memuat daftar kota…</div></div>
+      <p class="hint">Lokasi hanya disimpan di perangkat ini. Jadwal dihitung di perangkat, tanpa internet.</p>
+    </form>`;
+  dlg.showModal();
+  const q = $('#ws-q', dlg);
+  loadKota().then((K) => {
+    const draw = () => {
+      const qn = norm(q.value);
+      const hit = [];
+      for (let i = 0; i < K.length && hit.length < 80; i++) {
+        if (!qn || norm(K[i][0]).includes(qn) || norm(K[i][1]).includes(qn) || norm(K[i][0].replace(/^(Kab\.|Kota) /, '')).startsWith(qn)) hit.push(i);
+      }
+      $('#ws-kota', dlg).innerHTML = hit.length ? hit.map((i) => `
+        <button type="button" class="row" data-act="ws-pick" data-i="${i}">
+          <span class="row-main"><strong>${esc(K[i][0])}</strong><small>${esc(K[i][1])} · ${tzName(K[i][4])}</small></span></button>`).join('')
+        + (qn ? '' : '<p class="hint ws-more">Ketik nama untuk mencari 500+ kabupaten/kota lainnya.</p>')
+        : '<div class="empty"><p>Tidak ditemukan.</p></div>';
+    };
+    draw();
+    q.addEventListener('input', draw);
+  }).catch(() => { $('#ws-kota', dlg).innerHTML = '<div class="empty"><p>Daftar kota belum bisa dimuat. Periksa koneksi internet.</p></div>'; });
+}
+function wsSetLokasi(L) {
+  state.settings.lokasi = L;
+  saveState();
+  const d = $('#ws-dlg');
+  if (d && d.open) d.close();
+  toast(`Lokasi: ${L.nama}`);
+  const sd = $('#settings');
+  if (sd && sd.open) openSettings();
+  if ($('#ws-card') || $('#ws-page')) wsRefresh();
+}
+function wsPick(i) {
+  const k = window.KOTA && window.KOTA[i];
+  if (!k) return;
+  wsSetLokasi({ nama: k[0], prov: k[1], lat: k[2], lon: k[3], tz: k[4], elev: k[5], ...(k[6] === 1 ? { tw: true } : {}) });
+}
+function wsGps() {
+  const msg = $('#ws-gps-msg');
+  if (!navigator.geolocation) { if (msg) msg.textContent = 'Perangkat ini tidak mendukung GPS. Pilih kota dari daftar.'; return; }
+  if (msg) msg.textContent = 'Mencari lokasi…';
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const lat = +pos.coords.latitude.toFixed(3), lon = +pos.coords.longitude.toFixed(3);
+    let near = null;
+    try {
+      const K = await loadKota();
+      let best = Infinity;
+      for (const k of K) {
+        const dl = (k[2] - lat) * 111, dx = (k[3] - lon) * 111 * Math.cos(lat * Math.PI / 180);
+        const dist = Math.hypot(dl, dx);
+        if (dist < best) { best = dist; near = { k, dist }; }
+      }
+    } catch (e) { /* tanpa daftar kota */ }
+    const inID = near && near.dist < 150;
+    wsSetLokasi({
+      nama: inID ? `Lokasi saya (dekat ${near.k[0]})` : 'Lokasi saya',
+      prov: inID ? near.k[1] : '',
+      lat, lon, gps: true,
+      tz: inID ? near.k[4] : -new Date().getTimezoneOffset() / 60,
+      ...(near && near.dist < 30 ? { elev: near.k[5], ...(near.k[6] === 1 ? { tw: true } : {}) } : {}),
+    });
+  }, (err) => {
+    const m = $('#ws-gps-msg');
+    if (!m) return;
+    m.textContent = err.code === 1 ? 'Izin lokasi tidak diberikan. Pilih kota dari daftar di bawah.'
+      : 'Lokasi belum didapat. Coba lagi, atau pilih kota dari daftar.';
+  }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
+}
+
 function switchView(view) {
   state.settings.view = view;
   saveState();
@@ -3077,6 +3506,15 @@ function openSettings() {
       <label class="field"><span>Tema</span>
         <select name="theme">${opt({ auto: 'Ikuti perangkat', light: 'Terang', dark: 'Gelap' }, s.theme)}</select></label>
 
+      ${hasFalak() ? `<h3>Jadwal shalat</h3>
+      <p class="hint">Lokasi: ${s.lokasi ? `<b>${esc(s.lokasi.nama)}</b>` : 'belum diatur'}. Disimpan di perangkat ini saja.</p>
+      <div class="row-btns">
+        <button type="button" class="btn" data-act="ws-loc">${icon('pin')} ${s.lokasi ? 'Ganti lokasi' : 'Atur lokasi'}</button>
+        <a class="btn" href="#/waktu" data-act="ws-go">Jadwal &amp; kalender</a>
+      </div>
+      <label class="field"><span>Metode hitung jadwal shalat</span>
+        <select name="wsMetode">${opt(Object.fromEntries(Object.entries(Falak.METODE).map(([k, v]) => [k, v.label])), s.wsMetode)}</select></label>` : ''}
+
       <h3>Murottal</h3>
       <p class="hint">Qari Hafs: ${esc(QARI[s.mrHafs].name)} · qari Syu'bah: ${esc(QARI[s.mrSyubah].name)}. Putar lewat tombol headphone di bilah alat, tombol putar di tiap ayat, atau tahan ayat di halaman mushaf → "Putar murottal dari ayat ini".</p>
       <button type="button" class="btn" data-act="mr-panel">${icon('headphones')} Qari, kecepatan, ulang ayat &amp; simpan audio</button>
@@ -3121,6 +3559,7 @@ function openSettings() {
     if ((t.name === 'riwayah' || t.name === 'showPanduan' || t.name === 'tajwid') && (current || pageCur)) route();
     if (t.name === 'pageSpread' && pageCur) route();
     if (t.name === 'shFrame') centerShNames();
+    if (t.name === 'wsMetode') wsRefresh();
     if (t.name === 'view' && (current || pageCur)) { dlg.close(); switchView(t.value); }
   });
   $('#import-file', dlg).addEventListener('change', importBackup);
@@ -4247,6 +4686,23 @@ document.addEventListener('click', (e) => {
     case 'mr-del': mrDelete(btn.dataset.k); break;
     case 'mr-del-all': mrDeleteAll(); break;
     case 'export': exportBackup(); break;
+    // Jadwal shalat & kalender
+    case 'ws-loc': { const sd = $('#settings'); if (sd && sd.open) sd.close(); wsLocOpen(); break; }
+    case 'ws-gps': wsGps(); break;
+    case 'ws-pick': wsPick(+btn.dataset.i); break;
+    case 'ws-go': { const sd = $('#settings'); if (sd && sd.open) sd.close(); break; }
+    case 'ws-cal-prev': wsCalMove(-1); break;
+    case 'ws-cal-next': wsCalMove(1); break;
+    case 'ws-cal-today': wsCal = null; wsSel = null; wsRefresh(); break;
+    case 'ws-day': wsSel = +btn.dataset.dn; $('#ws-cal').innerHTML = wsCalHTML(wsInfo()); break;
+    case 'ws-adj': {
+      const v = +btn.dataset.v;
+      const key = `${wsCal.hy}-${wsCal.hm}`;
+      if (v === 1 || v === -1) state.settings.hjAdj[key] = v; else delete state.settings.hjAdj[key];
+      saveState();
+      wsRefresh();
+      break;
+    }
     default: break;
   }
 });

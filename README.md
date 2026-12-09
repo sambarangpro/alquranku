@@ -214,6 +214,26 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Simpan offline per surah** (panel murottal): disimpan di cache `alquranku-audio`, daftar di
     `localStorage['alquranku:audio']`; bisa dihapus per surah atau semua. Surah yang tersimpan diputar dari
     perangkat tanpa internet.
+- **Jadwal shalat & kalender Islam** (kartu di atas beranda → `#/waktu`). Semua dihitung di perangkat
+  (`falak.js`), tanpa internet. Lokasi hanya disimpan di perangkat (`settings.lokasi`).
+  - **Kartu beranda**: tanggal Masehi & Hijriah, waktu shalat berikutnya dengan hitung mundur, dan 5 waktu
+    shalat hari ini. Tanggal Hijriah berganti saat Maghrib.
+  - **Lokasi**: tombol "Pakai lokasi saya (GPS)", atau pilih dari daftar kabupaten/kota (`kota.js`).
+  - **Metode** (Pengaturan atau halaman jadwal):
+    - Kemenag RI (bawaan): Subuh 20°, Isya 18°, ihtiyath 2 menit;
+    - Subuh 18°;
+    - Umm al-Qura: Subuh 18,5°, Isya 90 menit sesudah Maghrib (120 menit di bulan Ramadhan).
+    - Ashar memakai bayangan 1× tinggi benda.
+  - **Halaman jadwal**: jam, hitung mundur, Imsak (hanya di bulan Ramadhan), Subuh, Terbit, Dhuha, Dzuhur,
+    Ashar, Maghrib, Isya, dan tabel jadwal sebulan.
+  - **Kalender Hijriah** per bulan:
+    - puasa sunnah: Senin & Kamis, ayyamul bidh 13–15, Arafah, Tasu'a & Asyura, enam hari Syawal;
+    - Puasa Ramadhan, Idul Fitri, Idul Adha, dan hari tasyriq (dilarang puasa);
+    - tanda bulan haram dan catatan bulan yang ada tuntunannya.
+    - Perayaan yang tidak ada tuntunannya tidak dicantumkan.
+  - **Awal bulan**: kriteria MABIMS saat matahari terbenam (tinggi hilal ≥ 3°, elongasi ≥ 6,4°), diperiksa
+    di 12 titik ujung barat & selatan Indonesia. Bila hasil rukyat/sidang isbat berbeda, awal tiap bulan bisa
+    digeser −1/+1 hari (`settings.hjAdj`).
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - Simpan semua surah ke perangkat untuk dibaca offline
 - Ekspor/impor cadangan penanda, catatan ayat, dan tanda waqaf/ibtida' (JSON)
@@ -279,6 +299,27 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   rub' ke-8 = awal juz, dan semua posisi ۞ di teks Hafs & Syu'bah cocok. Tulisan tanda tepinya dicocokkan
   dengan gambar halaman Mushaf Madinah (hal. 5, 7, 9, 11, 77, 121, 151, 264, 312, 566, 582, 600).
 
+- **Hisab** (`falak.js`, tanpa pustaka luar):
+  - **Rumus**: matahari Meeus bab 25 dan bulan Meeus bab 47. Contoh di buku Meeus cocok sampai
+    0,0003°, dan waktu ijtimak 2024–2026 meleset kurang dari 1,5 menit.
+  - **Jadwal metode Kemenag**: Dzuhur ditambah 3 menit, dan terbit/Maghrib memperhitungkan ketinggian
+    tempat. Kedua penyesuaian ini dicocokkan dengan jadwal Kemenag (myQuran API) yang diambil Desember 2026.
+  - **Hilal**: tinggi dihitung toposentrik + refraksi, elongasi geosentrik. Untuk Banda Aceh 28 Feb 2025
+    hasilnya 4,68° & 6,40°, sedangkan data Kemenag Aceh 4,67° & 6,4°.
+  - **Awal bulan**: hasil hisab sama dengan 19 tanggal resmi Indonesia (sidang isbat & kalender Kemenag)
+    dari Ramadhan 1444 sampai Rajab 1448, termasuk 1 Ramadhan 1446 = 1 Mar 2025, 1 Syawal 1447 =
+    21 Mar 2026, dan 1 Rajab 1448 = 10 Des 2026.
+- **Daftar kabupaten/kota** (`kota.js`): nama & provinsi mengikuti daftar lokasi jadwal shalat Kemenag.
+  - Koordinat dari [GeoNames](https://www.geonames.org) (CC BY 4.0), yaitu ibu kota kabupaten/kota.
+  - Setiap kota dicek terhadap jadwal Kemenag-nya sendiri. Yang meleset ≥ 2 menit dicocokkan ulang
+    koordinatnya.
+  - Ketinggian efektif tiap kota dicocokkan dari waktu terbit & Maghrib Kemenag.
+  - Untuk 8 kabupaten (kebanyakan di pegunungan Papua), jadwal Kemenag juga memperhitungkan ketinggian
+    pada Subuh & Isya; kota.js menandainya.
+  - Hasil pengecekan terhadap jadwal Kemenag Desember 2026 (517 lokasi × 31 hari × 8 waktu = 128.216 waktu):
+    91,4% sama persis, 8,6% selisih 1 menit, 0,06% selisih 2 menit.
+  - Zona waktu (WIB/WITA/WIT) ditentukan menurut provinsi.
+
 ## Menjalankan di komputer
 ```powershell
 python -m http.server 5510 --directory .
@@ -290,6 +331,8 @@ Lalu buka http://localhost:5510
 - `style.css`: tampilan
 - `app.js`: logika (router, data, penanda, pengaturan, offline)
 - `tajwid.js`: mesin penanda tajwid (`Tajwid.analyze`, `Tajwid.list`), dipakai `app.js`
+- `falak.js`: hisab jadwal shalat & kalender Hijriah (`Falak.jadwal`, `Falak.hijri`, `Falak.monthInfo`)
+- `kota.js`: daftar kabupaten/kota untuk jadwal shalat (dimuat saat memilih lokasi)
 - `sw.js`: service worker (mode offline)
 - `manifest.webmanifest`, ikon `icon*.png`/`icon.svg`: supaya bisa dipasang sebagai aplikasi
 
