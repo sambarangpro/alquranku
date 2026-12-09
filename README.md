@@ -215,8 +215,15 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   ayat ini". Bilah pemutar di bawah layar (sebelumnya/putar/berikutnya, panel, tutup); kontrol juga muncul
   di layar kunci HP (Media Session). Qari mengikuti riwayat yang sedang tampil, dan saat saklar riwayat
   diganti bacaan pindah ke riwayat itu di ayat yang sama.
-  - **Hafs** (per ayat): Ali al-Hudhaifi (bawaan), Mishary al-Afasy, Mahmoud Khalil al-Husary, Muhammad
-    Siddiq al-Minshawi. Basmalah diputar sebelum ayat 1 (kecuali Al-Fatihah dan At-Taubah).
+  - **Hafs**, dikelompokkan di pilihan qari (v54 menambah imam Masjidil Haram & Masjid Nabawi):
+    - *Imam Masjidil Haram*: Abdurrahman as-Sudais, Maher al-Muaiqly, Yasser ad-Dosari, Bandar Baleela,
+      Abdullah al-Juhany, Saud ash-Shuraim, Ali Jaber;
+    - *Imam Masjid Nabawi*: Ali al-Hudhaifi (bawaan), Salah al-Budair, Abdulmohsen al-Qasim, Muhammad Ayyub;
+    - *Qari lain*: Mishary al-Afasy, Mahmoud Khalil al-Husary, Muhammad Siddiq al-Minshawi.
+
+    Semua per ayat (everyayah.com), kecuali Bandar Baleela: per surah dari mp3quran.net dengan data waktu per
+    ayat, jadi sorot ayat, ulang ayat, dan ulang rentang tetap bisa. Basmalah qari per ayat diputar sebelum
+    ayat 1 (kecuali Al-Fatihah dan At-Taubah).
   - **Syu'bah** (per surah): Ali al-Hudhaifi (bawaan, dengan data waktu per ayat), Ahmad Deeban, dan Saber
     Abdulhakam (mujawwad). Dua qari terakhir belum punya data waktu, jadi diputar seluruh surah tanpa sorot
     dan tanpa ulang ayat.
@@ -402,9 +409,14 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 - **Audio murottal**: Hafs dari [everyayah.com](https://everyayah.com) (satu berkas per ayat, 128 kbps), Syu'bah
   dari [mp3quran.net](https://mp3quran.net) (satu berkas per surah). Batas ayat Syu'bah Ali al-Hudhaifi dari API
   `ayat_timing` mp3quran (read 305), dicocokkan dengan jeda bacaan di audionya (surah 18, 36, 67) dan lengkap
-  untuk 114 surah. Data waktu Hafs dari mp3quran tidak dipakai karena tidak tepat (ada yang tanpa ayat terakhir,
-  label Al-Fatihah bergeser, At-Taubah Al-Minshawi meleset ±8 detik mulai ayat 92); karena itu Hafs memakai
-  berkas per ayat.
+  untuk 114 surah. Data waktu Hafs dari mp3quran umumnya tidak dipakai karena tidak tepat (ada yang tanpa ayat
+  terakhir, label Al-Fatihah bergeser, At-Taubah Al-Minshawi meleset ±8 detik mulai ayat 92); karena itu Hafs
+  memakai berkas per ayat. Pengecualian (v54): Bandar Baleela (tidak ada di everyayah) memakai berkas per surah
+  mp3quran + data waktu read 217. Data waktunya lengkap & berurutan untuk 114 surah, dan batas ayatnya jatuh di
+  jeda bacaan pada audio: 1 (5/6), 36 (77/82), 67 (27/29), 112 (3/3), 114 (5/5), 18 (108/109), 26 (223/226),
+  55 (77/77), 9 (126/128, paruh akhir 100% — tidak melenceng). Sebagai pembanding, batas yang sengaja digeser 2,5 detik hanya 5/82 di surah 36.
+  Folder everyayah qari baru diperiksa: berkas ayat pertama & terakhir 114 surah ada semua, plus 120 ayat acak
+  per qari.
 - **Juz & hizb** (`JUZ_START`, `HIZB_START` di `app.js`): 30 juz, 60 hizb (1 juz = 2 hizb). Awal hizb dari
   metadata [Tanzil](https://tanzil.net/docs/quran_metadata) (CC BY 3.0), lalu dicocokkan dengan tanda ۞
   (awal rub'/seperempat hizb) di teks resmi KFGQPC Hafs & Syu'bah: 199 tanda ۞ cocok dengan daftar rub'

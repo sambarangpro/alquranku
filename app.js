@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v53'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v54'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -154,13 +154,25 @@ const HEAD_SURAH = Object.fromEntries((
 // (Halaman 62 & 502 sudah menulis juz baru; 121 & 201 masih juz lama.)
 const HEAD_JUZ = { 62: 4, 121: 6, 201: 10, 502: 26 };
 
-/* Qari murottal. Hafs: berkas per ayat dari everyayah.com (batas ayat pasti tepat). Syu'bah: berkas per surah
-   dari mp3quran.net; Ali al-Hudhaifi punya data waktu per ayat (read 305) yang sudah dicocokkan dengan jeda
-   bacaan di audionya, qari Syu'bah lain belum punya sehingga diputar per surah tanpa sorot ayat.
-   (Data waktu Hafs di mp3quran tidak dipakai: ada yang kurang ayat terakhir, label Al-Fatihah bergeser,
-   dan At-Taubah Al-Minshawi meleset ±8 detik mulai ayat 92.) */
+/* Qari murottal. Hafs: berkas per ayat dari everyayah.com (batas ayat pasti tepat), kecuali Bandar Baleela
+   (tidak ada di everyayah): berkas per surah dari mp3quran.net dengan data waktu per ayat (read 217) yang sudah
+   dicocokkan dengan jeda bacaan di audionya. Syu'bah: berkas per surah dari mp3quran.net; Ali al-Hudhaifi punya
+   data waktu per ayat (read 305) yang juga sudah dicocokkan, qari Syu'bah lain belum punya sehingga diputar per
+   surah tanpa sorot ayat. (Data waktu Hafs mp3quran qari lain tidak dipakai: ada yang kurang ayat terakhir,
+   label Al-Fatihah bergeser, dan At-Taubah Al-Minshawi meleset ±8 detik mulai ayat 92.)
+   grp: kelompok di pilihan qari (QARI_GRP). */
 const QARI = {
-  'hudhaifi-h': { name: 'Ali al-Hudhaifi', riw: 'hafs', kind: 'ayat', base: 'https://everyayah.com/data/Hudhaify_128kbps/' },
+  'hudhaifi-h': { name: 'Ali al-Hudhaifi', riw: 'hafs', kind: 'ayat', grp: 'nabawi', base: 'https://everyayah.com/data/Hudhaify_128kbps/' },
+  sudais: { name: 'Abdurrahman as-Sudais', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/' },
+  muaiqly: { name: 'Maher al-Muaiqly', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/MaherAlMuaiqly128kbps/' },
+  dosari: { name: 'Yasser ad-Dosari', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/' },
+  baleela: { name: 'Bandar Baleela', riw: 'hafs', kind: 'surah', grp: 'haram', base: 'https://cdn.mp3quran.net/audio/bandar-baleela/r1/', read: 217 },
+  juhany: { name: 'Abdullah al-Juhany', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/Abdullaah_3awwaad_Al-Juhaynee_128kbps/' },
+  shuraim: { name: 'Saud ash-Shuraim', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/Saood_ash-Shuraym_128kbps/' },
+  'ali-jaber': { name: 'Ali Jaber', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/Ali_Jaber_64kbps/' },
+  budair: { name: 'Salah al-Budair', riw: 'hafs', kind: 'ayat', grp: 'nabawi', base: 'https://everyayah.com/data/Salah_Al_Budair_128kbps/' },
+  qasim: { name: 'Abdulmohsen al-Qasim', riw: 'hafs', kind: 'ayat', grp: 'nabawi', base: 'https://everyayah.com/data/Muhsin_Al_Qasim_192kbps/' },
+  ayyub: { name: 'Muhammad Ayyub', riw: 'hafs', kind: 'ayat', grp: 'nabawi', base: 'https://everyayah.com/data/Muhammad_Ayyoub_128kbps/' },
   afasy: { name: 'Mishary al-Afasy', riw: 'hafs', kind: 'ayat', base: 'https://everyayah.com/data/Alafasy_128kbps/' },
   husary: { name: 'Mahmoud Khalil al-Husary', riw: 'hafs', kind: 'ayat', base: 'https://everyayah.com/data/Husary_128kbps/' },
   minshawi: { name: 'Muhammad Siddiq al-Minshawi', riw: 'hafs', kind: 'ayat', base: 'https://everyayah.com/data/Minshawy_Murattal_128kbps/' },
@@ -168,6 +180,7 @@ const QARI = {
   deeban: { name: 'Ahmad Deeban', riw: 'syubah', kind: 'surah', base: 'https://cdn.mp3quran.net/audio/ahmad-deeban/r2/' },
   saber: { name: 'Saber Abdulhakam (mujawwad)', riw: 'syubah', kind: 'surah', base: 'https://cdn.mp3quran.net/audio/saber-abdulhakam/r7/' },
 };
+const QARI_GRP = [['haram', 'Imam Masjidil Haram'], ['nabawi', 'Imam Masjid Nabawi'], ['', 'Qari lain']];
 const MR_RATES = [0.75, 1, 1.25, 1.5];
 const MR_REPS = [1, 2, 3, 5, 10]; // ulang tiap ayat
 const MR_GAPS = [0, 2, 5, -1]; // jeda sesudah tiap ayat (detik); -1 = sepanjang ayat itu
@@ -6685,8 +6698,16 @@ function mrPanelRender() {
   const a2 = r ? r.a2 : pf ? pf.a2 : Math.min(n, a1 + 4);
   const seg2 = (vals, cur, act, fmt, off = false) => `<div class="seg mr-seg" role="group">${vals.map((v) => `
       <button type="button" class="${v === cur ? 'active' : ''}" aria-pressed="${v === cur}" data-act="${act}" data-v="${v}"${off ? ' disabled' : ''}>${fmt(v)}</button>`).join('')}</div>`;
-  const qopt = (riw, cur) => Object.entries(QARI).filter(([, x]) => x.riw === riw)
-    .map(([k, x]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(x.name)}${mrTimed(x) ? '' : ' — tanpa sorot ayat'}</option>`).join('');
+  // Qari dikelompokkan (Imam Masjidil Haram, Imam Masjid Nabawi, qari lain) bila riwayat itu punya kelompok.
+  const qopt = (riw, cur) => {
+    const list = Object.entries(QARI).filter(([, x]) => x.riw === riw);
+    const o = ([k, x]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(x.name)}${mrTimed(x) ? '' : ' — tanpa sorot ayat'}</option>`;
+    if (!list.some(([, x]) => x.grp)) return list.map(o).join('');
+    return QARI_GRP.map(([g, lbl]) => {
+      const it = list.filter(([, x]) => (x.grp || '') === g);
+      return it.length ? `<optgroup label="${esc(lbl)}">${it.map(o).join('')}</optgroup>` : '';
+    }).join('');
+  };
   const idx = mrIdx();
   const saved = idx[mrKey(qid, s)];
   const all = Object.entries(idx);
@@ -6735,7 +6756,7 @@ function mrPanelRender() {
         }).join('')}
         <button type="button" class="btn ghost" data-act="mr-del-all">Hapus semua audio tersimpan</button></details>` : ''}
       <p class="source">Audio Hafs per ayat: <a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a>.
-        Audio Syu'bah &amp; data waktu ayatnya: <a href="https://mp3quran.net" target="_blank" rel="noopener">mp3quran.net</a>.</p>
+        Audio Syu'bah, Bandar Baleela, &amp; data waktu ayatnya: <a href="https://mp3quran.net" target="_blank" rel="noopener">mp3quran.net</a>.</p>
     </div>`;
 }
 function mrPanelChange(e) {
