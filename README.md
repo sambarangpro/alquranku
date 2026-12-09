@@ -371,6 +371,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **Kompas & peta masjid (v68)**: arah kompas dihaluskan (`qbH`), peringatan saat HP terlalu tegak atau sensor
+  kurang tepat, sudut layar dari `scrAngle()` (window.orientation didahulukan). Peta: garis kiblat dari lokasi
+  pengguna (`.mj-qb`), cubit dua jari (`mjBind`, pratinjau skala CSS lalu `mjZoomAt`), roda/trackpad, ketuk dua
+  kali. Pencarian: 6 sebutan di Photon (paling banyak 2 permintaan sekaligus — layanan itu menahan permintaan
+  beruntun), kotak penuh (50 hasil) dibelah empat sekali (`mjPhoton`), Overpass sebagai pelengkap (`mjOver`,
+  sering menolak), hasil tampil bertahap, dan area yang baru tampak setelah peta digeser/diperbesar ikut dicari
+  (`mjNeed`; `m.done` mencatat kotak, perbesaran, dan apakah hasilnya terpotong).
 - **Putar otomatis (v66)**: sakelar di Tampilan & huruf (mati secara bawaan, `rotAuto`). Bila menyala, aplikasi
   selalu berjalan di dalam bingkai putar (`ROT_AUTO`, mulai 0°) dan sensor gerak (`deviceorientation`, `ra*`)
   memutar bingkai 0/90/270 dengan CSS tanpa memuat ulang — walau kunci putar perangkat menyala. Bila perangkat

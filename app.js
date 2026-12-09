@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v67'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v68'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -5423,6 +5423,7 @@ const qbNum = (n, d = 0) => n.toLocaleString('id-ID', { minimumFractionDigits: d
 let qbLive = false; // kompas diaktifkan pengguna pada sesi ini
 let qbRot = 0; // sudut putar mawar kompas (kumulatif, supaya tidak berputar balik saat melewati 359° → 0°)
 let qbGot = false, qbWait = 0, qbOk = false, qbTxt = '';
+let qbH = null; // arah HP yang sudah dihaluskan (derajat dari utara)
 const QB_IDLE = 'Aktifkan kompas, lalu putar HP sampai tanda Ka\'bah berada tepat di atas.';
 const QB_STATIC = 'Tanda Ka\'bah menunjukkan arah kiblat bila sisi atas kompas (U) menghadap utara.';
 function qbDialSVG(b) {
@@ -5463,7 +5464,7 @@ function qbHTML() {
         <p class="qb-km">${icon('pin')}<span>${esc(L.nama)} · ± ${qbNum(Math.round(km))} km ke Ka'bah</span></p>
         <p class="qb-st" id="qb-st" aria-live="polite">${sensor ? QB_IDLE : QB_STATIC}</p>
         ${sensor ? `<button type="button" class="btn${qbLive ? '' : ' primary'}" data-act="qb-on" id="qb-btn">${icon('compass')}<span>${qbLive ? 'Matikan kompas' : 'Aktifkan kompas'}</span></button>` : ''}
-        <p class="hint qb-note">Pegang HP mendatar, jauh dari logam dan magnet. Kompas HP bisa meleset beberapa derajat — angka derajat di atas dihitung dari lokasi Anda dan bisa dicocokkan dengan kompas biasa.</p>
+        <p class="hint qb-note">Rebahkan HP (layar menghadap ke atas), jauh dari logam, magnet, dan sarung HP bermagnet. Sensor kompas HP bisa meleset — untuk memastikan, cocokkan dengan <b>garis kiblat di peta</b> di bawah, yang dihitung dari lokasi Anda dan tidak terpengaruh magnet.</p>
       </div>
     </section>`;
 }
@@ -5487,40 +5488,68 @@ function qbUI() {
     qbRot = 0;
   }
 }
+// Sudut putar layar oleh perangkat (0/90/180/270; 90 = perangkat diputar ke kiri). window.orientation didahulukan
+// (iPhone/iPad memakainya sejak lama), lalu screen.orientation.angle.
+function scrAngle() {
+  let a = 0;
+  try {
+    if (typeof window.orientation === 'number') a = window.orientation;
+    else if (screen.orientation && typeof screen.orientation.angle === 'number') a = screen.orientation.angle;
+  } catch (e) { /* abaikan */ }
+  return ((a % 360) + 360) % 360;
+}
 // Sudut layar terhadap posisi tegak perangkat, ditambah putaran tombol "Putar" (aplikasi di dalam bingkai).
 function qbScreenAngle() {
-  let a = 0;
-  try { a = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (+window.orientation || 0); } catch (e) { /* abaikan */ }
-  a += rotCur();
-  return a;
+  return scrAngle() + rotCur();
 }
 function qbOnOri(e) {
   const rose = $('#qb-rose');
   if (!rose) { qbStop(false); return; } // sudah meninggalkan beranda: hentikan sensor, tetap ingat pilihan
-  let h = null;
-  if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) h = e.webkitCompassHeading;
-  else if ((e.absolute === true || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') h = 360 - e.alpha;
-  if (h === null) return;
-  h = (((h + qbScreenAngle()) % 360) + 360) % 360;
+  let raw = null;
+  if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) raw = e.webkitCompassHeading;
+  else if ((e.absolute === true || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') raw = 360 - e.alpha;
+  if (raw === null) return;
+  raw = (((raw + qbScreenAngle()) % 360) + 360) % 360;
   qbGot = true;
+  // Penghalusan (v68): bacaan sensor bergetar beberapa derajat; putaran besar tetap diikuti cepat.
+  if (qbH === null) qbH = raw;
+  else {
+    const d = ((((raw - qbH) % 360) + 540) % 360) - 180;
+    qbH = (((qbH + d * (Math.abs(d) > 25 ? 0.6 : 0.2)) % 360) + 360) % 360;
+  }
+  const h = qbH;
   qbRot += ((((-h - qbRot) % 360) + 540) % 360) - 180;
   rose.style.transform = `rotate(${qbRot.toFixed(1)}deg)`;
   const L = state.settings.lokasi;
   if (!L) return;
   const diff = ((((qbBearing(L.lat, L.lon) - h) % 360) + 540) % 360) - 180; // positif = kiblat di sebelah kanan
-  const ok = Math.abs(diff) <= 3;
+  // HP terlalu tegak: arah kompas tidak bisa dipercaya (kemiringan dari posisi rebah > 55°).
+  let steep = false;
+  if (typeof e.beta === 'number' && typeof e.gamma === 'number') {
+    const c = Math.cos(e.beta * qbRad) * Math.cos(e.gamma * qbRad);
+    steep = Math.acos(Math.max(-1, Math.min(1, c))) / qbRad > 55;
+  }
+  const acc = e.webkitCompassAccuracy;
+  const bad = typeof acc === 'number' && (acc < 0 || acc > 20);
+  // "Menghadap kiblat" hanya saat sensor layak dipercaya; batas keluar lebih longgar supaya tidak berkedip.
+  const ok = !steep && !bad && Math.abs(diff) <= (qbOk ? 4 : 2.5);
   if (ok !== qbOk) {
     qbOk = ok;
     const card = $('#qb-card');
     if (card) card.classList.toggle('ok', ok);
     if (ok && navigator.vibrate) { try { navigator.vibrate(40); } catch (er) { /* abaikan */ } }
   }
-  const acc = e.webkitCompassAccuracy;
-  const kal = typeof acc === 'number' && (acc < 0 || acc > 25) ? ' Kompas kurang akurat: gerakkan HP membentuk angka 8.' : '';
-  qbMsg(ok ? `Menghadap kiblat.${kal}` : `Putar ke ${diff > 0 ? 'kanan' : 'kiri'} ${Math.round(Math.abs(diff))}°.${kal}`);
+  if (steep) { qbMsg('Rebahkan HP (layar menghadap ke atas) supaya kompas tepat.'); return; }
+  const near = Math.abs(diff) <= 4;
+  if (bad) {
+    const kal = `Sensor kompas sedang kurang tepat${acc > 0 ? ` (± ${Math.round(acc)}°)` : ''}: gerakkan HP membentuk angka 8, jauhkan dari logam & magnet.`;
+    qbMsg(near ? kal : `Putar ke ${diff > 0 ? 'kanan' : 'kiri'} ${Math.round(Math.abs(diff))}°. ${kal}`);
+    return;
+  }
+  qbMsg(ok ? 'Menghadap kiblat.' : `${near ? 'Hampir tepat — putar' : 'Putar'} ke ${diff > 0 ? 'kanan' : 'kiri'} ${Math.max(1, Math.round(Math.abs(diff)))}°.`);
 }
 function qbStart() {
-  qbGot = false; qbOk = false; qbTxt = '';
+  qbGot = false; qbOk = false; qbTxt = ''; qbH = null;
   window.addEventListener('deviceorientationabsolute', qbOnOri);
   window.addEventListener('deviceorientation', qbOnOri);
   clearTimeout(qbWait);
@@ -5554,11 +5583,14 @@ async function qbToggle() {
 /* Masjid terdekat */
 const MJ_TILE = (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 const MJ_PHOTON = 'https://photon.komoot.io/api/'; // pencarian di atas data OpenStreetMap
-const MJ_KATA = ['masjid', 'mushola', 'musholla'];
-const MJ_OVERPASS = 'https://overpass-api.de/api/interpreter'; // cadangan bila Photon tidak menjawab
+// Photon mencari lewat NAMA, jadi semua sebutan yang lazim dicoba (v68).
+const MJ_KATA = ['masjid', 'mushola', 'musala', 'mesjid', 'langgar', 'surau'];
+const MJ_PH_MAX = 50; // batas hasil Photon per pencarian; bila penuh, kotak dibelah empat
+const MJ_ZMIN = 11, MJ_ZMAX = 19;
+const MJ_OVERPASS = 'https://overpass-api.de/api/interpreter'; // pelengkap: semua tempat ibadah Muslim, juga yang tanpa nama
 const MJ_CACHE = 'alquranku:mj'; // sessionStorage: hasil pencarian terakhir (hilang saat aplikasi ditutup)
 const MJ_SHOW = 6, MJ_MORE = 20;
-let mj = null; // { key, lat, lon, st: 'idle'|'load'|'ok'|'err', list, r, c: [lat, lon], z, sel, more, big }
+let mj = null; // { key, lat, lon, st: 'idle'|'load'|'ok'|'err', list, r, c: [lat, lon], z, sel, more, big, done: [{ b: kotak, z, full }], moved, busy }
 const mjKey = (L) => `${L.lat.toFixed(3)},${L.lon.toFixed(3)}`;
 const mjName = (x) => x.n || 'Masjid (belum bernama di peta)';
 const mjJarak = (m) => (m < 1000 ? `± ${Math.max(50, Math.round(m / 50) * 50)} m` : `± ${qbNum(m / 1000, 1)} km`);
@@ -5590,16 +5622,17 @@ function mjHTML() {
       <div class="mj-map" id="mj-map">
         <div class="mj-tiles" id="mj-tiles"></div>
         <div class="mj-marks" id="mj-marks"></div>
+        <span class="mj-busy" id="mj-busy" hidden>Mencari masjid di area ini…</span>
         <div class="mj-ctl">
           <button type="button" data-act="mj-zin" aria-label="Perbesar peta">${icon('plus')}</button>
           <button type="button" data-act="mj-zout" aria-label="Perkecil peta">${icon('minus')}</button>
           <button type="button" data-act="mj-me" aria-label="Kembali ke lokasi saya">${icon('locate')}</button>
-          <button type="button" data-act="mj-big" aria-label="Besarkan peta agar bisa digeser" aria-pressed="false">${icon('expand')}</button>
+          <button type="button" data-act="mj-big" aria-label="Besarkan peta agar bisa digeser satu jari" aria-pressed="false">${icon('expand')}</button>
         </div>
         <a class="mj-attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
       </div>
       <div id="mj-list"></div>
-      <div class="mj-foot"><p class="hint">Data OpenStreetMap, bisa belum lengkap.${L.gps ? '' : ` Jarak dihitung dari titik pusat ${esc(L.nama)} — <button type="button" class="mj-lk" data-act="ws-loc">pakai lokasi saya</button> agar tepat.`} Ketuk ${icon('expand')} untuk membesarkan peta dan menggesernya.</p></div>
+      <div class="mj-foot"><p class="hint">Data OpenStreetMap, bisa belum lengkap.${L.gps ? '' : ` Jarak dihitung dari titik pusat ${esc(L.nama)} — <button type="button" class="mj-lk" data-act="ws-loc">pakai lokasi saya</button> agar tepat.`} <b>Cubit peta dengan dua jari</b> untuk memperbesar, memperkecil, atau menggesernya; ketuk ${icon('expand')} untuk peta besar yang bisa digeser satu jari. Garis hijau putus-putus = arah kiblat dari titik lokasi Anda.</p></div>
     </section>`;
 }
 function mjDrawMap() {
@@ -5640,7 +5673,12 @@ function mjDrawMap() {
     if (i === m.sel) tip = `<span class="mj-tip" style="${pos}">${esc(mjName(x))}</span>`;
   });
   const [ux, uy] = mjPx(m.lat, m.lon, m.z);
-  $('#mj-marks').innerHTML = `${marks}<span class="mj-me" style="left:${(ux - x0).toFixed(1)}px;top:${(uy - y0).toFixed(1)}px" title="Lokasi Anda"></span>${tip}`;
+  // Garis kiblat (v68): peta Mercator menjaga sudut, jadi garis bersudut b dari utara peta = arah kiblat sejati.
+  const b = qbBearing(m.lat, m.lon), br = b * qbRad;
+  const me = `left:${(ux - x0).toFixed(1)}px;top:${(uy - y0).toFixed(1)}px`;
+  const qb = `<span class="mj-qb" style="${me};transform:rotate(${(b - 90).toFixed(2)}deg)"></span>`
+    + `<span class="mj-qbl" style="left:${(ux - x0 + 62 * Math.sin(br)).toFixed(1)}px;top:${(uy - y0 - 62 * Math.cos(br)).toFixed(1)}px">Kiblat</span>`;
+  $('#mj-marks').innerHTML = `${qb}${marks}<span class="mj-me" style="${me}" title="Lokasi Anda"></span>${tip}`;
 }
 function mjDrawList() {
   const box = $('#mj-list'), m = mj;
@@ -5650,14 +5688,22 @@ function mjDrawList() {
     box.innerHTML = '<div class="mj-msg"><p>Daftar masjid belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.</p><button type="button" class="btn" data-act="mj-retry">Coba lagi</button></div>';
     return;
   }
-  if (!m.list.length) { box.innerHTML = `<p class="mj-msg">Belum ada masjid yang tercatat di OpenStreetMap dalam jarak ${qbNum(m.r / 1000, 1)} km dari titik ini.</p>`; return; }
+  if (!m.list.length) { box.innerHTML = `<p class="mj-msg">Belum ada masjid yang tercatat di OpenStreetMap dalam jarak ${qbNum(m.r / 1000, 1)} km dari titik ini.</p>${mjPartHTML(m)}`; return; }
   const shown = Math.min(m.list.length, m.more ? MJ_MORE : MJ_SHOW);
   box.innerHTML = m.list.slice(0, shown).map((x, i) => `
       <div class="mj-it${i === m.sel ? ' sel' : ''}">
         <button type="button" class="mj-go" data-act="mj-sel" data-i="${i}"><span class="mj-n">${i + 1}</span><span class="mj-nm"><b>${esc(mjName(x))}</b><small>${mjJarak(x.d)} · ke arah ${qbArah(qbBearing(m.lat, m.lon, x.lat, x.lon))}</small></span></button>
         <a class="mj-rt" href="https://www.google.com/maps/dir/?api=1&amp;destination=${x.lat.toFixed(6)},${x.lon.toFixed(6)}" target="_blank" rel="noopener" aria-label="Rute ke ${esc(mjName(x))} (membuka Google Maps)">${icon('route')}<span>Rute</span></a>
       </div>`).join('')
-    + (m.list.length > MJ_SHOW ? `<button type="button" class="mj-all" data-act="mj-more">${m.more ? 'Tampilkan lebih sedikit' : `Tampilkan ${Math.min(m.list.length, MJ_MORE) - MJ_SHOW} lainnya`}</button>` : '');
+    + (m.list.length > MJ_SHOW ? `<button type="button" class="mj-all" data-act="mj-more">${m.more ? 'Tampilkan lebih sedikit' : `Tampilkan ${Math.min(m.list.length, MJ_MORE) - MJ_SHOW} lainnya`}</button>` : '')
+    + mjPartHTML(m);
+}
+// Pencarian di sekitar lokasi belum utuh: katakan apa adanya (v68).
+function mjPartHTML(m) {
+  const d = m.done[0];
+  if (!d || d.full) return '';
+  if (d.fail) return '<div class="mj-msg mj-part"><p>Sebagian pencarian belum terjawab (layanan peta sedang sibuk), jadi daftar ini mungkin belum lengkap.</p><button type="button" class="btn" data-act="mj-again">Cari lagi</button></div>';
+  return '<p class="mj-msg mj-part">Daerah ini padat masjid: perbesar peta untuk memunculkan yang belum tampil.</p>';
 }
 function mjDraw() { mjDrawMap(); mjDrawList(); }
 // Perbesaran awal: lokasi di tengah, beberapa masjid terdekat ikut terlihat.
@@ -5670,62 +5716,113 @@ function mjFit() {
   const half = 0.42 * Math.min(el.clientWidth || 320, el.clientHeight || 240);
   const z = Math.floor(Math.log2((156543.03 * Math.cos(m.lat * qbRad) * half) / Math.max(far.d, 60)));
   m.z = Math.max(13, Math.min(17, z));
+  m.moved = false;
 }
 // Kotak pencarian dibulatkan ke kisi 0,01° (± 1 km), jadi yang dikirim perkiraan wilayah, bukan titik tepatnya.
+const mjGrid = (b) => ({ w: Math.floor(b.w * 100) / 100, s: Math.floor(b.s * 100) / 100, e: Math.ceil(b.e * 100) / 100, n: Math.ceil(b.n * 100) / 100 });
 function mjBox(lat, lon, R) {
   const dy = R / 111320, dx = R / (111320 * Math.cos(lat * qbRad));
-  const lo = (v) => (Math.floor(v * 100) / 100).toFixed(2), hi = (v) => (Math.ceil(v * 100) / 100).toFixed(2);
-  return { w: lo(lon - dx), s: lo(lat - dy), e: hi(lon + dx), n: hi(lat + dy) };
+  return mjGrid({ w: lon - dx, s: lat - dy, e: lon + dx, n: lat + dy });
 }
-async function mjGet(url, init) {
+const mjIn = (a, b) => a.w >= b.w && a.e <= b.e && a.s >= b.s && a.n <= b.n; // a di dalam b
+async function mjGet(url, ms = 12000) {
   const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), 12000);
+  const t = setTimeout(() => ac.abort(), ms);
   try {
-    const res = await fetch(url, { ...init, signal: ac.signal });
+    const res = await fetch(url, { signal: ac.signal });
     if (!res.ok) throw new Error(String(res.status));
     return await res.json();
   } finally { clearTimeout(t); }
 }
-// Masjid di sekitar titik (lat, lon): daftar terurut dari yang terdekat, atau null bila semua sumber gagal.
-// Sumber utama Photon (nama tempat ibadah yang memuat "masjid"/"mushola"); cadangan Overpass.
-async function mjFetch(lat, lon, R) {
-  const b = mjBox(lat, lon, R);
-  const raw = [];
-  let ok = false;
-  // lat/lon (dibulatkan ± 1 km) membuat hasil yang dekat didahulukan; tanpa itu masjid terdekat bisa terpotong batas 50.
-  const bias = `&lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}&location_bias_scale=0.1&zoom=16&lang=default`;
-  const rs = await Promise.all(MJ_KATA.map((k) => mjGet(`${MJ_PHOTON}?q=${k}&limit=50&osm_tag=amenity:place_of_worship&bbox=${b.w},${b.s},${b.e},${b.n}${bias}`).catch(() => null)));
-  for (const j of rs) {
-    if (!j || !Array.isArray(j.features)) continue;
-    ok = true;
-    for (const f of j.features) {
-      const p = f.properties || {}, g = f.geometry && f.geometry.coordinates;
-      if (!Array.isArray(g) || p.osm_value !== 'place_of_worship') continue;
-      raw.push({ n: p.name, lat: g[1], lon: g[0] });
-    }
-  }
-  if (!ok) {
-    try {
-      const q = `[out:json][timeout:10];nwr(${b.s},${b.w},${b.n},${b.e})[amenity=place_of_worship][religion=muslim];out center tags 400;`;
-      const j = await mjGet(MJ_OVERPASS, { method: 'POST', body: `data=${encodeURIComponent(q)}`, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      if (!j || !Array.isArray(j.elements)) return null;
-      for (const e of j.elements) {
-        const tg = e.tags || {};
-        raw.push({ n: tg.name || tg['name:id'], lat: typeof e.lat === 'number' ? e.lat : e.center && e.center.lat, lon: typeof e.lon === 'number' ? e.lon : e.center && e.center.lon });
-      }
-    } catch (e) { return null; }
-  }
+// Paling banyak 2 permintaan Photon sekaligus: layanan gratis ini menahan permintaan yang datang beruntun.
+let mjRun = 0;
+const mjWaitQ = [];
+let mjCool = 0; // Photon baru saja gagal/menahan: sampai waktu ini permintaan berikutnya tidak dikirim
+function mjSlot(fn) {
+  return new Promise((res, rej) => {
+    const go = () => {
+      mjRun++;
+      fn().then(res, rej).finally(() => { mjRun--; const nx = mjWaitQ.shift(); if (nx) nx(); });
+    };
+    if (mjRun < 2) go(); else mjWaitQ.push(go);
+  });
+}
+// Photon: tempat ibadah yang namanya memuat kata k di dalam kotak b; tiap jawaban langsung diserahkan ke onPart.
+// Hasil dibatasi 50 per pencarian, jadi kotak yang penuh dibelah empat sekali. Mengembalikan 0 = lengkap,
+// 1 = masih terpotong (daerah padat), 2 = ada bagian yang gagal; melempar galat bila permintaannya sendiri gagal.
+async function mjPhoton(k, b, depth, onPart) {
+  const cy = (b.s + b.n) / 2, cx = (b.w + b.e) / 2;
+  const url = `${MJ_PHOTON}?q=${k}&limit=${MJ_PH_MAX}&osm_tag=amenity:place_of_worship&bbox=${b.w.toFixed(4)},${b.s.toFixed(4)},${b.e.toFixed(4)},${b.n.toFixed(4)}`
+    + `&lat=${cy.toFixed(2)}&lon=${cx.toFixed(2)}&location_bias_scale=0.1&zoom=16&lang=default`;
+  const j = await mjSlot(() => (Date.now() < mjCool ? Promise.reject(new Error('jeda'))
+    : mjGet(url, 9000).catch((e) => { mjCool = Date.now() + 45000; throw e; })));
+  if (!j || !Array.isArray(j.features)) throw new Error('bentuk');
   const out = [];
+  for (const f of j.features) {
+    const p = f.properties || {}, g = f.geometry && f.geometry.coordinates;
+    if (!Array.isArray(g) || p.osm_value !== 'place_of_worship') continue;
+    out.push({ n: p.name, lat: g[1], lon: g[0] });
+  }
+  onPart(out);
+  if (j.features.length < MJ_PH_MAX) return 0;
+  if (depth >= 1) return 1;
+  const quads = [
+    { w: b.w, s: cy, e: cx, n: b.n }, { w: cx, s: cy, e: b.e, n: b.n },
+    { w: b.w, s: b.s, e: cx, n: cy }, { w: cx, s: b.s, e: b.e, n: cy },
+  ];
+  const rs = await Promise.all(quads.map((q) => mjPhoton(k, q, depth + 1, onPart).catch(() => 2)));
+  return Math.max(...rs);
+}
+// Overpass: semua tempat ibadah Muslim di kotak b (juga yang tanpa nama) dalam satu permintaan. Sering sibuk atau
+// menolak, jadi hanya pelengkap.
+async function mjOver(b) {
+  const q = `[out:json][timeout:8];nwr(${b.s},${b.w},${b.n},${b.e})[amenity=place_of_worship][religion=muslim];out center tags 600;`;
+  const j = await mjGet(`${MJ_OVERPASS}?data=${encodeURIComponent(q)}`, 9000);
+  if (!j || !Array.isArray(j.elements)) throw new Error('bentuk');
+  return j.elements.map((e) => {
+    const tg = e.tags || {};
+    return { n: tg.name || tg['name:id'], lat: typeof e.lat === 'number' ? e.lat : e.center && e.center.lat, lon: typeof e.lon === 'number' ? e.lon : e.center && e.center.lon };
+  });
+}
+// Gabungkan hasil mentah ke daftar m (terurut dari yang terdekat ke lokasi pengguna).
+function mjMerge(m, raw) {
+  const selObj = m.sel >= 0 ? m.list[m.sel] : null;
   for (const x of raw) {
     if (!Number.isFinite(x.lat) || !Number.isFinite(x.lon)) continue;
-    const item = { n: String(x.n || '').trim().slice(0, 80), lat: x.lat, lon: x.lon, d: qbDist(lat, lon, x.lat, x.lon) * 1000 };
+    const item = { n: String(x.n || '').trim().slice(0, 80), lat: x.lat, lon: x.lon, d: qbDist(m.lat, m.lon, x.lat, x.lon) * 1000 };
     // Satu masjid kadang tercatat dua kali (titik + bangunan, atau muncul di dua pencarian): buang yang berimpit.
-    const dup = out.find((o) => qbDist(o.lat, o.lon, x.lat, x.lon) * 1000 < 25 && (!o.n || !item.n || o.n === item.n));
+    const dup = m.list.find((o) => Math.abs(o.lat - item.lat) < 0.0004 && Math.abs(o.lon - item.lon) < 0.0004
+      && qbDist(o.lat, o.lon, item.lat, item.lon) * 1000 < 25 && (!o.n || !item.n || o.n.toLowerCase() === item.n.toLowerCase()));
     if (dup) { if (!dup.n) dup.n = item.n; continue; }
-    out.push(item);
+    m.list.push(item);
   }
-  out.sort((p, q) => p.d - q.d);
-  return out.slice(0, 60);
+  m.list.sort((p, q) => p.d - q.d);
+  if (m.list.length > 500) m.list.length = 500;
+  m.sel = selObj ? m.list.indexOf(selObj) : -1;
+}
+function mjSave(m) {
+  try { sessionStorage.setItem(MJ_CACHE, JSON.stringify({ key: m.key, list: m.list, r: m.r, done: m.done })); } catch (e) { /* penuh */ }
+}
+let mjDrawT = 0;
+function mjDrawSoon() {
+  if (mjDrawT) return;
+  mjDrawT = setTimeout(() => { mjDrawT = 0; mjDraw(); }, 60);
+}
+// Cari masjid di kotak b dan gabungkan ke m; tiap jawaban langsung tampil (tidak menunggu semua selesai).
+// Hasil: { ok: sedikitnya satu sumber menjawab, full: kotak ini terambil seluruhnya, fail: ada yang tidak terjawab }.
+async function mjArea(m, b, fit) {
+  let first = true;
+  const part = (raw) => {
+    if (m !== mj) return;
+    mjMerge(m, raw);
+    m.st = 'ok';
+    if (fit && first && !m.moved && m.list.length) { first = false; mjFit(); }
+    mjDrawSoon();
+  };
+  const over = mjOver(b).then((raw) => { part(raw); return true; }, () => false);
+  const rs = await Promise.all(MJ_KATA.map((k) => mjPhoton(k, b, 0, part).catch(() => null)));
+  const overOk = await over;
+  return { ok: overOk || rs.some((x) => x !== null), full: overOk || rs.every((x) => x === 0), fail: !overOk && rs.some((x) => x === null || x === 2) };
 }
 async function mjLoad() {
   const m = mj;
@@ -5734,34 +5831,97 @@ async function mjLoad() {
   mjDrawList();
   let hit = null;
   try { hit = JSON.parse(sessionStorage.getItem(MJ_CACHE) || 'null'); } catch (e) { /* abaikan */ }
-  let list = null, r = 0;
-  if (hit && hit.key === m.key && Array.isArray(hit.list)) { list = hit.list; r = hit.r; } else {
-    for (const R of [1500, 5000]) {
-      const got = await mjFetch(m.lat, m.lon, R);
-      if (got === null) break;
-      list = got; r = R;
-      if (got.length >= 5) break;
-    }
-    if (list) { try { sessionStorage.setItem(MJ_CACHE, JSON.stringify({ key: m.key, list, r })); } catch (e) { /* penuh */ } }
+  if (hit && hit.key === m.key && Array.isArray(hit.list)) {
+    m.list = hit.list; m.r = hit.r; m.sel = -1;
+    m.done = Array.isArray(hit.done) ? hit.done.filter((d) => d && d.b) : [];
+    m.st = 'ok';
+    mjFit();
+    mjDraw();
+    return;
   }
-  if (m !== mj) return; // lokasi berganti selagi memuat
-  if (!list) { m.st = 'err'; mjDrawList(); return; }
-  m.list = list; m.r = r; m.st = 'ok'; m.sel = -1;
-  mjFit();
+  let any = false;
+  for (const [R, z] of [[1500, 14], [5000, 12]]) {
+    const b = mjBox(m.lat, m.lon, R);
+    const r = await mjArea(m, b, true);
+    if (m !== mj) return; // lokasi berganti selagi memuat
+    if (!r.ok) break;
+    any = true;
+    m.r = R;
+    m.done.push({ b, z, full: r.full, fail: r.fail });
+    if (m.list.length >= 5) break;
+  }
+  if (!any) {
+    // "Cari lagi" yang gagal total: daftar lama tetap dipakai, keterangannya tetap "belum lengkap".
+    if (m.list.length) { m.st = 'ok'; m.done.unshift({ b: mjBox(m.lat, m.lon, 1500), z: 14, full: false, fail: true }); mjDraw(); return; }
+    m.st = 'err'; mjDrawList(); return;
+  }
+  m.st = 'ok';
+  mjSave(m);
+  if (!m.moved) mjFit();
   mjDraw();
+}
+// Peta digeser/diperbesar ke area yang belum dicari: cari masjid di area yang tampak (v68). Area yang hasilnya
+// terpotong (terlalu padat) dicari lagi hanya bila peta diperbesar lebih dalam daripada saat pencarian itu.
+let mjSoonT = 0;
+function mjSoon() {
+  clearTimeout(mjSoonT);
+  mjSoonT = setTimeout(mjNeed, 800);
+}
+async function mjNeed() {
+  const m = mj, el = $('#mj-map');
+  if (!m || !el || m.st !== 'ok' || m.z < 14) return;
+  if (m.busy) { mjSoon(); return; }
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H) return;
+  const [cx, cy] = mjPx(m.c[0], m.c[1], m.z);
+  const nw = mjLL(cx - W / 2, cy - H / 2, m.z), se = mjLL(cx + W / 2, cy + H / 2, m.z);
+  const view = { w: nw[1], s: se[0], e: se[1], n: nw[0] };
+  if (m.done.some((d) => mjIn(view, d.b) && (d.full || m.z <= d.z))) return;
+  // Sedikit lebih luas dari yang tampak, supaya geseran kecil berikutnya tidak perlu mencari lagi.
+  const px = (view.e - view.w) * 0.25, py = (view.n - view.s) * 0.25;
+  const b = mjGrid({ w: view.w - px, s: view.s - py, e: view.e + px, n: view.n + py });
+  const z = m.z;
+  m.busy = true;
+  const chip = $('#mj-busy');
+  if (chip) chip.hidden = false;
+  let r = { ok: false, full: false, fail: true };
+  try { r = await mjArea(m, b, false); } catch (e) { /* abaikan */ }
+  m.busy = false;
+  const chip2 = $('#mj-busy');
+  if (chip2) chip2.hidden = true;
+  if (m !== mj || !r.ok) return;
+  m.done.push({ b, z, full: r.full, fail: r.fail });
+  if (m.done.length > 40) m.done.splice(1, 1); // kotak pertama (sekitar lokasi) dipertahankan
+  mjSave(m);
+}
+// Ganti perbesaran ke z1; titik peta di bawah (ax, ay) dipertahankan dan berakhir di (bx, by) — piksel dalam peta.
+function mjZoomAt(z1, ax, ay, bx = ax, by = ay) {
+  const el = $('#mj-map'), m = mj;
+  if (!el || !m) return;
+  z1 = Math.max(MJ_ZMIN, Math.min(MJ_ZMAX, Math.round(z1)));
+  const W = el.clientWidth, H = el.clientHeight;
+  const [cx, cy] = mjPx(m.c[0], m.c[1], m.z);
+  const k = 2 ** (z1 - m.z);
+  m.c = mjLL((cx - W / 2 + ax) * k - (bx - W / 2), (cy - H / 2 + ay) * k - (by - H / 2), z1);
+  m.z = z1;
+  m.moved = true;
+  mjDrawMap();
+  mjSoon();
 }
 function mjBind(el) {
   if (el._mj) return;
   el._mj = true;
-  let p = null, dragAt = 0;
-  // Sentuhan hanya menggeser peta saat peta dibesarkan; kalau tidak, jari tetap menggulir halaman.
+  let p = null, dragAt = 0, g = null, wh = 0;
+  const skip = (e) => !!e.target.closest('.mj-ctl, .mj-attr');
+  // Satu jari / tetikus. Sentuhan satu jari hanya menggeser peta saat peta dibesarkan; kalau tidak, jari tetap
+  // menggulir halaman.
   el.addEventListener('pointerdown', (e) => {
-    if (!mj || e.button > 0 || e.target.closest('.mj-ctl, .mj-attr')) return;
+    if (!mj || g || e.button > 0 || skip(e)) return;
     if (e.pointerType === 'touch' && !mj.big) return;
     p = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, c: mjPx(mj.c[0], mj.c[1], mj.z) };
   });
   el.addEventListener('pointermove', (e) => {
-    if (!p || e.pointerId !== p.id || !mj) return;
+    if (!p || g || e.pointerId !== p.id || !mj) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (!p.moved) {
       if (Math.hypot(dx, dy) < 6) return;
@@ -5774,20 +5934,76 @@ function mjBind(el) {
   });
   const end = (e) => {
     if (!p || e.pointerId !== p.id) return;
-    if (p.moved) { dragAt = Date.now(); el.classList.remove('drag'); }
+    if (p.moved) { dragAt = Date.now(); el.classList.remove('drag'); if (mj) mj.moved = true; mjSoon(); }
     p = null;
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
-  // Ketukan yang mengakhiri geseran bukan ketukan pada penanda.
-  el.addEventListener('click', (e) => { if (Date.now() - dragAt < 350 && !e.target.closest('.mj-ctl, .mj-attr')) { e.preventDefault(); e.stopPropagation(); } }, true);
+  // Dua jari (v68): cubit untuk memperbesar/memperkecil, geser berdua untuk memindahkan peta — selalu aktif.
+  // Selama jari bergerak, lapisan peta diskalakan dengan CSS; saat dilepas, peta digambar ulang di perbesaran baru.
+  const layers = () => [$('#mj-tiles'), $('#mj-marks')].filter(Boolean);
+  const two = (e) => {
+    const ts = [...e.touches].filter((t) => el.contains(t.target));
+    if (ts.length !== 2) return null;
+    const r = el.getBoundingClientRect();
+    const ax = ts[0].clientX - r.left, ay = ts[0].clientY - r.top, bx = ts[1].clientX - r.left, by = ts[1].clientY - r.top;
+    return { d: Math.max(12, Math.hypot(ax - bx, ay - by)), x: (ax + bx) / 2, y: (ay + by) / 2 };
+  };
+  el.addEventListener('touchstart', (e) => {
+    if (!mj || skip(e)) return;
+    const i = two(e);
+    if (!i) return;
+    if (e.cancelable) e.preventDefault();
+    p = null;
+    el.classList.remove('drag');
+    g = { d0: i.d, x0: i.x, y0: i.y, s: 1, x: i.x, y: i.y };
+  }, { passive: false });
+  el.addEventListener('touchmove', (e) => {
+    if (!g || !mj) return;
+    if (e.cancelable) e.preventDefault();
+    const i = two(e);
+    if (!i) return;
+    g.s = Math.max(2 ** (MJ_ZMIN - mj.z), Math.min(2 ** (MJ_ZMAX - mj.z), i.d / g.d0));
+    g.x = i.x; g.y = i.y;
+    const tf = `translate(${(g.x - g.x0).toFixed(1)}px, ${(g.y - g.y0).toFixed(1)}px) scale(${g.s.toFixed(4)})`;
+    layers().forEach((L) => { L.style.transformOrigin = `${g.x0.toFixed(1)}px ${g.y0.toFixed(1)}px`; L.style.transform = tf; });
+  }, { passive: false });
+  const gEnd = (e) => {
+    if (!g || two(e)) return;
+    const q = g;
+    g = null;
+    layers().forEach((L) => { L.style.transform = ''; L.style.transformOrigin = ''; });
+    dragAt = Date.now();
+    if (mj) mjZoomAt(mj.z + Math.log2(q.s), q.x0, q.y0, q.x, q.y);
+  };
+  el.addEventListener('touchend', gEnd);
+  el.addEventListener('touchcancel', gEnd);
+  // iPhone/iPad: cegah halaman ikut diperbesar saat peta dicubit.
+  el.addEventListener('gesturestart', (e) => e.preventDefault());
+  // Roda tetikus saat peta besar, atau cubitan di trackpad (roda + Ctrl) kapan saja.
+  el.addEventListener('wheel', (e) => {
+    if (!mj || !(e.ctrlKey || mj.big)) return;
+    e.preventDefault();
+    wh += e.deltaY;
+    if (Math.abs(wh) < (e.ctrlKey ? 14 : 60)) return;
+    const r = el.getBoundingClientRect();
+    mjZoomAt(mj.z + (wh < 0 ? 1 : -1), e.clientX - r.left, e.clientY - r.top);
+    wh = 0;
+  }, { passive: false });
+  el.addEventListener('dblclick', (e) => {
+    if (!mj || skip(e) || e.target.closest('.mj-m')) return;
+    const r = el.getBoundingClientRect();
+    mjZoomAt(mj.z + 1, e.clientX - r.left, e.clientY - r.top);
+  });
+  // Ketukan yang mengakhiri geseran/cubitan bukan ketukan pada penanda.
+  el.addEventListener('click', (e) => { if (Date.now() - dragAt < 350 && !skip(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
   if ('ResizeObserver' in window) new ResizeObserver(() => mjDrawMap()).observe(el);
 }
 function mjInit() {
   const L = state.settings.lokasi, el = $('#mj-map');
   if (!L || !el || !state.settings.mjOn) return;
   const key = mjKey(L);
-  if (!mj || mj.key !== key) mj = { key, lat: L.lat, lon: L.lon, st: 'idle', list: [], r: 0, c: [L.lat, L.lon], z: 15, sel: -1, more: false, big: false };
+  if (!mj || mj.key !== key) mj = { key, lat: L.lat, lon: L.lon, st: 'idle', list: [], r: 0, c: [L.lat, L.lon], z: 15, sel: -1, more: false, big: false, done: [], moved: false, busy: false };
   mj.big = false;
   mjBind(el);
   mjDraw();
@@ -5801,13 +6017,13 @@ function mjSel(i) {
   const m = mj;
   if (!m || !m.list[i]) return;
   m.sel = m.sel === i ? -1 : i;
-  if (m.sel >= 0) { m.c = [m.list[i].lat, m.list[i].lon]; if (i >= MJ_SHOW) m.more = true; }
+  if (m.sel >= 0) { m.c = [m.list[i].lat, m.list[i].lon]; m.moved = true; if (i >= MJ_SHOW && i < MJ_MORE) m.more = true; }
   mjDraw();
 }
 function mjZoom(d) {
-  if (!mj) return;
-  mj.z = Math.max(11, Math.min(18, mj.z + d));
-  mjDrawMap();
+  const el = $('#mj-map');
+  if (!mj || !el) return;
+  mjZoomAt(mj.z + d, el.clientWidth / 2, el.clientHeight / 2);
 }
 function mjBig() {
   const el = $('#mj-map');
@@ -5815,7 +6031,7 @@ function mjBig() {
   mj.big = !mj.big;
   el.classList.toggle('big', mj.big);
   const b = $('[data-act="mj-big"]', el);
-  if (b) { b.setAttribute('aria-pressed', String(mj.big)); b.setAttribute('aria-label', mj.big ? 'Kecilkan peta' : 'Besarkan peta agar bisa digeser'); }
+  if (b) { b.setAttribute('aria-pressed', String(mj.big)); b.setAttribute('aria-label', mj.big ? 'Kecilkan peta' : 'Besarkan peta agar bisa digeser satu jari'); }
   mjDrawMap();
   if (mj.big) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
@@ -8648,9 +8864,16 @@ document.addEventListener('click', (e) => {
     case 'mj-sel': mjSel(+btn.dataset.i); break;
     case 'mj-zin': mjZoom(1); break;
     case 'mj-zout': mjZoom(-1); break;
-    case 'mj-me': if (mj) { mj.c = [mj.lat, mj.lon]; mj.sel = -1; mjDraw(); } break;
+    case 'mj-me': if (mj) { mj.c = [mj.lat, mj.lon]; mj.sel = -1; mjDraw(); mjSoon(); } break;
     case 'mj-big': mjBig(); break;
-    case 'mj-retry': if (mj) { mj.st = 'idle'; mjLoad(); } break;
+    case 'mj-retry': if (mj) { mj.st = 'idle'; mjCool = 0; mjLoad(); } break;
+    case 'mj-again':
+      if (mj && mj.st === 'ok') {
+        try { sessionStorage.removeItem(MJ_CACHE); } catch (e) { /* abaikan */ }
+        mj.done = []; mj.st = 'idle'; mjCool = 0;
+        mjLoad();
+      }
+      break;
     case 'mj-more': if (mj) { mj.more = !mj.more; mjDraw(); } break;
     case 'ws-loc': { const sd = $('#settings'); if (sd && sd.open) sd.close(); wsLocOpen(); break; }
     case 'ws-gps': wsGps(); break;
@@ -8976,9 +9199,7 @@ const RA_WAIT = 800; // ms posisi baru harus bertahan (juga memberi perangkat ke
 let raOn = false; // sensor sedang didengarkan
 let raH = null;
 let raSnap = null; // posisi mantap terakhir: 0 (tegak) | 90 (atas perangkat ke kiri) | 270 (ke kanan)
-const raScreen = () => {
-  try { return screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (+window.orientation || 0); } catch (e) { return 0; }
-};
+const raScreen = () => scrAngle();
 // Putaran yang masih kurang = posisi perangkat − putaran layar oleh perangkat sendiri. Layar yang ikut berputar
 // sendiri → 0 (tidak dobel); layar terkunci mendatar lalu perangkat ditegakkan → tetap diputar (v67).
 function raApply(p) {
