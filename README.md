@@ -160,6 +160,23 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     harakat/tanwin ditukar, syaddah dihapus, sukun jadi fathah)
   Kata yang salah atau memakai bantuan ditandai merah. Nilai (persen kata benar tanpa salah) disimpan per
   halaman & tingkat (`hafalan["hal"] = {mudah: {best, last, t}}`) dan ikut cadangan.
+  - **Pilihan tidak pernah tampil kembar**: dua pilihan dianggap sama bila bentuk tulisannya sama setelah
+    dinormalkan (urutan harakat, ي/ى di akhir kata) atau gambar hurufnya di huruf mushaf yang dipakai sama
+    persis (dibandingkan di canvas). Penukaran ى → ي di akhir kata tidak dipakai lagi, karena di huruf mushaf
+    Madinah ya' akhir ditulis tanpa titik sehingga keduanya tampil sama.
+- **Tes hukum tajwid** (tab Hafalan → "Tes hukum tajwid"): pilih materi (nun sukun & tanwin, mim sukun,
+  ghunnah, qalqalah, mad, hamzah washal/lam syamsiyah/huruf tidak dibaca, bacaan gharib) dan halaman.
+  10 soal per putaran dari ayat-ayat di halaman itu (`#/tajwid/hal`), bergiliran antar hukum supaya
+  beragam. Satu huruf ditandai (latar emas), pilih nama hukumnya dari 4 pilihan (tombol 1–4, Enter =
+  lanjut); sesudah menjawab tampil jawaban dan alasan singkat (mis. "Nun sukun bertemu ت, salah satu dari 15
+  huruf ikhfa'"). Pengecoh diambil dari materi yang sama dulu; hukum lain yang juga berlaku pada huruf itu
+  tidak dipakai sebagai pengecoh. Di akhir putaran: nilai dan daftar "yang perlu diulang". Nilai terbaik
+  per halaman disimpan (`tajwidTes["hal"] = {best, last, t}`) dan ikut cadangan.
+  - Riwayat Hafs saja (teks KFGQPC); Syu'bah menyusul.
+  - Selain hukum yang diwarnai, tes juga memakai **izhar halqi** (nun bersukun/tanwin bertumpuk sebelum
+    huruf halqi), **izhar syafawi** (mim bersukun sebelum selain م/ب), dan **mad thabi'i** huruf mad biasa
+    (kecuali sesudah hamzah/mad badal, dan huruf mad akhir kata sebelum hamzah washal). Ketiganya tidak
+    diwarnai di halaman mushaf.
 - Penanda ayat, "lanjutkan membaca" otomatis, salin ayat
 - **Tanda waqaf & ibtida' pribadi**: tombol pena di halaman surah atau di halaman mushaf
   (mode tandai tetap aktif saat pindah halaman), lalu ketuk kata →

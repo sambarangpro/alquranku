@@ -74,6 +74,73 @@
     s: 'Tidak dibaca (hamzah washal, lam syamsiyah, idgham)',
     gr: 'Bacaan gharib (saktah, imalah, isymam, tashil, naql, dll.)',
   };
+  // Tes tajwid: nama hukum (singkat) dan materinya. Hukum yang tidak diwarnai di mushaf juga ikut:
+  // izh (izhar halqi), izs (izhar syafawi), mt (mad thabi'i huruf mad).
+  const QUIZ = {
+    izh: ['nun', 'Izhar halqi'], ikh: ['nun', "Ikhfa' haqiqi"], idg: ['nun', 'Idgham bighunnah'],
+    idgb: ['nun', 'Idgham bilaghunnah'], idgbt: ['nun', 'Idgham bilaghunnah'], iql: ['nun', 'Iqlab'],
+    izs: ['mim', 'Izhar syafawi'], ikhs: ['mim', "Ikhfa' syafawi"], idgm: ['mim', 'Idgham mimi'],
+    gh: ['gh', 'Ghunnah (nun/mim bertasydid)'],
+    qal: ['qal', 'Qalqalah sughra'], qalk: ['qal', 'Qalqalah kubra'],
+    mt: ['mad', "Mad thabi'i"], m2: ['mad', "Mad thabi'i"], msq: ['mad', 'Mad shilah qashirah'],
+    msl: ['mad', 'Mad shilah thawilah'], mw: ['mad', 'Mad wajib muttashil'], mf: ['mad', 'Mad jaiz munfashil'],
+    ma: ['mad', "Mad 'aridh lissukun"], mlin: ['mad', 'Mad lin'], mlk: ['mad', 'Mad lazim kilmi'],
+    mlh: ['mad', 'Mad lazim harfi'], mfq: ['mad', 'Mad farq'],
+    hw: ['sil', 'Hamzah washal'], ls: ['sil', 'Lam syamsiyah'], sil: ['sil', 'Huruf tidak dibaca'],
+    ids: ['sil', 'Idgham mutamatsilain'], idj: ['sil', 'Idgham mutajanisain'], idq: ['sil', 'Idgham mutaqaribain'],
+    sak: ['gr', 'Saktah'], sin: ['gr', 'Shad bertanda sin kecil'], iml: ['gr', 'Imalah'], ism: ['gr', 'Isymam'],
+    tas: ['gr', 'Tashil'], nql: ['gr', 'Naql'], nk: ['gr', 'Nun kecil'],
+  };
+  const MATERI = {
+    nun: 'Nun sukun & tanwin',
+    mim: 'Mim sukun',
+    gh: 'Ghunnah',
+    qal: 'Qalqalah',
+    mad: 'Mad',
+    sil: 'Hamzah washal, lam syamsiyah & huruf tidak dibaca',
+    gr: 'Bacaan gharib',
+  };
+  // Alasan singkat tiap hukum (untuk tes tajwid). x = butir dari quiz(): { r, ch, nx, tan }.
+  const HARAKAT_OF = { 'ا': 'fathah', 'و': 'dhammah', 'ي': 'kasrah', 'ى': 'kasrah' };
+  function why(x) {
+    const nunT = x.tan ? 'Tanwin' : 'Nun sukun';
+    const nx = x.nx || '…';
+    switch (x.r) {
+      case 'izh': return `${nunT} bertemu ${nx}, huruf halqi (ء ه ع ح غ خ): dibaca jelas tanpa dengung.`;
+      case 'ikh': return `${nunT} bertemu ${nx}, salah satu dari 15 huruf ikhfa': disamarkan dengan dengung.`;
+      case 'idg': return `${nunT} bertemu ${nx} (huruf ي ن م و): dimasukkan ke huruf sesudahnya dengan dengung.`;
+      case 'idgb': case 'idgbt': return `${nunT} bertemu ${nx} (huruf ل ر): dimasukkan ke huruf sesudahnya tanpa dengung.`;
+      case 'iql': return `${nunT} bertemu ب: bunyi nun diganti mim (tanda mim kecil) dengan dengung.`;
+      case 'izs': return `Mim sukun bertemu ${nx} (selain م dan ب): dibaca jelas.`;
+      case 'ikhs': return 'Mim sukun bertemu ب: disamarkan dengan dengung.';
+      case 'idgm': return 'Mim sukun bertemu م: dimasukkan menjadi satu mim bertasydid dengan dengung.';
+      case 'gh': return `${x.ch === 'م' ? 'Mim' : 'Nun'} bertasydid: dibaca dengung 2 harakat.`;
+      case 'qal': return `${x.ch} termasuk huruf qalqalah (ق ط ب ج د) dan bersukun: dipantulkan.`;
+      case 'qalk': return `${x.ch} huruf qalqalah di akhir ayat; saat berhenti dipantulkan lebih kuat.`;
+      case 'mt': return x.dag
+        ? 'Alif kecil di atas ى sesudah fathah: dibaca panjang 2 harakat.'
+        : `Huruf mad ${x.ch} sesudah ${HARAKAT_OF[x.ch] || 'harakat yang sesuai'}, tanpa hamzah atau sukun sesudahnya: 2 harakat.`;
+      case 'm2': return 'Alif kecil sesudah fathah: dibaca panjang 2 harakat.';
+      case 'msq': return 'Ha dhamir di antara dua huruf hidup (waw/ya kecil), sesudahnya bukan hamzah: 2 harakat.';
+      case 'msl': return 'Ha dhamir di antara dua huruf hidup (waw/ya kecil), sesudahnya hamzah: 4–5 harakat.';
+      case 'mw': return 'Huruf mad bertemu hamzah dalam satu kata: 4–5 harakat.';
+      case 'mf': return 'Huruf mad di akhir kata, kata sesudahnya diawali hamzah: 4–5 harakat (boleh 2).';
+      case 'ma': return 'Huruf mad sebelum huruf terakhir ayat yang dibaca berhenti (waqaf): 2, 4, atau 6 harakat.';
+      case 'mlin': return 'Waw/ya sukun sesudah fathah, sebelum huruf terakhir ayat yang dibaca berhenti (waqaf).';
+      case 'mlk': return 'Huruf mad bertemu huruf bersukun/bertasydid dalam satu kata: 6 harakat.';
+      case 'mlh': return "Huruf muqaththa'ah di awal surah yang dieja dengan mad: 6 harakat.";
+      case 'mfq': return 'Hamzah tanya bertemu hamzah washal "al-": dibaca panjang 6 harakat.';
+      case 'hw': return 'Hamzah washal di tengah bacaan (bersambung) tidak dibaca.';
+      case 'ls': return "Lam ta'rif bertemu huruf syamsiyah (bertasydid): lam tidak dibaca.";
+      case 'sil': return 'Huruf bertanda bulatan kecil (atau tanda tidak dibaca saat bersambung): tidak dibaca.';
+      case 'ids': return `${x.ch} bertemu ${nx}, hurufnya sama: dimasukkan menjadi satu huruf bertasydid.`;
+      case 'idj': return `${x.ch} bertemu ${nx}, makhrajnya sama: ${x.ch} dimasukkan ke ${nx}.`;
+      case 'idq': return `${x.ch} bertemu ${nx}, makhrajnya berdekatan: ${x.ch} dimasukkan ke ${nx}.`;
+      case 'sak': return 'Tanda sin kecil: berhenti sejenak tanpa mengambil napas.';
+      default: return 'Bacaan gharib yang bertanda khusus di mushaf.';
+    }
+  }
+
   const JANIS = new Set(['دت', 'تد', 'تط', 'طت', 'ذظ', 'ثذ', 'بم']);
   const QARIB = new Set(['لر', 'قك']);
 
@@ -97,7 +164,8 @@
   }
 
   // Hitung hukum tiap huruf satu ayat. toks = token ayat (dipisah spasi, sama seperti tampilan).
-  function core(toks) {
+  // qz = true: juga susun butir tes tajwid (perTok.qz).
+  function core(toks, qz) {
     const U = [];
     const perTok = toks.map((t, w) => (isWordTok(t) ? unitsOf(t, w) : null));
     perTok.forEach((us) => { if (us) U.push(...us); });
@@ -275,6 +343,43 @@
       u.r = g;
     }
 
+    if (qz) {
+      // Huruf mad biasa (tanpa tanda mad) = mad thabi'i, kecuali sesudah hamzah (mad badal) dan di akhir kata
+      // yang bertemu hamzah washal (tidak dibaca panjang saat bersambung).
+      const madPlain = (i) => {
+        const u = U[i];
+        if (SMALL.includes(u.ch) || has(u, MADDAH)) return false;
+        const p = prevIn(i);
+        if (!p || isHamzah(p)) return false;
+        const alifKecil = u.ch === 'ى' && phon(u) === DAG && has(p, F) && !TAN_ANY.test(p.m); // عَلَىٰ
+        if (!madLetter(i) && !alifKecil) return false;
+        let k = i + 1;
+        while (k < n && U[k].w === u.w && (silentAt(k) || tanCarrier(k))) k++;
+        return !(k < n && U[k].w !== u.w && U[k].ch === 'ٱ');
+      };
+      const TAN_STACK = /[ًٌٍ]/;
+      const HALQI = 'هعحغخ';
+      const items = [];
+      const push = (i, r, dag) => {
+        const u = U[i];
+        const j = r === 'ids' || r === 'idj' || r === 'idq' ? (i + 1 < n ? i + 1 : -1) : nextP(i);
+        items.push({ r, w: u.w, k: perTok[u.w].indexOf(u), dag: !!dag, ch: u.ch, nx: j >= 0 ? U[j].ch : '', tan: TAN_ANY.test(u.m) });
+      };
+      for (let i = 0; i < n; i++) {
+        const u = U[i];
+        if (u.r) push(i, u.r);
+        if (u.x) push(i, u.x);
+        if (u.dag && u.dag.r) push(i, u.dag.r, true);
+        if (u.r || u.x) continue;
+        const j = nextP(i);
+        const nx = j >= 0 ? U[j] : null;
+        if (nx && (HALQI.includes(nx.ch) || isHamzah(nx)) && ((u.ch === 'ن' && has(u, SUK)) || TAN_STACK.test(u.m))) push(i, 'izh');
+        else if (nx && u.ch === 'م' && has(u, SUK) && nx.ch !== 'م' && nx.ch !== 'ب') push(i, 'izs');
+        else if (madPlain(i)) push(i, 'mt', u.ch === 'ى' && has(u, DAG));
+      }
+      perTok.qz = items;
+    }
+
     return perTok;
   }
   // Warna satu potongan huruf: hukum huruf itu sendiri, alif kecilnya, lalu hukum "huruf sesudah"
@@ -331,5 +436,22 @@
     return res;
   }
 
-  root.Tajwid = { analyze, list, RULES, GROUPS, debugUnits };
+  // Butir tes tajwid satu ayat: [{ r, w (no. token), k (no. huruf dalam token), dag, ch, nx, tan }].
+  function quiz(toks) {
+    return core(toks, true).qz || [];
+  }
+  // Potongan huruf satu token: potongan ke-k = huruf ke-k beserta tandanya (tanda sebelum huruf pertama
+  // ikut potongan pertama). Gabungannya sama persis dengan token.
+  function chunks(tok) {
+    const out = [];
+    let pre = '';
+    for (const ch of tok) {
+      if (BASE.test(ch)) { out.push(pre + ch); pre = ''; } else if (out.length) out[out.length - 1] += ch;
+      else pre += ch;
+    }
+    if (pre) out.push(pre);
+    return out;
+  }
+
+  root.Tajwid = { analyze, list, RULES, GROUPS, debugUnits, quiz, chunks, why, QUIZ, MATERI };
 })(typeof window !== 'undefined' ? window : globalThis);

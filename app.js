@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v43'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v44'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -162,6 +162,9 @@ const MR_GAPS = [0, 2, 5, -1]; // jeda sesudah tiap ayat (detik); -1 = sepanjang
 const MR_GAP_LBL = { 0: 'Tanpa jeda', 2: '2 detik', 5: '5 detik', '-1': 'Sepanjang ayat' };
 const MR_RTIMES = [1, 3, 5, 0]; // ulang rentang; 0 = terus-menerus
 
+// Materi tes tajwid (urutan tampil); namanya dari Tajwid.MATERI (tajwid.js).
+const TQ_MAT = ['nun', 'mim', 'gh', 'qal', 'mad', 'sil', 'gr'];
+
 /* ---------------- Penyimpanan ----------------
    Semua data pengguna ada di satu objek agar mudah
    disinkronkan ke server nanti. */
@@ -179,6 +182,7 @@ const DEFAULT_SETTINGS = {
   tajwid: true, // warna tajwid (teks Mushaf Madinah KFGQPC: halaman mushaf & per ayat riwayat bertanda)
   theme: 'auto',
   hfLevel: 'mudah', // tingkat hafalan: 'mudah' | 'sedang' | 'sulit'
+  tjMat: ['nun', 'mim', 'gh', 'qal', 'mad', 'sil', 'gr'], // materi tes tajwid (TQ_MAT)
   // Murottal
   mrHafs: 'hudhaifi-h', // qari riwayat Hafs (QARI)
   mrSyubah: 'hudhaifi-s', // qari riwayat Syu'bah (QARI)
@@ -195,6 +199,8 @@ function loadState() {
   const settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
   if (!['ayat', 'halaman'].includes(settings.view)) settings.view = 'ayat';
   if (!['mudah', 'sedang', 'sulit'].includes(settings.hfLevel)) settings.hfLevel = 'mudah';
+  settings.tjMat = Array.isArray(settings.tjMat) ? TQ_MAT.filter((k) => settings.tjMat.includes(k)) : [];
+  if (!settings.tjMat.length) settings.tjMat = [...TQ_MAT];
   if (!SH_FRAMES[settings.shFrame]) settings.shFrame = 'pita';
   if (!['dua', 'satu'].includes(settings.pageSpread)) settings.pageSpread = 'dua';
   if (!QARI[settings.mrHafs] || QARI[settings.mrHafs].riw !== 'hafs') settings.mrHafs = DEFAULT_SETTINGS.mrHafs;
@@ -212,6 +218,9 @@ function loadState() {
     // Kemajuan hafalan: { "halaman": { mudah|sedang|sulit: { best, last, t } } } (nilai dalam persen)
     hafalan: raw.hafalan && typeof raw.hafalan === 'object' ? raw.hafalan : {},
     lastHafal: Number.isInteger(raw.lastHafal) ? raw.lastHafal : 0,
+    // Tes tajwid per halaman: { "halaman": { best, last, t } } (nilai dalam persen)
+    tajwidTes: raw.tajwidTes && typeof raw.tajwidTes === 'object' ? raw.tajwidTes : {},
+    lastTajwid: Number.isInteger(raw.lastTajwid) ? raw.lastTajwid : 0,
     lastRead: raw.lastRead || null,
     // Bacaan terakhir yang ditandai sendiri (per ayat): { surah, ayat, namaLatin, page, t }.
     // Hanya berubah saat pengguna menandai; kartu "Lanjutkan membaca" di beranda memakai ini.
@@ -369,6 +378,7 @@ function route() {
   const seq = ++routeSeq;
   if (MR.followNav) MR.followNav = false; else if (MR.on) MR.userNavAt = Date.now();
   stopQuiz();
+  tq = null;
   if (bedaOpen) closeWordSheet();
   closeNavSheet();
   toggleChrome(false); // pindah halaman: bilah alat kembali tersembunyi
@@ -401,6 +411,10 @@ function route() {
     if (p >= 1 && p <= 604) return renderPage(p, seq, true);
   }
   pageCur = null;
+  if (parts[0] === 'tajwid' && parts[1]) {
+    const p = parseInt(parts[1], 10);
+    if (p >= 1 && p <= 604) return renderTajwidTes(p, seq);
+  }
   const tab = ['juz', 'penanda', 'hafalan'].includes(parts[0]) ? parts[0] : 'surah';
   renderHome(tab, seq);
 }
@@ -579,9 +593,36 @@ async function renderHafalanHome(seq) {
         <button type="button" class="btn primary" data-act="hf-start">${icon('target')} Mulai</button>
       </div>
     </div>
-    <div id="hf-progress"></div>`;
+    <div class="hf-card tq-card">
+      <h2>Tes hukum tajwid</h2>
+      <p>Satu huruf di ayat ditandai; pilih nama hukum tajwidnya. Sesudah menjawab muncul alasan singkat.
+        ${TQ_N} soal per putaran dari ayat-ayat di halaman yang dipilih. Riwayat Hafs (Syu'bah menyusul).</p>
+      <div class="tq-mat" role="group" aria-label="Materi tes">
+        ${TQ_MAT.map((k) => { const on = state.settings.tjMat.includes(k); return `<button type="button" class="chip${on ? ' on' : ''}" data-act="tq-mat" data-m="${k}" aria-pressed="${on}">${esc(window.Tajwid.MATERI[k])}</button>`; }).join('')}
+      </div>
+      <div class="hf-form">
+        <label>Hal. <input id="tq-page" type="number" min="1" max="604" value="${state.lastTajwid || startP}" inputmode="numeric" aria-label="Nomor halaman tes tajwid"></label>
+        <select id="tq-surah" aria-label="Atau pilih surah"><option value="">… atau pilih surah</option></select>
+        <button type="button" class="btn primary" data-act="tq-start">${icon('list')} Mulai</button>
+      </div>
+    </div>
+    <div id="hf-progress"></div>
+    <div id="tq-progress"></div>`;
   const pg = $('#hf-page');
   pg.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act="hf-start"]').click(); });
+  const tqp = $('#tq-page');
+  tqp.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act="tq-start"]').click(); });
+  const tqItems = Object.entries(state.tajwidTes).map(([p, r]) => ({ p: +p, r })).sort((a, b) => (b.r.t || 0) - (a.r.t || 0));
+  if (tqItems.length) {
+    $('#tq-progress').innerHTML = `<div class="list"><div class="list-label">Kemajuan tes tajwid (nilai terbaik)</div>${tqItems.map(({ p, r }) => `
+      <a class="row" href="#/tajwid/${p}">
+        <span class="badge"><span>${p}</span></span>
+        <span class="row-main">
+          <strong>Halaman ${p}</strong>
+          <span class="hf-score"><span class="${r.best === 100 ? 'full' : ''}">Tajwid ${r.best}%</span></span>
+        </span>
+      </a>`).join('')}</div>`;
+  }
 
   // Riwayat kemajuan
   const items = Object.entries(state.hafalan)
@@ -601,9 +642,13 @@ async function renderHafalanHome(seq) {
   let list = null, where = null;
   try { [list, where] = await Promise.all([getJSON('/surat'), getLayout('hafs').then((l) => l.where)]); } catch (e) { return; }
   if (seq !== routeSeq) return;
+  const opts = list.map((s) => `<option value="${where.get(`${s.nomor}:1`) || ''}">${s.nomor}. ${esc(s.namaLatin)} (hal. ${where.get(`${s.nomor}:1`) || '?'})</option>`).join('');
   const sel = $('#hf-surah');
-  sel.insertAdjacentHTML('beforeend', list.map((s) => `<option value="${where.get(`${s.nomor}:1`) || ''}">${s.nomor}. ${esc(s.namaLatin)} (hal. ${where.get(`${s.nomor}:1`) || '?'})</option>`).join(''));
+  sel.insertAdjacentHTML('beforeend', opts);
   sel.addEventListener('change', () => { if (sel.value) pg.value = sel.value; });
+  const tsel = $('#tq-surah');
+  tsel.insertAdjacentHTML('beforeend', opts);
+  tsel.addEventListener('change', () => { if (tsel.value) tqp.value = tsel.value; });
 }
 
 function renderBookmarks() {
@@ -1904,9 +1949,9 @@ function hfLetterSwaps(w, groups = HF_LOOK) {
   const lastL = chars.reduce((k, c, i) => (isLetter(c) ? i : k), -1);
   const put = (i, r) => out.push(chars.slice(0, i).join('') + r + chars.slice(i + 1).join(''));
   chars.forEach((c, i) => {
-    // ta marbuthah & alif maqshurah hanya di akhir kata
+    // ta marbuthah hanya di akhir kata. (ى ↔ ي di akhir kata tidak dipakai: di huruf mushaf Madinah
+    // ya' akhir ditulis tanpa titik, jadi keduanya tampil sama persis.)
     if (groups === HF_LOOK && i === lastL && (c === 'ه' || c === 'ة')) put(i, c === 'ه' ? 'ة' : 'ه');
-    if (groups === HF_LOOK && i === lastL && c === 'ى') put(i, 'ي');
     const g = groups.find((x) => x.includes(c));
     if (!g) return;
     for (const r of g) if (r !== c) put(i, r);
@@ -1927,16 +1972,59 @@ function hfMarkSwaps(w) {
   return out;
 }
 
+// Pilihan jawaban tidak boleh tampil sama. Dua teks dianggap sama bila bentuk tulisannya sama setelah
+// dinormalkan (urutan harakat; ي/ى di akhir kata), atau bila gambar hurufnya di huruf mushaf yang
+// dipakai sama persis (dibandingkan di canvas; lebar teks dicek dulu supaya cepat).
+const hfNorm = (t) => t.normalize('NFC').replace(/ي(?=[^ء-يٱ]*$)/, 'ى');
+const hfCv = { g: null, font: '', pix: new Map() };
+function hfLookInit(font) {
+  if (hfCv.font === font && hfCv.g) return;
+  try {
+    const c = document.createElement('canvas');
+    c.width = 900; c.height = 120;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.font = font; g.direction = 'rtl'; g.textBaseline = 'middle';
+    Object.assign(hfCv, { g, font, pix: new Map() });
+  } catch (e) { hfCv.g = null; }
+}
+function hfPix(t) {
+  if (hfCv.pix.has(t)) return hfCv.pix.get(t);
+  const g = hfCv.g;
+  g.clearRect(0, 0, 900, 120);
+  g.fillText(t, 880, 60);
+  const w = Math.min(880, Math.ceil(g.measureText(t).width) + 20); // baca bagian yang berisi huruf saja
+  const d = g.getImageData(890 - w, 0, w, 120).data;
+  let h = 2166136261;
+  for (let i = 3; i < d.length; i += 4) if (d[i]) { h ^= i * 31 + d[i]; h = Math.imul(h, 16777619); }
+  hfCv.pix.set(t, h >>> 0);
+  return h >>> 0;
+}
+function hfLooks() {
+  const seen = [];
+  const width = (t) => (hfCv.g ? hfCv.g.measureText(t).width : 0);
+  return {
+    has(t) {
+      const n = hfNorm(t);
+      if (seen.some((x) => x.n === n)) return true;
+      if (!hfCv.g) return false;
+      const w = width(t);
+      return seen.some((x) => Math.abs(x.w - w) < 0.01 && hfPix(x.t) === hfPix(t));
+    },
+    add(t) { seen.push({ t, n: hfNorm(t), w: width(t) }); },
+  };
+}
+
 function hfOptions(word, level, ctx) {
   const ans = hfDisp(word);
   const sk = hfSkel(ans);
-  const picked = new Set([ans]);
+  const looks = hfLooks();
+  looks.add(ans);
   const res = [];
   const take = (cands, n) => {
     for (const c of shuffle([...new Set(cands)])) {
       if (res.length >= n) break;
-      if (!c || picked.has(c) || !/[ء-ي]/.test(hfSkel(c))) continue;
-      picked.add(c); res.push(c);
+      if (!c || !/[ء-ي]/.test(hfSkel(c)) || looks.has(c)) continue;
+      looks.add(c); res.push(c);
     }
   };
   const different = () => {
@@ -1988,7 +2076,15 @@ function startQuiz({ p, inner, fontCls, level, words, T }) {
       <div id="qz-opts" class="qz-opts ${fontCls}" lang="ar" dir="rtl"></div>
     </section>`);
   document.body.classList.add('quiz-on');
-  quizShow();
+  const q = quiz;
+  const cs = getComputedStyle($('#qz-opts'));
+  const font = `48px ${cs.fontFamily}`;
+  hfLookInit(font);
+  const fontReady = document.fonts && document.fonts.load ? document.fonts.load(font, 'بسم') : Promise.resolve();
+  Promise.race([fontReady, new Promise((r) => setTimeout(r, 1500))]).catch(() => {}).then(() => {
+    hfCv.pix.clear(); // gambar huruf sebelum font termuat tidak dipakai
+    if (quiz === q) quizShow();
+  });
 }
 
 function quizEl(i) { return $(`.pw[data-q="${i}"]`); }
@@ -2074,6 +2170,197 @@ function quizDone() {
       </div>
     </div>`;
 }
+
+/* ---------------- Tes hukum tajwid ----------------
+   Soal dari ayat-ayat satu halaman mushaf (riwayat Hafs, teks KFGQPC): satu huruf ditandai, pengguna memilih
+   nama hukumnya dari 4 pilihan, lalu melihat jawaban & alasannya. Butir soal dari Tajwid.quiz (tajwid.js). */
+const TQ_N = 10; // soal per putaran
+// Pilihan pengecoh diambil dari materi yang sama dulu, lalu materi yang dekat.
+const TQ_NEAR = {
+  nun: ['nun', 'mim', 'gh'], mim: ['mim', 'nun', 'gh'], gh: ['gh', 'nun', 'mim'], qal: ['qal', 'sil', 'nun'],
+  mad: ['mad', 'gh'], sil: ['sil', 'nun', 'mim'], gr: ['gr', 'mad', 'sil'],
+};
+const TQ_SILENT = new Set(['hw', 'ls', 'ids', 'idj', 'idq']);
+let tq = null;
+const tqLabel = (r) => window.Tajwid.QUIZ[r][1];
+const tqFam = (r) => window.Tajwid.QUIZ[r][0];
+
+function tqBuild(p, L, T) {
+  const keys = [];
+  (L.p[p - 1] || []).forEach((ln) => {
+    if (ln && Array.isArray(ln[0])) ln.forEach(([s, a]) => { const k = `${s}:${a}`; if (!keys.includes(k)) keys.push(k); });
+  });
+  const mats = state.settings.tjMat;
+  const byChunk = new Map(); // satu soal per huruf; label lain huruf itu tidak dipakai sebagai pengecoh
+  keys.forEach((k) => {
+    const [s, a] = k.split(':').map(Number);
+    const text = T[s - 1] && T[s - 1][a - 1];
+    if (!text) return;
+    const toks = text.split(/[  ]/);
+    window.Tajwid.quiz(toks).forEach((x) => {
+      if (!window.Tajwid.QUIZ[x.r]) return;
+      const ck = `${k}:${x.w}:${x.k}`;
+      const c = byChunk.get(ck) || { labels: new Set(), its: [] };
+      c.labels.add(tqLabel(x.r));
+      c.its.push({ ...x, s, a, toks });
+      byChunk.set(ck, c);
+    });
+  });
+  const pool = new Map(); // label → butir
+  for (const c of byChunk.values()) {
+    const ok = c.its.filter((x) => mats.includes(tqFam(x.r)));
+    if (!ok.length) continue;
+    const it = ok.find((x) => x.r !== 'sil' && x.r !== 'hw') || ok[0]; // huruf bertanda ganda: hukum utamanya
+    it.labels = c.labels;
+    const lb = tqLabel(it.r);
+    if (!pool.has(lb)) pool.set(lb, []);
+    pool.get(lb).push(it);
+  }
+  // Bergiliran antar hukum supaya soal beragam (mad thabi'i & hamzah washal tidak mendominasi).
+  const lists = shuffle([...pool.values()].map((v) => shuffle(v)));
+  const out = [];
+  while (out.length < TQ_N && lists.some((v) => v.length)) {
+    for (const v of lists) if (v.length && out.length < TQ_N) out.push(v.pop());
+  }
+  return shuffle(out).sort((x, y) => x.s - y.s || x.a - y.a || x.w - y.w || x.k - y.k);
+}
+
+function tqOptions(it) {
+  const ans = tqLabel(it.r);
+  const opts = [ans];
+  const famLabels = (f) => [...new Set(Object.values(window.Tajwid.QUIZ).filter(([g]) => g === f).map(([, l]) => l))];
+  for (const f of TQ_NEAR[tqFam(it.r)] || [tqFam(it.r)]) {
+    for (const l of shuffle(famLabels(f))) {
+      if (opts.length >= 4) break;
+      if (opts.includes(l) || it.labels.has(l)) continue;
+      // Lam syamsiyah, hamzah washal & idgham juga "tidak dibaca": pilihan itu tidak dipakai sebagai pengecohnya.
+      if (l === tqLabel('sil') && TQ_SILENT.has(it.r)) continue;
+      opts.push(l);
+    }
+  }
+  return shuffle(opts);
+}
+
+// Ayat dengan huruf soal ditandai; ayat panjang dipotong di sekitar kata soal.
+function tqAyahHTML(it) {
+  const { toks, w, k } = it;
+  const lo = toks.length > 16 ? Math.max(0, w - 6) : 0;
+  const hi = toks.length > 16 ? Math.min(toks.length, w + 7) : toks.length;
+  const parts = [];
+  for (let i = lo; i < hi; i++) {
+    if (i !== w) { parts.push(esc(toks[i])); continue; }
+    const ch = window.Tajwid.chunks(toks[i]);
+    parts.push(`<span class="tq-w">${ch.map((c, j) => (j === k ? `<span class="tq-hit">${esc(c)}</span>` : esc(c))).join('')}</span>`);
+  }
+  return `${lo > 0 ? '… ' : ''}${parts.join(' ')}${hi < toks.length ? ' …' : ''}`;
+}
+
+async function renderTajwidTes(p, seq) {
+  document.title = `Tes tajwid · Halaman ${p} — Al-Qur'anku`;
+  app.innerHTML = `
+    <header class="topbar">
+      <a class="icon-btn" href="#/hafalan" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1>Tes tajwid · Halaman ${p}</h1><p id="ts">Riwayat Hafs</p></div>
+    </header>
+    <main class="wrap tq-wrap" id="tq"><div class="loading">Menyiapkan soal…</div></main>`;
+  window.scrollTo(0, 0);
+  let L, T;
+  try { [L, T] = await Promise.all([getLayout('hafs'), mushafText(HAFS_KF_URL)]); } catch (e) {
+    if (seq === routeSeq) $('#tq').innerHTML = errorBox('Data mushaf belum bisa dimuat. Periksa koneksi internet.');
+    return;
+  }
+  if (seq !== routeSeq) return;
+  const items = tqBuild(p, L, T);
+  getJSON('/surat').then((list) => {
+    if (seq !== routeSeq || !$('#ts')) return;
+    const names = [...new Set(items.map((x) => x.s))].map((s) => (list.find((x) => x.nomor === s) || {}).namaLatin).filter(Boolean);
+    $('#ts').textContent = `Riwayat Hafs${names.length ? ' · ' + names.join(' · ') : ''}`;
+  }).catch(() => {});
+  if (!items.length) {
+    $('#tq').innerHTML = `<div class="empty"><p>Tidak ada soal untuk materi yang dipilih di halaman ini. Pilih materi lain atau halaman lain.</p>
+      <a class="btn" href="#/hafalan">Kembali</a></div>`;
+    return;
+  }
+  state.lastTajwid = p;
+  saveState();
+  tq = { p, items, i: 0, ok: 0, wrong: [], answered: false, opts: [], ans: '' };
+  tqShow();
+}
+
+function tqShow() {
+  const q = tq;
+  if (!q) return;
+  if (q.i >= q.items.length) return tqDone();
+  const it = q.items[q.i];
+  q.answered = false;
+  q.ans = tqLabel(it.r);
+  q.opts = tqOptions(it);
+  $('#tq').innerHTML = `
+    <div class="tq-box">
+      <div class="tq-top"><b>Soal ${q.i + 1}/${q.items.length}</b><span>QS ${it.s}:${it.a}</span><span class="tq-score">Benar ${q.ok}</span></div>
+      <div class="tq-ayah kf-hafs" lang="ar" dir="rtl">${tqAyahHTML(it)}</div>
+      <p class="tq-ask">Hukum tajwid pada huruf yang ditandai?</p>
+      <div class="tq-opts">${q.opts.map((o, i) => `<button type="button" class="tq-opt" data-act="tq-pick" data-i="${i}"><span class="qz-k">${i + 1}</span>${esc(o)}</button>`).join('')}</div>
+      <div id="tq-fb" class="tq-fb" aria-live="polite"></div>
+    </div>`;
+  const hit = $('.tq-hit');
+  if (hit) hit.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
+function tqPick(i) {
+  const q = tq;
+  if (!q || q.answered || q.i >= q.items.length || !q.opts[i]) return;
+  q.answered = true;
+  const it = q.items[q.i];
+  const ok = q.opts[i] === q.ans;
+  if (ok) q.ok++; else q.wrong.push({ it, pick: q.opts[i] });
+  $$('.tq-opt').forEach((b, j) => {
+    b.disabled = true;
+    if (q.opts[j] === q.ans) b.classList.add('yes');
+    else if (j === i) b.classList.add('no');
+  });
+  if (!ok && navigator.vibrate) navigator.vibrate(60);
+  $('.tq-score').textContent = `Benar ${q.ok}`;
+  $('#tq-fb').innerHTML = `
+    <p class="${ok ? 'ok' : 'no'}"><b>${ok ? 'Benar' : 'Kurang tepat'}</b> · ${esc(q.ans)}</p>
+    <p>${esc(window.Tajwid.why(it))}</p>
+    <button type="button" class="btn primary" data-act="tq-next">${q.i + 1 < q.items.length ? 'Lanjut' : 'Lihat hasil'}</button>`;
+  const nb = $('[data-act="tq-next"]');
+  if (nb) nb.focus({ preventScroll: true });
+}
+
+function tqDone() {
+  const q = tq;
+  const n = q.items.length;
+  const pct = Math.round((q.ok / n) * 100);
+  const prev = state.tajwidTes[q.p];
+  const isBest = prev && pct > prev.best;
+  state.tajwidTes[q.p] = { best: Math.max(pct, prev ? prev.best : 0), last: pct, t: Date.now() };
+  saveState();
+  const msg = pct === 100 ? 'Masya Allah, sempurna!' : pct >= 80 ? 'Bagus sekali!' : pct >= 60 ? 'Bagus, terus belajar.' : 'Terus semangat, ulangi lagi.';
+  $('#tq').innerHTML = `
+    <div class="tq-box qz-done">
+      <strong>${msg}</strong>
+      <p>Benar <b>${q.ok}/${n}</b> soal (${pct}%)${isBest ? ' · <b>rekor baru</b>' : prev ? ` · terbaik ${prev.best}%` : ''}</p>
+      ${q.wrong.length ? `<div class="tq-review"><div class="list-label">Yang perlu diulang</div>${q.wrong.map(({ it, pick }) => `
+        <div class="tq-rv">
+          <div class="tq-rv-a kf-hafs" lang="ar" dir="rtl">${tqAyahHTML(it)}</div>
+          <p><b>${esc(tqLabel(it.r))}</b> (QS ${it.s}:${it.a}) · jawaban Anda: ${esc(pick)}</p>
+          <p>${esc(window.Tajwid.why(it))}</p>
+        </div>`).join('')}</div>` : ''}
+      <div class="qz-actions">
+        <button type="button" class="btn" data-act="tq-again">Ulangi (soal baru)</button>
+        ${q.p < 604 ? `<a class="btn primary" href="#/tajwid/${q.p + 1}">Halaman ${q.p + 1} ${icon('chev-left')}</a>` : ''}
+      </div>
+    </div>`;
+  window.scrollTo(0, 0);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!tq || e.target.closest('input, select, textarea') || $('dialog[open]')) return;
+  if (/^[1-4]$/.test(e.key)) tqPick(+e.key - 1);
+  else if ((e.key === 'Enter' || e.key === ' ') && tq.answered && !e.target.closest('button, a')) { e.preventDefault(); tq.i++; tqShow(); }
+});
 
 function switchView(view) {
   state.settings.view = view;
@@ -2902,7 +3189,7 @@ async function downloadAll(btn) {
 function exportBackup() {
   const payload = {
     app: 'alquranku', version: 1, exportedAt: new Date().toISOString(),
-    bookmarks: state.bookmarks, wb: state.wb, notes: state.notes, hafalan: state.hafalan, lastRead: state.lastRead, readMark: state.readMark, settings: state.settings,
+    bookmarks: state.bookmarks, wb: state.wb, notes: state.notes, hafalan: state.hafalan, tajwidTes: state.tajwidTes, lastRead: state.lastRead, readMark: state.readMark, settings: state.settings,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -2965,6 +3252,13 @@ async function importBackup(e) {
           if (!r || typeof r.best !== 'number') continue;
           if (!mine[k] || r.best > mine[k].best) mine[k] = { best: r.best, last: r.last ?? r.best, t: r.t || 0 };
         }
+      }
+    }
+    if (data.tajwidTes && typeof data.tajwidTes === 'object') {
+      for (const [pg, r] of Object.entries(data.tajwidTes)) {
+        if (!/^\d{1,3}$/.test(pg) || !r || typeof r.best !== 'number') continue;
+        const mine = state.tajwidTes[pg];
+        if (!mine || r.best > mine.best) state.tajwidTes[pg] = { best: r.best, last: r.last ?? r.best, t: r.t || 0 };
       }
     }
     if (data.lastRead && (!state.lastRead || (data.lastRead.t || 0) > (state.lastRead.t || 0))) state.lastRead = data.lastRead;
@@ -3892,6 +4186,27 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'hf-pick': quizPick(+btn.dataset.i); break;
+    case 'tq-pick': tqPick(+btn.dataset.i); break;
+    case 'tq-next': if (tq) { tq.i++; tqShow(); window.scrollTo(0, 0); } break;
+    case 'tq-again': route(); break;
+    case 'tq-mat': {
+      const m = btn.dataset.m;
+      if (!TQ_MAT.includes(m)) break;
+      const cur = state.settings.tjMat;
+      const on = !cur.includes(m);
+      if (!on && cur.length === 1) { toast('Pilih minimal satu materi'); break; }
+      state.settings.tjMat = TQ_MAT.filter((k) => (k === m ? on : cur.includes(k)));
+      saveState();
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on);
+      break;
+    }
+    case 'tq-start': {
+      const v = parseInt(($('#tq-page') || {}).value, 10);
+      if (v >= 1 && v <= 604) location.hash = `#/tajwid/${v}`;
+      else toast('Isi nomor halaman 1–604');
+      break;
+    }
     case 'hf-hint': quizHint(); break;
     case 'hf-restart': route(); break;
     case 'hf-start': {

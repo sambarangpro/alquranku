@@ -994,6 +994,60 @@ body.quiz-on { padding-bottom: 210px; }
 .hf-score span { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .hf-score span.full { background: var(--accent); color: #fff; }
 
+/* ---------- Tes hukum tajwid ---------- */
+.tq-mat { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip {
+  padding: 6px 11px; border: 1px solid var(--line); border-radius: 99px;
+  background: var(--bg); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
+}
+.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.tq-wrap { max-width: 720px; }
+.tq-box {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+}
+.tq-top { display: flex; gap: 10px; align-items: baseline; font-size: 13px; color: var(--muted); }
+.tq-top b { color: var(--text); }
+.tq-top .tq-score { margin-left: auto; }
+.tq-ayah {
+  margin: 12px 0 6px; padding: 10px 6px; font-size: 32px; line-height: 2.1; text-align: center;
+  overflow-wrap: break-word;
+}
+.tq-w { text-decoration: underline dotted var(--gold); text-decoration-thickness: 2px; text-underline-offset: .45em; }
+.tq-hit {
+  color: #c62828; background: color-mix(in srgb, var(--gold) 30%, transparent); border-radius: .12em;
+}
+:root[data-theme="dark"] .tq-hit { color: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .tq-hit { color: #ff8a80; } }
+.tq-ask { margin: 0 0 10px; font-weight: 600; text-align: center; }
+.tq-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tq-opt {
+  position: relative; min-height: 52px; padding: 8px 12px; font: inherit; font-size: 15px; font-weight: 500;
+  color: var(--text); background: var(--bg); border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer;
+}
+.tq-opt:hover:not(:disabled) { border-color: var(--accent); }
+.tq-opt:disabled { cursor: default; }
+.tq-opt.yes { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.tq-opt.no { border-color: #b4232a; color: #b4232a; text-decoration: line-through; opacity: .7; }
+.tq-fb { margin-top: 12px; }
+.tq-fb:empty { display: none; }
+.tq-fb p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
+.tq-fb p.ok b { color: var(--accent); }
+.tq-fb p.no b { color: #b4232a; }
+:root[data-theme="dark"] .tq-fb p.no b, :root[data-theme="dark"] .tq-opt.no { color: #ff8a80; border-color: #ff8a80; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] .tq-fb p.no b, :root[data-theme="auto"] .tq-opt.no { color: #ff8a80; border-color: #ff8a80; }
+}
+.tq-fb .btn { width: 100%; justify-content: center; }
+.tq-review { text-align: left; margin: 4px 0 14px; }
+.tq-rv { padding: 8px 0; border-top: 1px dashed var(--line); }
+.tq-rv p { margin: 2px 0; font-size: 13.5px; }
+.tq-rv-a { font-size: 24px; line-height: 2; text-align: right; }
+@media (max-width: 480px) {
+  .tq-ayah { font-size: 26px; }
+  .tq-opt { font-size: 14px; min-height: 48px; padding: 6px 8px; }
+  .tq-opt .qz-k { display: none; }
+}
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; z-index: 30; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
