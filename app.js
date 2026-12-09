@@ -20,7 +20,7 @@ if (ROT_IN) document.documentElement.classList.add('rot-in'); // bacaan memenuhi
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v63'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v64'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -749,7 +749,7 @@ function renderBeranda() {
   document.title = "Al-Qur'anku";
   hcCal = null; hcHj = null; hcSel = null;
   // Jam shalat tersusun ke bawah, lalu kalender bulanan langsung di bawahnya (v59).
-  app.innerHTML = `${mainTop("Al-Qur'anku", "Assalamu'alaikum", '', true)}
+  app.innerHTML = `${mainTop("Al-Qur'anku", "Riwayat Hafs dan Syu'bah", '', true)}
     <main class="wrap home">
       ${hasFalak() ? `<div id="ws-home">${wsHomeHTML()}</div>
       <h2 class="bl-h">Kalender</h2>
@@ -789,7 +789,7 @@ async function renderBacaan(tab, seq) {
       </div>` : ''}
       ${tab === 'surah' ? `
         <label class="search">${icon('search')}
-          <input id="q" type="search" placeholder="Cari surah, ketik 2:255 atau hal 50" autocomplete="off" enterkeyhint="go" aria-label="Cari surah">
+          <input id="q" type="search" placeholder="Cari surah, isi terjemahan, 2:255, hal 50" autocomplete="off" enterkeyhint="search" aria-label="Cari surah atau kata dalam terjemahan">
         </label>` : ''}
       <div id="list" class="list"><div class="loading">Memuat…</div></div>
       ${appFoot()}
@@ -816,8 +816,11 @@ async function renderBacaan(tab, seq) {
   if (tab === 'juz') return renderJuz(list);
 
   const q = $('#q');
-  renderSurahList(list, '');
-  q.addEventListener('input', () => renderSurahList(list, q.value));
+  if (tsBack) q.value = tsBack.q; // kembali dari ayat hasil pencarian: kata cari dipulihkan
+  renderSurahList(list, q.value);
+  if (tsBack && !tsWanted(q.value)) tsBack = null;
+  q.addEventListener('input', () => { tsBack = null; renderSurahList(list, q.value); });
+  $('#list').addEventListener('click', (e) => { if (e.target.closest('a.row.ay')) tsBack = { q: q.value, y: window.scrollY }; });
   q.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     const first = $('#list a.row');
@@ -974,7 +977,197 @@ function renderSurahList(list, query) {
       </a>`;
   }
   html += items.map(surahRow).join('');
-  $('#list').innerHTML = html || '<div class="empty"><p>Surah tidak ditemukan.</p></div>';
+  // Kata cari (≥ 3 huruf) juga dicari di terjemahan semua ayat (v64).
+  const tq = tsWanted(query);
+  if (tq !== tsQ) { tsQ = tq; tsLimit = 40; }
+  tsList = list;
+  $('#list').innerHTML = (html || (tq ? '' : '<div class="empty"><p>Surah tidak ditemukan.</p></div>')) + (tq ? '<div id="ts-box"></div>' : '');
+  if (tq) tsRender();
+}
+
+/* ---------------- Cari di terjemahan ayat (v64) ----------------
+   Kotak cari di daftar surah juga mencari kata di terjemahan (Kemenag RI, data equran.id) semua ayat, plus
+   bacaan Latinnya. Indeks dibuat di memori dari data 114 surah; bila belum semuanya tersimpan di perangkat,
+   pengguna diminta mengunduhnya dulu (sekali saja — sama dengan "Simpan offline"). */
+let tsIdx = null; // [{ s, a, raw, t, l }]: raw = terjemahan polos, t = dinormalkan (spasi dipertahankan), l = Latin tanpa spasi
+let tsBuild = null; // Promise pembuatan indeks
+let tsMiss = 0; // surah yang gagal dimuat (tanpa internet)
+let tsAuto = false; // pengguna sudah menyetujui pengunduhan pada sesi ini
+let tsQ = '', tsLimit = 40, tsList = null;
+let tsBack = null; // { q, y }: kembali dari sebuah ayat → cari & posisi gulir dipulihkan
+// Huruf kecil tanpa diakritik; selain huruf/angka menjadi satu spasi. map[i] = posisi huruf ke-i di teks asli.
+function tsNormMap(raw) {
+  let t = '';
+  const map = [];
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    let c = raw[i];
+    if (code >= 65 && code <= 90) c = String.fromCharCode(code + 32);
+    else if (code >= 128) c = c.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    for (const ch of c) {
+      const k = ch.charCodeAt(0);
+      if ((k >= 97 && k <= 122) || (k >= 48 && k <= 57)) { t += ch; map.push(i); }
+      else if (t && t.charCodeAt(t.length - 1) !== 32) { t += ' '; map.push(i); }
+    }
+  }
+  return [t, map];
+}
+const tsNorm = (s) => tsNormMap(String(s ?? ''))[0].trim();
+// Kata cari yang layak dicari di terjemahan: minimal 3 huruf, bukan "hal 50".
+function tsWanted(query) {
+  const qn = tsNorm(query);
+  return /[a-z]{3,}/.test(qn) && !/^(?:hal(?:aman)?|h) ?\d{1,3}$/.test(qn) ? qn : '';
+}
+async function tsLoad(s) {
+  const path = `/surat/${s}`;
+  if (mem.has(path)) return mem.get(path);
+  const url = API + path;
+  const hasCache = 'caches' in window;
+  let json = null;
+  if (hasCache) { try { const hit = await caches.match(url); if (hit) json = await hit.json(); } catch (e) { /* abaikan */ } }
+  if (!json) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (hasCache) { try { const c = await caches.open(DATA_CACHE); await c.put(url, res.clone()); } catch (e) { /* abaikan */ } }
+    json = await res.json();
+  }
+  if (!json || !json.data || !Array.isArray(json.data.ayat)) throw new Error('Data tidak valid');
+  return json.data; // sengaja tidak disimpan di `mem`: 114 surah utuh terlalu besar untuk memori
+}
+// Berapa dari 114 surah yang teksnya sudah tersimpan di perangkat (-1: penyimpanan tidak tersedia).
+async function tsCached() {
+  if (!('caches' in window)) return -1;
+  try {
+    const urls = new Set((await (await caches.open(DATA_CACHE)).keys()).map((r) => r.url));
+    let k = 0;
+    for (let i = 1; i <= 114; i++) if (urls.has(`${API}/surat/${i}`)) k++;
+    return k;
+  } catch (e) { return -1; }
+}
+function tsEnsure() {
+  if (tsBuild) return tsBuild;
+  tsBuild = (async () => {
+    const per = new Array(115);
+    const queue = Array.from({ length: 114 }, (_, i) => i + 1);
+    let done = 0, miss = 0;
+    const worker = async () => {
+      while (queue.length) {
+        const s = queue.shift();
+        try {
+          const d = await tsLoad(s);
+          per[s] = d.ayat.map((a, i) => {
+            const raw = String(a.teksIndonesia || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+            return { s, a: a.nomorAyat || i + 1, raw, t: tsNormMap(raw)[0].trimEnd(), l: norm(a.teksLatin) };
+          });
+        } catch (e) { miss++; }
+        done++;
+        const st = $('#ts-st');
+        if (st) st.textContent = `Menyiapkan pencarian ayat… ${done}/114`;
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    tsIdx = per.flat().filter(Boolean);
+    tsMiss = miss;
+  })();
+  return tsBuild;
+}
+// Awalan & akhiran bahasa Indonesia yang boleh menempel pada kata cari.
+const TS_PRE = new Set(['ber', 'be', 'bel', 'me', 'mem', 'men', 'meng', 'meny', 'menge', 'di', 'ke', 'pe', 'pem', 'pen', 'peng', 'peny', 'penge', 'per', 'ter', 'se', 'memper', 'diper', 'member', 'diber']);
+const TS_SUF = /^(?:kan|an|i)?(?:ku|mu|nya)?(?:lah|kah|pun)?$/;
+// Kemunculan w di t yang berupa kata utuh, awal kata, atau kata berimbuhan (ber-sabar, ke-sabar-an). Sisipan
+// di tengah kata lain ("riba" dalam "beribadah") tidak dihitung. Hasil: [[posisi, kataUtuh]].
+function tsOcc(t, w) {
+  const out = [];
+  for (let i = t.indexOf(w); i >= 0; i = t.indexOf(w, i + 1)) {
+    const ws = t.lastIndexOf(' ', i) + 1;
+    let we = t.indexOf(' ', i + w.length);
+    if (we < 0) we = t.length;
+    const pre = t.slice(ws, i), suf = t.slice(i + w.length, we);
+    if (!pre || (TS_PRE.has(pre) && TS_SUF.test(suf))) out.push([i, !pre && !suf]);
+  }
+  return out;
+}
+// Urutan hasil: frasa sebagai kata utuh, frasa berimbuhan, semua kata ada (tidak berurutan), cocok di bacaan Latin.
+function tsFind(qn) {
+  const words = qn.split(' ').filter((w) => w.length >= 2);
+  const ql = qn.replace(/ /g, '');
+  const A0 = [], A1 = [], B = [], C = [];
+  for (const e of tsIdx) {
+    if (e.t.includes(qn)) {
+      const oc = tsOcc(e.t, qn);
+      if (oc.length) { (oc.some((o) => o[1]) ? A0 : A1).push({ e, terms: [qn] }); continue; }
+    }
+    if (words.length > 1 && words.every((w) => e.t.includes(w) && tsOcc(e.t, w).length)) B.push({ e, terms: words });
+    else if (ql.length >= 5 && e.l.includes(ql)) C.push({ e, terms: null });
+  }
+  return A0.concat(A1, B, C);
+}
+// Cuplikan terjemahan di sekitar kata yang cocok, kata cocok ditandai <mark>.
+function tsSnippet(raw, terms) {
+  const cut = (a, b) => `${a > 0 ? '…' : ''}${esc(raw.slice(a, b))}${b < raw.length ? '…' : ''}`;
+  if (!terms) return cut(0, Math.min(raw.length, 170));
+  const [t, map] = tsNormMap(raw);
+  let rg = [];
+  for (const w of terms) {
+    for (const [i] of tsOcc(t, w)) rg.push([map[i], map[i + w.length - 1] + 1]);
+  }
+  if (!rg.length) return cut(0, Math.min(raw.length, 170));
+  rg.sort((p, q) => p[0] - q[0]);
+  rg = rg.reduce((acc, r) => { const last = acc[acc.length - 1]; if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else acc.push(r); return acc; }, []);
+  let a = Math.max(0, rg[0][0] - 60);
+  if (a > 0) { const sp = raw.indexOf(' ', a); if (sp >= 0 && sp < rg[0][0]) a = sp + 1; }
+  const b = Math.min(raw.length, a + 210);
+  let html = a > 0 ? '…' : '', pos = a;
+  for (const [x, y] of rg) {
+    if (x >= b) break;
+    html += `${esc(raw.slice(pos, x))}<mark>${esc(raw.slice(x, Math.min(y, b)))}</mark>`;
+    pos = Math.min(y, b);
+  }
+  return `${html}${esc(raw.slice(pos, b))}${b < raw.length ? '…' : ''}`;
+}
+async function tsRender() {
+  const q = tsQ;
+  let box = $('#ts-box');
+  if (!box || !q) return;
+  if (!tsIdx) {
+    if (!tsBuild && !tsAuto) {
+      const k = await tsCached();
+      box = $('#ts-box');
+      if (q !== tsQ || !box) return;
+      if (k !== 114) {
+        box.innerHTML = `<div class="ts-ask"><p><b>Cari “${esc(q)}” di terjemahan ayat?</b></p>
+          <p class="hint">${k > 0 ? `${114 - k} dari 114 surah belum tersimpan di perangkat` : 'Teks 114 surah belum tersimpan di perangkat'}, jadi perlu diunduh dulu — sekali saja, memakai internet. Sesudah itu pencarian berjalan tanpa internet.</p>
+          <button type="button" class="btn primary" data-act="ts-go">${icon('search')} Unduh &amp; cari</button></div>`;
+        return;
+      }
+    }
+    if (!$('#ts-st')) box.innerHTML = '<p class="ts-st" id="ts-st">Menyiapkan pencarian ayat…</p>';
+    await tsEnsure();
+    box = $('#ts-box');
+    if (q !== tsQ || !box) return; // kata cari sudah berganti: gambar ulang berikutnya yang menampilkan
+  }
+  const hits = tsFind(q);
+  const names = new Map((tsList || []).map((s) => [s.nomor, s.namaLatin]));
+  const miss = tsMiss ? `<div class="ts-ask"><p class="hint">${tsMiss} surah belum bisa dimuat (periksa koneksi internet), jadi hasil belum lengkap.</p><button type="button" class="btn" data-act="ts-go">Coba lagi</button></div>` : '';
+  if (!hits.length) {
+    box.innerHTML = `<p class="ts-none">Tidak ada ayat yang terjemahannya memuat “${esc(q)}”.</p>${miss}`;
+  } else {
+    const shown = hits.slice(0, tsLimit);
+    box.innerHTML = `<h3 class="ts-h">Ayat yang memuat “${esc(q)}”<span>${qbNum(hits.length)} ayat</span></h3>
+      ${shown.map(({ e, terms }) => `
+      <a class="row ay" href="#/surah/${e.s}/${e.a}">
+        <span class="ts-ref">${e.s}:${e.a}</span>
+        <span class="row-main"><strong>${esc(names.get(e.s) || `Surah ${e.s}`)} · ayat ${e.a}</strong><small>${tsSnippet(e.raw, terms)}</small>${terms ? '' : '<em class="ts-lt">cocok di bacaan Latin</em>'}</span>
+      </a>`).join('')}
+      ${hits.length > shown.length ? `<button type="button" class="ts-more" data-act="ts-more">Tampilkan ${Math.min(40, hits.length - shown.length)} ayat berikutnya</button>` : ''}${miss}`;
+  }
+  if (tsBack && tsWanted(tsBack.q) === q) { const y = tsBack.y; tsBack = null; window.scrollTo(0, y); }
+}
+// "Unduh & cari" / "Coba lagi".
+function tsGo() {
+  tsAuto = true;
+  if (tsMiss) { tsIdx = null; tsBuild = null; tsMiss = 0; }
+  tsRender();
 }
 
 function renderJuz(list) {
@@ -7958,6 +8151,9 @@ document.addEventListener('click', (e) => {
     case 'rk-bar': { const i = +btn.dataset.i; rkView.sel = i < 0 || rkView.sel === i ? null : i; rkRefresh(); break; }
     case 'rk-kh-reset': rkKhReset(); break;
     // Jadwal shalat & kalender
+    // Cari di terjemahan (daftar surah)
+    case 'ts-go': tsGo(); break;
+    case 'ts-more': tsLimit += 40; tsRender(); break;
     // Arah kiblat & masjid terdekat (beranda)
     case 'qb-on': qbToggle(); break;
     case 'mj-on': state.settings.mjOn = true; saveState(); kbRedraw(); break;

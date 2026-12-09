@@ -2274,3 +2274,26 @@ dialog.sel-pop::backdrop { background: transparent; }
 .mj-foot { padding: 10px 14px 12px; }
 .mj-foot .hint { margin: 0; font-size: 12px; }
 .mj-foot .ic { width: 13px; height: 13px; vertical-align: -2px; }
+
+/* ---------- v64: cari di terjemahan ayat (daftar surah) ---------- */
+.ts-h {
+  display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 14px 16px 9px; border-bottom: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+.ts-h span { margin-left: auto; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--accent); white-space: nowrap; }
+.row.ay { align-items: flex-start; }
+.ts-ref {
+  flex: none; min-width: 54px; margin-top: 1px; padding: 5px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent);
+  font-size: 12.5px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
+}
+.row.ay .row-main small { -webkit-line-clamp: 3; margin-top: 2px; font-size: 13.5px; line-height: 1.45; color: color-mix(in srgb, var(--text) 82%, transparent); }
+.row.ay mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--text); border-radius: 3px; padding: 0 1px; font-weight: 600; }
+.ts-lt { margin-top: 3px; font-style: normal; font-size: 11.5px; color: var(--muted); }
+.ts-ask, .ts-st, .ts-none { margin: 0; padding: 14px 16px; }
+.ts-ask p { margin: 0 0 6px; }
+.ts-ask .hint { margin-bottom: 10px; font-size: 13px; }
+.ts-st, .ts-none { color: var(--muted); font-size: 14px; }
+.ts-more {
+  display: block; width: 100%; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none;
+  color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+}

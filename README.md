@@ -371,6 +371,11 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **Cari di terjemahan (v64)**: kotak cari di daftar surah juga mencari kata (≥ 3 huruf) di terjemahan
+  semua ayat dan bacaan Latinnya; hasil tampil di bawah daftar surah dengan cuplikan dan kata yang cocok
+  ditandai. Urutan: frasa utuh, lalu ayat yang memuat semua kata, lalu yang cocok di bacaan Latin. Indeks
+  dibuat di memori dari data 114 surah (`tsEnsure`); bila belum semuanya tersimpan, pengguna diminta
+  mengunduhnya sekali (*Unduh & cari*). Kata cari dan posisi gulir dipulihkan saat kembali dari ayat.
 - **Arah kiblat (v63)** di beranda: sudut kiblat dihitung dari lokasi (busur lingkaran besar ke Ka'bah,
   dari utara sejati). Tombol *Aktifkan kompas* membuat mawar kompas mengikuti arah HP (iPhone/iPad:
   `webkitCompassHeading`, perlu izin; Android: `deviceorientationabsolute`); sudut layar dan putaran tombol
