@@ -8,8 +8,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Bacaan** (`#/baca`, `#/baca/juz`, `#/baca/halaman`, `#/baca/penanda`): lanjut membaca, daftar surah
     & juz, 604 halaman per juz (hijau = sudah dibaca di putaran khatam ini), penanda & catatan ayat, cara baca
     per ayat / per halaman.
-  - **Beranda** (`#/`): jadwal shalat, pengingat puasa hari ini (sampai Maghrib) & besok, lanjut membaca,
-    rekap hari ini.
+  - **Beranda** (`#/`): jam & jadwal shalat hari ini, waktu lainnya, kalender bulanan & hari penting,
+    pengingat puasa hari ini (sampai Maghrib) & besok, lanjut membaca, rekap hari ini.
   - **Belajar** (`#/belajar`): menu ubin per kelompok — Hafalan (Tahfidz `#/belajar/tahfidz`, Tes hafalan
     `#/belajar/hafalan`, Sambung
     ayat, Susun ayat, Tebak kata, Tebak ayat), Tajwid (Tes tajwid `#/belajar/tajwid`, Tajwid kilat), Kuis &
@@ -309,8 +309,19 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     nilai dalam persen, Tajwid kilat dalam jumlah benar. Ikut cadangan (impor: nilai terbaik diambil).
 - **Jadwal shalat & kalender Islam** (kartu di Beranda, atau Lainnya → `#/waktu`). Semua dihitung di perangkat
   (`falak.js`), tanpa internet. Lokasi hanya disimpan di perangkat (`settings.lokasi`).
-  - **Kartu beranda**: tanggal Masehi & Hijriah, waktu shalat berikutnya dengan hitung mundur, dan 5 waktu
-    shalat hari ini. Tanggal Hijriah berganti saat Maghrib.
+  - **Beranda (v59)**, berurutan ke bawah:
+    1. Kartu hijau: lokasi (ketuk untuk ganti), jam berdetik, tanggal Masehi & Hijriah, shalat berikutnya
+       dengan hitung mundur. Tanggal Hijriah berganti saat Maghrib.
+    2. **Jadwal hari ini**: Subuh, Dzuhur, Ashar, Maghrib, Isya tersusun ke bawah (ikon, nama Latin & Arab,
+       jam); Imsak ikut di bulan Ramadhan. Waktu sekarang diberi latar, waktu berikutnya bertanda.
+    3. **Waktu lainnya**: Terbit, Dhuha, Tengah malam, Sepertiga malam terakhir. Tengah malam & sepertiga
+       malam terakhir dihitung dari Maghrib sampai Subuh berikutnya (sebelum Subuh: malam yang sedang berjalan).
+    4. **Kalender** bulanan Masehi (mulai Senin) dengan tanggal Hijriah kecil di tiap hari, hari ini
+       berlatar cokelat, titik tanda puasa sunnah / Ramadhan / hari raya / dilarang puasa (sama dengan
+       kalender Hijriah). Ketuk tanggal → rincian (tanggal Hijriah, tanda puasa, jadwal shalat hari itu).
+       Tautan ke kalender Hijriah lengkap & koreksi tanggal (`#/waktu`).
+    5. **Hari penting mendatang**: Awal Ramadhan, Idul Fitri, Puasa Arafah, Idul Adha, Tahun Baru Hijriah,
+       Puasa Asyura, dengan hitung hari; ketuk untuk membuka tanggalnya di kalender.
   - **Lokasi**: tombol "Pakai lokasi saya (GPS)", atau pilih dari daftar kabupaten/kota (`kota.js`).
   - **Metode** (Pengaturan atau halaman jadwal):
     - Kemenag RI (bawaan): Subuh 20°, Isya 18°, ihtiyath 2 menit;
