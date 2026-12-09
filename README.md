@@ -327,14 +327,23 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   muda. Warna diatur lewat variabel CSS di awal `style.css` (`--brand`, `--accent`, `--gold` = cokelat
   ornamen) dan lapisan "Desain v50" di akhir berkas.
 - **Pilihan huruf (v51)** di Pengaturan → Tampilan:
-  - **Huruf halaman mushaf (riwayat Hafs):** *KFGQPC Hafs* (bawaan) atau *DigitalKhatt New Madina*. Riwayat
-    Syu'bah selalu memakai KFGQPC Shouba. DigitalKhatt memakai teksnya sendiri (`dk-hafs.json`), satu satuan
-    per kata teks KFGQPC Hafs, jadi tata letak 15 baris, tanda merah beda riwayat, waqaf & ibtida',
+  - **Huruf halaman mushaf:** *KFGQPC* (bawaan; Hafs = KFGQPC Hafs, Syu'bah = KFGQPC Shouba) atau
+    *DigitalKhatt New Madina* (Hafs sejak v51, Syu'bah sejak v52). DigitalKhatt memakai teksnya sendiri
+    (`dk-hafs.json`, `dk-syubah.json`), satu satuan per kata teks KFGQPC riwayat itu, jadi tata letak 15 baris, tanda merah beda riwayat, waqaf & ibtida',
     keterangan cara baca, dan hafalan/Tahfidz tetap memakai indeks kata yang sama. Warna tajwid dihitung
     pada teks KFGQPC lalu dipindah ke kata DigitalKhatt per huruf dasar (`tjMapDK`): 77.429 dari 77.430
     kata cocok; hanya فَٱدَّٰرَٰءۡتُمۡ (2:72) tampil tanpa warna karena hamzahnya ditulis berbeda. Lebar
     baris penuh DigitalKhatt 19 em (2,5% lebih lebar dari KFGQPC). Lembar-lembar (tajwid ayat, beda bacaan,
     kata) tetap menampilkan teks KFGQPC.
+  - **DigitalKhatt untuk Syu'bah (v52)** (`dk-syubah.json`): DigitalKhatt hanya menerbitkan teks Hafs, jadi
+    kata Syu'bah yang sama persis dengan kata Hafs (76.889 dari 77.431) memakai bentuk DigitalKhatt-nya dari
+    `dk-hafs.json`; 2:72 memakai bentuk Hafs (beda ejaan digital saja); 539 kata khas Syu'bah diubah dengan
+    aturan pengodean KFGQPC → DigitalKhatt (sukun, hamzah dengan kursinya, tanwin berurutan, saktah, tatwil
+    hiasan, titik imalah ٜ) yang menghasilkan ulang 21.119 dari 21.122 kata Hafs (3 sisanya ejaan khusus yang
+    sudah tertangani kamus). Isymam ۬ pada د (لَّد۬نِهِۦ 18:2, لَّد۬نِي 18:76) tidak tergambar benar di
+    DigitalKhatt (titiknya jatuh ke dalam huruf), jadi dua kata itu tetap tampil dengan huruf KFGQPC Shouba
+    (satuan kosong di data). Warna tajwid: 77.431 dari 77.431 kata Syu'bah berhasil dipindah. Lebar baris
+    sama dengan Hafs DigitalKhatt (19 em).
   - **Huruf Arab per ayat (Hafs tanpa tanda beda):** Amiri Quran, Scheherazade New, atau *KFGQPC Hafs*.
     Pilihan KFGQPC sekaligus memakai teks Hafs Mushaf Madinah KFGQPC (bukan teks equran.id), karena teks
     equran.id kehilangan tanda mad ۤ (mis. أُولَٰٓئِكَ, سَوَآءٌ) bila memakai huruf KFGQPC; warna tajwid
@@ -366,7 +375,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   (`dk-hafs.json`) dari `quran_text_madina.ts` di [DigitalKhatt/digitalkhatt-js](https://github.com/DigitalKhatt/digitalkhatt-js)
   (MIT): kata disusun ulang per ayat & dicocokkan dengan kata teks KFGQPC Hafs (6.236 ayat cocok; tanda ۞
   dilepas karena sudah jadi token sendiri; لَّوۡمَا 15:7, مَالِيَ 27:20 & 36:22 yang ditulis terpisah di
-  DigitalKhatt digabung jadi satu satuan). Huruf tidak diubah.
+  DigitalKhatt digabung jadi satu satuan). Huruf tidak diubah. `dk-syubah.json` disusun dari teks Shouba v0.8
+  dengan kamus & aturan di atas (lihat *Pilihan huruf*).
 
 - **Tata letak 15 baris** (`pages-hafs.json`, `pages-syubah.json`): nomor halaman & baris tiap kata
   dari paket [quran-qcf4](https://www.npmjs.com/package/quran-qcf4) (Mushaf Madinah, KFGQPC), lalu
