@@ -49,7 +49,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     - Saat layar diputar atau jendela diubah ukurannya, tampilan berganti sendiri. Mode hafalan selalu
       1 halaman.
   - **Menu ayat**: **tahan** sebuah ayat (±½ detik; di komputer juga klik kanan) → balon yang menunjuk
-    ayat itu, ayatnya disorot tipis. Isinya:
+    ayat itu; huruf ayatnya **menyala hijau** (v60: bukan latar blok seperti teks terpilih; kata beda
+    riwayat & keterangan cara baca tetap memakai cahayanya sendiri). Isinya:
     - **Buat/Ubah catatan**: membuka jendela catatan.
     - **Tandai bacaan terakhir** (atau hapus tandanya).
     - **Tambah ke/Hapus dari penanda**.
@@ -117,8 +118,16 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     bilah dilebarkan sejajar tepi bilah surah · riwayat · juz di bawahnya. HP: ikon saja — Murottal,
     Batas baca, menu ⋯ "Lainnya" (Tandai waqaf & ibtida', Hafalan halaman ini, Tampilan per ayat),
     Pengaturan — sehingga judul halaman tetap terbaca (sebelumnya terdesak habis). Bila mode tandai
-    waqaf aktif, tombol ⋯ diberi titik cokelat. Bilah tampilan per ayat memakai gaya yang sama
-    (Murottal, Per halaman, Waqaf, Pengaturan).
+    waqaf aktif, tombol ⋯ diberi titik hijau. Bilah tampilan per ayat memakai gaya yang sama
+    (Murottal, Per halaman, Waqaf, Putar, Pengaturan).
+  - **Putar tampilan (v60)**: tombol **Putar** di bilah alat bacaan memutar tampilan aplikasi 90° ke
+    kanan → 90° ke kiri → kembali normal, **tanpa mengubah rotasi perangkat** (berguna saat rotasi
+    perangkat dikunci). Tata letak ikut arah baru: HP → gulir penuh, tablet → 2 halaman. Cara kerja
+    (`rotShell` di `app.js`): halaman dimuat ulang dengan `?rot=90`/`?rot=270` dan hanya menjadi
+    bingkai; aplikasi berjalan di dalam iframe (`?rotin=1`) berukuran tinggi×lebar layar yang diputar
+    dengan CSS. Bingkai tidak pernah menulis ke penyimpanan. Saat diputar, tombol Putar juga muncul di
+    bilah atas halaman utama supaya selalu bisa dikembalikan. Murottal yang sedang berbunyi berhenti
+    saat tampilan diputar/dikembalikan (halaman dimuat ulang).
   - **Lompat halaman**: ketuk atau tahan nomor halaman → deret nomor halaman 1–604 (dengan nama surah)
     yang digeser ke kanan-kiri, urut dari kanan seperti arah mushaf; ketuk nomornya.
   - **Lompat ayat**: **ketuk nomor ayat** di halaman (atau "Pilih ayat" di dropdown surah) → deret nomor
@@ -263,7 +272,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     2,5 detik.
   - **Rekam suara** saat teks tersembunyi (bila semua kata masih tampil, otomatis ditutup), lalu **putar ulang
     sambil ayat ditampilkan** untuk mencocokkan hafalan: ketuk kata yang salah/terlewat untuk menandainya (merah);
-    kata yang tadi diintip bergaris cokelat. Izin mikrofon diminta peramban sekali; mikrofon dilepas saat keluar dari
+    kata yang tadi diintip bergaris hijau. Izin mikrofon diminta peramban sekali; mikrofon dilepas saat keluar dari
     sesi. Murottal yang sedang berbunyi dijeda. Layar dijaga tetap menyala selama merekam (bila didukung).
     Rekaman terakhir tiap bagian disimpan di perangkat ini saja (IndexedDB), bisa diputar lagi dari sesi berikutnya.
   - **Penilaian sendiri** sesudah mencocokkan (atau langsung lewat tombol "Nilai"): *Lancar* / *Ada salah* /
@@ -316,8 +325,10 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
        jam); Imsak ikut di bulan Ramadhan. Waktu sekarang diberi latar, waktu berikutnya bertanda.
     3. **Waktu lainnya**: Terbit, Dhuha, Tengah malam, Sepertiga malam terakhir. Tengah malam & sepertiga
        malam terakhir dihitung dari Maghrib sampai Subuh berikutnya (sebelum Subuh: malam yang sedang berjalan).
-    4. **Kalender** bulanan Masehi (mulai Senin) dengan tanggal Hijriah kecil di tiap hari, hari ini
-       berlatar cokelat, titik tanda puasa sunnah / Ramadhan / hari raya / dilarang puasa (sama dengan
+    4. **Kalender** bulanan (mulai Senin) dengan pilihan **Masehi / Hijriah** (v60, tersimpan di
+       `settings.hcKal`). Masehi: tanggal Masehi besar + Hijriah kecil. Hijriah: satu bulan Hijriah,
+       tanggal Hijriah besar + Masehi kecil. Saat berganti jenis, tanggal terpilih tetap. Hari ini
+       berlatar hijau, titik tanda puasa sunnah / Ramadhan / hari raya / dilarang puasa (sama dengan
        kalender Hijriah). Ketuk tanggal → rincian (tanggal Hijriah, tanda puasa, jadwal shalat hari itu).
        Tautan ke kalender Hijriah lengkap & koreksi tanggal (`#/waktu`).
     5. **Hari penting mendatang**: Awal Ramadhan, Idul Fitri, Puasa Arafah, Idul Adha, Tahun Baru Hijriah,
@@ -356,11 +367,15 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - **Tampilan (v50)**: modern minimalis — latar putih gading, kartu bersudut bulat dengan bayangan halus,
   aksen hijau `#00a896` (teks & tombol memakai hijau sedikit lebih tua `#008577` agar tetap terbaca; mode
-  gelap `#2cc5ae`), lis (garis tepi) dan ornamen cokelat (`#8b5e3c`; mode gelap `#c79d6e`): bintang delapan
+  gelap `#2cc5ae`), lis (garis tepi) dan ornamen cokelat muda (v60: `#bd9a74`; mode gelap `#a88c6c`): bintang delapan
   pada nomor surah/juz dan label kelompok, garis cokelat tipis di bawah bilah atas, tanda akhir ayat,
   bingkai nama surah, dan tanda rub' di halaman mushaf. Ikon aplikasi ikut hijau dengan bintang cokelat
   muda. Warna diatur lewat variabel CSS di awal `style.css` (`--brand`, `--accent`, `--gold` = cokelat
   ornamen) dan lapisan "Desain v50" di akhir berkas.
+  - **Cokelat hanya ornamen (v60)**: cokelat tidak lagi dipakai untuk teks, tombol aktif, sorotan kata,
+    lencana, atau tanggal hari ini — semuanya memakai hijau (`--accent`) atau abu-abu (`--muted`).
+    Tanda akhir ayat memakai `--ayah-mark` (cokelat sedikit lebih tua, `#a67c52`) supaya angkanya tetap
+    terbaca. Tanda Ramadhan di kalender memakai ungu (`--ws-wajib`).
 - **Pilihan huruf (v51)** di Pengaturan → Tampilan:
   - **Huruf halaman mushaf:** *KFGQPC* (bawaan; Hafs = KFGQPC Hafs, Syu'bah = KFGQPC Shouba) atau
     *DigitalKhatt New Madina* (Hafs sejak v51, Syu'bah sejak v52). DigitalKhatt memakai teksnya sendiri

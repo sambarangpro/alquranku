@@ -8,10 +8,18 @@
    tidak pernah diubah atau diketik ulang.
    ========================================================= */
 
+// Putar tampilan (v60, lihat rotShell): ROT_SHELL = halaman luar yang hanya menjadi bingkai berputar;
+// ROT_IN = aplikasi yang berjalan di dalam bingkai itu.
+const ROT_Q = new URLSearchParams(location.search);
+const ROT_TOP = (() => { try { return window.parent === window; } catch (e) { return true; } })();
+const ROT_ANG = ROT_TOP && ['90', '270'].includes(ROT_Q.get('rot')) ? +ROT_Q.get('rot') : 0;
+const ROT_SHELL = ROT_ANG !== 0;
+const ROT_IN = !ROT_TOP && ROT_Q.has('rotin');
+
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v59'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v60'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -236,6 +244,7 @@ const DEFAULT_SETTINGS = {
   // Rekap membaca
   rkTarget: 15, // target harian (menit, RK_TARGETS)
   rkKal: 'hijriah', // rekap bulanan & tahunan: 'hijriah' | 'masehi'
+  hcKal: 'masehi', // kalender di beranda: 'masehi' | 'hijriah'
   // Permainan & kuis: sumber soal, jumlah soal, arah Tebak ayat ('campur' | 'arti' | 'ayat')
   gm: { src: 'j30', n: 10, dir: 'campur' },
 };
@@ -264,6 +273,7 @@ function loadState() {
   settings.hjAdj = cleanAdj(settings.hjAdj);
   if (!RK_TARGETS.includes(settings.rkTarget)) settings.rkTarget = DEFAULT_SETTINGS.rkTarget;
   if (!['hijriah', 'masehi'].includes(settings.rkKal)) settings.rkKal = 'hijriah';
+  if (!['hijriah', 'masehi'].includes(settings.hcKal)) settings.hcKal = 'masehi';
   const g0 = settings.gm && typeof settings.gm === 'object' ? settings.gm : {};
   settings.gm = { src: GM_SRC_RE.test(g0.src) ? g0.src : 'j30', n: [10, 20, 30].includes(g0.n) ? g0.n : 10, dir: ['campur', 'arti', 'ayat'].includes(g0.dir) ? g0.dir : 'campur' };
   return {
@@ -331,6 +341,7 @@ function cleanGame(g) {
 }
 let state = loadState();
 function saveState() {
+  if (ROT_SHELL) return; // bingkai putar tidak menyimpan: yang menyimpan aplikasi di dalam iframe
   state.updatedAt = Date.now();
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* penyimpanan penuh/terblokir */ }
 }
@@ -405,6 +416,7 @@ const ICONS = {
   'skip-prev': '<path d="M18.5 5.5v13L9 12z" fill="currentColor"/><path d="M5.5 5.5v13"/>',
   'skip-next': '<path d="M5.5 5.5v13L15 12z" fill="currentColor"/><path d="M18.5 5.5v13"/>',
   headphones: '<path d="M3.75 16.5V12a8.25 8.25 0 0 1 16.5 0v4.5"/><rect x="3.75" y="13.25" width="4.5" height="7.25" rx="1.75"/><rect x="15.75" y="13.25" width="4.5" height="7.25" rx="1.75"/>',
+  rotate: '<rect x="3.25" y="9.25" width="8.5" height="12" rx="1.9"/><path d="M9 4.25h3.75a7.5 7.5 0 0 1 7.5 7.5v2.5"/><path d="M17.4 11.6l2.85 2.9 2.85-2.9"/>',
   repeat: '<path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/>',
   download: '<path d="M12 3.5v11.5M7 10.5l5 5 5-5"/><path d="M4.5 20.5h15"/>',
   // Jadwal shalat
@@ -424,6 +436,11 @@ function rtBtn(ic, lbl, attrs, long = lbl, on = false) {
 }
 const RT_SET = rtBtn('settings', 'Pengaturan', 'data-act="settings" aria-label="Pengaturan" title="Pengaturan"');
 const RT_SEP = '<span class="rt-sep" aria-hidden="true"></span>';
+// Putar tampilan (v60): 90° ke kanan → ke kiri → normal, tanpa mengubah rotasi perangkat.
+const ROT_LBL = ROT_IN ? 'Putar tampilan lagi (sedang diputar)' : 'Putar tampilan (tanpa memutar perangkat)';
+const RT_ROT = rtBtn('rotate', 'Putar', `data-act="rot" aria-pressed="${ROT_IN}" aria-label="${ROT_LBL}" title="${ROT_LBL}"`, 'Putar tampilan', ROT_IN);
+// Di halaman selain bacaan tombol hanya muncul saat tampilan sedang diputar, supaya selalu bisa dikembalikan.
+const ROT_MAIN = ROT_IN ? `<button type="button" class="icon-btn on rot-main" data-act="rot" aria-pressed="true" aria-label="${ROT_LBL}" title="${ROT_LBL}">${icon('rotate')}</button>` : '';
 
 let toastTimer = null;
 function toast(msg, ms = 2200) {
@@ -521,6 +538,7 @@ let readObserver = null;
 let lastReadTimer = null;
 
 function route() {
+  if (ROT_SHELL) return;
   rkTick(); // waktu sampai di sini dicatat untuk halaman sebelumnya
   rkVis = [];
   rkLive = null;
@@ -648,7 +666,7 @@ function mainTop(title, sub, extra = '', logo = false) {
     <header class="topbar">
       <div class="brand">${logo ? `<span class="logo">${icon('book')}</span>` : ''}
         <div><h1>${title}</h1><p>${sub}</p></div>
-      </div>${extra}
+      </div>${extra}${ROT_MAIN}
     </header>`;
 }
 const appFoot = () => `
@@ -719,7 +737,7 @@ function pzHTML() {
 /* ---------------- Beranda ---------------- */
 function renderBeranda() {
   document.title = "Al-Qur'anku";
-  hcCal = null; hcSel = null;
+  hcCal = null; hcHj = null; hcSel = null;
   // Jam shalat tersusun ke bawah, lalu kalender bulanan langsung di bawahnya (v59).
   app.innerHTML = `${mainTop("Al-Qur'anku", "Assalamu'alaikum", '', true)}
     <main class="wrap home">
@@ -1434,7 +1452,7 @@ async function renderSurah(n, target, seq) {
         ${rtBtn('play-o', 'Murottal', 'data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)"')}
         ${rtBtn('page', 'Per halaman', 'data-act="view-page" aria-label="Tampilan halaman mushaf 15 baris" title="Tampilan halaman mushaf (15 baris)"')}
         ${rtBtn('flag', 'Waqaf', `data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'"`, "Tandai waqaf &amp; ibtida'", markMode)}
-        ${RT_SEP}${RT_SET}
+        ${RT_ROT}${RT_SEP}${RT_SET}
       </nav>
     </header>
     <main class="wrap" id="reader"><div class="loading">Memuat surah…</div></main>`;
@@ -1803,7 +1821,7 @@ async function renderPage(p, seq, hafal = false, tf = null) {
           ${rtBtn('ayat', 'Per ayat', 'data-act="view-ayat" aria-label="Tampilan per ayat dengan terjemahan" title="Tampilan per ayat (dengan terjemahan)"', 'Tampilan per ayat')}
         </div>
         <button type="button" class="icon-btn rt rt-dots" data-act="rt-more" aria-expanded="false" aria-controls="rt-more" aria-label="Alat lainnya" title="Alat lainnya">${icon('dots')}</button>`}
-        ${RT_SEP}${RT_SET}
+        ${RT_ROT}${RT_SEP}${RT_SET}
       </nav>
     </header>
     <main class="page-wrap${hafal ? '' : ' read'}${spread ? ' spread-on' : ''}${mode === 'scroll' ? ' scroll-on' : ''}" id="reader"><div class="loading">Memuat halaman…</div></main>`;
@@ -4550,11 +4568,14 @@ function wsHomeHTML() {
     </section>`;
 }
 
-// Kalender bulanan (Masehi, mulai Senin) dengan tanggal Hijriah kecil di tiap hari.
+// Kalender bulanan mulai Senin. Mode Masehi: tanggal Masehi besar + Hijriah kecil; mode Hijriah (v60):
+// satu bulan Hijriah dengan tanggal Hijriah besar + Masehi kecil. Pilihan disimpan di settings.hcKal.
 const HBLN3 = ['Muh', 'Saf', 'Rab I', 'Rab II', 'Jum I', 'Jum II', 'Raj', "Sya", 'Ram', 'Syaw', "Dzq", 'Dzh'];
 const HC_WD = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Ahad'];
 const HC_EVENTS = [[9, 1, 'Awal Ramadhan'], [10, 1, 'Idul Fitri'], [12, 9, 'Puasa Arafah'], [12, 10, 'Idul Adha'], [1, 1, 'Tahun Baru Hijriah'], [1, 10, 'Puasa Asyura']];
-let hcCal = null; // { y, m } bulan Masehi yang tampil di beranda
+let hcCal = null; // { y, m } bulan Masehi yang tampil di beranda (mode Masehi)
+let hcHj = null; // { hy, hm } bulan Hijriah yang tampil di beranda (mode Hijriah)
+const hcHijriMode = () => state.settings.hcKal === 'hijriah';
 let hcSel = null; // dayNum tanggal terpilih
 function hcEvents(I) {
   const t = Falak.hijri(I.n.y, I.n.m, I.n.d, hjAdj);
@@ -4572,29 +4593,48 @@ function hcEvents(I) {
 function hcCalHTML() {
   const I = wsInfo();
   const today = I.n.dn;
-  if (!hcCal) hcCal = { y: I.n.y, m: I.n.m };
-  const { y, m } = hcCal;
-  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const dn1 = Falak.dayNum(y, m, 1);
+  const hij = hcHijriMode();
+  // Bulan yang tampil: dn1 = hari pertama, days = jumlah hari.
+  let dn1, days;
+  if (hij) {
+    if (!hcHj) { const t = Falak.hijri(I.n.y, I.n.m, I.n.d, hjAdj); hcHj = { hy: t.y, hm: t.m }; }
+    const info = Falak.monthInfo(hcHj.hy, hcHj.hm, hjAdj);
+    dn1 = info.start; days = info.len;
+  } else {
+    if (!hcCal) hcCal = { y: I.n.y, m: I.n.m };
+    days = new Date(Date.UTC(hcCal.y, hcCal.m, 0)).getUTCDate();
+    dn1 = Falak.dayNum(hcCal.y, hcCal.m, 1);
+  }
   const inMonth = (dn) => dn >= dn1 && dn < dn1 + days;
   if (hcSel === null || !inMonth(hcSel)) hcSel = inMonth(today) ? today : dn1;
-  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // 0 = Senin
-  let h = Falak.hijri(y, m, 1, hjAdj);
+  const [fy, fm, fd] = Falak.ymdOfDayNum(dn1);
+  const [ly, lm, ld] = Falak.ymdOfDayNum(dn1 + days - 1);
+  const dow1 = new Date(Date.UTC(fy, fm - 1, fd)).getUTCDay(); // 0 = Ahad
+  const lead = (dow1 + 6) % 7; // 0 = Senin
+  let h = Falak.hijri(fy, fm, fd, hjAdj);
   const hs = [];
   let cells = '<span class="hc-d empty" aria-hidden="true"></span>'.repeat(lead);
-  for (let d = 1; d <= days; d++) {
-    const dn = dn1 + d - 1;
-    if (dn >= h.start + h.len) h = Falak.hijri(y, m, d, hjAdj);
+  for (let i = 0; i < days; i++) {
+    const dn = dn1 + i;
+    const [gy, gm, gd] = Falak.ymdOfDayNum(dn);
+    if (dn >= h.start + h.len) h = Falak.hijri(gy, gm, gd, hjAdj);
     const hd = dn - h.start + 1;
     if (!hs.length || hs[hs.length - 1].m !== h.m) hs.push({ y: h.y, m: h.m });
-    const dow = (lead + d) % 7; // 0 = Ahad (seperti getUTCDay)
+    const dow = (dow1 + i) % 7;
     const kinds = [...new Set(hjTags({ m: h.m, d: hd }, dow).map((x) => x[0]))];
-    cells += `<button type="button" class="hc-d${dn === today ? ' today' : ''}${dn === hcSel ? ' sel' : ''}${dow === 5 ? ' jum' : ''}" data-act="hc-day" data-dn="${dn}" aria-pressed="${dn === hcSel}" aria-label="${gregStr(y, m, d)}, ${hd} ${Falak.BULAN[h.m - 1]} ${h.y} H${dn === today ? ' (hari ini)' : ''}">
-        <b>${d}</b><small>${hd === 1 || d === 1 ? `${hd} ${HBLN3[h.m - 1]}` : hd}</small>${kinds.length ? `<i>${kinds.map((k) => `<em class="dot-${k}"></em>`).join('')}</i>` : ''}</button>`;
+    const hLbl = `${hd} ${Falak.BULAN[h.m - 1]} ${h.y} H`;
+    // Angka besar = kalender yang dipilih; angka kecil = kalender satunya (nama bulan di hari pertamanya).
+    const big = hij ? hd : gd;
+    const small = hij ? (gd === 1 || i === 0 ? `${gd} ${BLN3[gm - 1]}` : gd) : (hd === 1 || i === 0 ? `${hd} ${HBLN3[h.m - 1]}` : hd);
+    cells += `<button type="button" class="hc-d${dn === today ? ' today' : ''}${dn === hcSel ? ' sel' : ''}${dow === 5 ? ' jum' : ''}" data-act="hc-day" data-dn="${dn}" aria-pressed="${dn === hcSel}" aria-label="${hij ? `${hLbl}, ${gregStr(gy, gm, gd)}` : `${gregStr(gy, gm, gd)}, ${hLbl}`}${dn === today ? ' (hari ini)' : ''}">
+        <b>${big}</b><small>${small}</small>${kinds.length ? `<i>${kinds.map((k) => `<em class="dot-${k}"></em>`).join('')}</i>` : ''}</button>`;
   }
-  const hj = hs.length > 1 && hs[0].y !== hs[hs.length - 1].y
-    ? hs.map((x) => `${Falak.BULAN[x.m - 1]} ${x.y}`).join(' – ') + ' H'
-    : `${hs.map((x) => Falak.BULAN[x.m - 1]).join(' – ')} ${hs[hs.length - 1].y} H`;
+  const title = hij ? `${Falak.BULAN[hcHj.hm - 1]} ${hcHj.hy} H` : `${BLN[hcCal.m - 1]} ${hcCal.y}`;
+  const sub = hij
+    ? `${fd} ${BLN3[fm - 1]}${fy !== ly ? ` ${fy}` : ''} – ${ld} ${BLN3[lm - 1]} ${ly}`
+    : hs.length > 1 && hs[0].y !== hs[hs.length - 1].y
+      ? hs.map((x) => `${Falak.BULAN[x.m - 1]} ${x.y}`).join(' – ') + ' H'
+      : `${hs.map((x) => Falak.BULAN[x.m - 1]).join(' – ')} ${hs[hs.length - 1].y} H`;
   // Rincian tanggal terpilih
   const [sy, sm, sd] = Falak.ymdOfDayNum(hcSel);
   const sh = Falak.hijri(sy, sm, sd, hjAdj);
@@ -4604,11 +4644,13 @@ function hcCalHTML() {
   const rel = df === 0 ? 'Hari ini' : df === 1 ? 'Besok' : df === -1 ? 'Kemarin' : df > 0 ? `${df} hari lagi` : `${-df} hari yang lalu`;
   const ev = hcEvents(I);
   const evRel = (dd) => (dd === 0 ? 'Hari ini' : dd === 1 ? 'Besok' : `${dd} hari lagi`);
+  const modeBtn = (k, l) => `<button type="button" class="${(k === 'hijriah') === hij ? 'active' : ''}" data-act="hc-mode" data-v="${k}" aria-pressed="${(k === 'hijriah') === hij}">${l}</button>`;
   return `
     <div class="hc-card">
+      <div class="hc-top"><div class="seg hc-mode" role="group" aria-label="Jenis kalender">${modeBtn('masehi', 'Masehi')}${modeBtn('hijriah', 'Hijriah')}</div></div>
       <div class="hc-head">
         <button type="button" class="icon-btn" data-act="hc-prev" aria-label="Bulan sebelumnya">${icon('chev-left')}</button>
-        <div><h3>${BLN[m - 1]} ${y}</h3><p>${hj}</p></div>
+        <div><h3>${title}</h3><p>${sub}</p></div>
         ${inMonth(today) ? '' : '<button type="button" class="hc-today" data-act="hc-today">Hari ini</button>'}
         <button type="button" class="icon-btn" data-act="hc-next" aria-label="Bulan berikutnya">${icon('chev-right')}</button>
       </div>
@@ -4633,20 +4675,36 @@ function hcCalHTML() {
       </button>`; }).join('')}
     </div>` : ''}`;
 }
+// Bulan (Masehi & Hijriah) yang memuat tanggal dn — dipakai saat ganti jenis kalender / membuka hari penting.
+function hcShow(dn) {
+  const [gy, gm, gd] = Falak.ymdOfDayNum(dn);
+  const hh = Falak.hijri(gy, gm, gd, hjAdj);
+  hcCal = { y: gy, m: gm };
+  hcHj = { hy: hh.y, hm: hh.m };
+  hcSel = dn;
+}
 function hcDraw() {
   const c = $('#hc-cal');
   if (!c) return;
   const a = document.activeElement;
   const act = a && c.contains(a) ? a.dataset.act : null;
   c.innerHTML = hcCalHTML();
-  const f = act === 'hc-day' ? $('.hc-d.sel', c) : act === 'hc-today' ? $('.hc-d.today', c) : act ? $(`[data-act="${act}"]`, c) : null;
+  const f = act === 'hc-day' ? $('.hc-d.sel', c) : act === 'hc-today' ? $('.hc-d.today', c) : act === 'hc-mode' ? $('.hc-mode .active', c)
+    : act ? $(`[data-act="${act}"]`, c) : null;
   if (f) f.focus();
 }
 function hcMove(delta) {
-  let { y, m } = hcCal;
-  m += delta;
-  if (m < 1) { m = 12; y--; } else if (m > 12) { m = 1; y++; }
-  hcCal = { y, m };
+  if (hcHijriMode()) {
+    let { hy, hm } = hcHj;
+    hm += delta;
+    if (hm < 1) { hm = 12; hy--; } else if (hm > 12) { hm = 1; hy++; }
+    hcHj = { hy, hm };
+  } else {
+    let { y, m } = hcCal;
+    m += delta;
+    if (m < 1) { m = 12; y--; } else if (m > 12) { m = 1; y++; }
+    hcCal = { y, m };
+  }
   hcSel = null;
   hcDraw();
 }
@@ -7457,12 +7515,20 @@ document.addEventListener('click', (e) => {
     case 'ws-day': wsSel = +btn.dataset.dn; $('#ws-cal').innerHTML = wsCalHTML(wsInfo()); break;
     case 'hc-prev': hcMove(-1); break;
     case 'hc-next': hcMove(1); break;
-    case 'hc-today': hcCal = null; hcSel = null; hcDraw(); break;
+    case 'hc-today': hcCal = null; hcHj = null; hcSel = null; hcDraw(); break;
+    case 'hc-mode': {
+      const v = btn.dataset.v === 'hijriah' ? 'hijriah' : 'masehi';
+      if (state.settings.hcKal === v) break;
+      state.settings.hcKal = v;
+      saveState();
+      if (hcSel !== null) hcShow(hcSel); // tetap di tanggal yang sedang dipilih
+      hcDraw();
+      break;
+    }
+    case 'rot': rotNext(); break;
     case 'hc-day': hcSel = +btn.dataset.dn; hcDraw(); break;
     case 'hc-go': {
-      const dn = +btn.dataset.dn;
-      const [gy, gm] = Falak.ymdOfDayNum(dn);
-      hcCal = { y: gy, m: gm }; hcSel = dn;
+      hcShow(+btn.dataset.dn);
       hcDraw();
       const sel = $('#hc-cal .hc-d.sel');
       if (sel) { sel.scrollIntoView({ behavior: 'smooth', block: 'center' }); sel.focus({ preventScroll: true }); }
@@ -7480,9 +7546,70 @@ document.addEventListener('click', (e) => {
   }
 });
 
+/* ---------------- Putar tampilan (v60) ----------------
+   Tombol "Putar" memutar tampilan aplikasi 90° ke kanan → 90° ke kiri → normal, TANPA mengubah rotasi
+   perangkat (berguna saat rotasi perangkat dikunci). Caranya: halaman luar dimuat ulang dengan ?rot=90/270
+   dan hanya menjadi bingkai (rotShell); aplikasi berjalan di dalam iframe berukuran tinggi×lebar layar
+   yang diputar dengan CSS. Karena lebar & tinggi iframe tertukar, seluruh tata letak (2 halaman di layar
+   lebar, gulir, media query) mengikuti arah baru dengan sendirinya. Bingkai tidak pernah menulis ke
+   penyimpanan (lihat saveState). */
+const rotOrigin = () => (location.origin === 'null' ? '*' : location.origin);
+function rotNext() {
+  if (ROT_IN) { try { window.parent.postMessage({ aqRot: 'next' }, rotOrigin()); } catch (e) { /* abaikan */ } return; }
+  const u = new URL(location.href);
+  u.searchParams.set('rot', '90');
+  location.replace(u.pathname + u.search + u.hash);
+}
+function rotShell() {
+  document.documentElement.classList.add('rot-shell');
+  app.innerHTML = '';
+  let ang = ROT_ANG;
+  const wrap = document.createElement('div');
+  wrap.id = 'rot-wrap';
+  const f = document.createElement('iframe');
+  f.id = 'rot-frame';
+  f.title = "Al-Qur'anku (tampilan diputar)";
+  f.setAttribute('allow', 'autoplay; fullscreen; screen-wake-lock; clipboard-write; microphone; geolocation');
+  const u = new URL(location.href);
+  u.searchParams.delete('rot');
+  const baseSearch = u.search; // parameter lain (bila ada) dipertahankan saat kembali normal
+  u.searchParams.set('rotin', '1');
+  f.src = u.pathname + u.search + u.hash;
+  wrap.appendChild(f);
+  document.body.appendChild(wrap);
+  const lay = () => {
+    const r = wrap.getBoundingClientRect();
+    const W = Math.round(r.width), H = Math.round(r.height);
+    f.style.width = `${H}px`;
+    f.style.height = `${W}px`;
+    f.style.transform = ang === 90 ? `translate(${W}px, 0) rotate(90deg)` : `translate(0, ${H}px) rotate(-90deg)`;
+  };
+  const innerHash = () => { try { return f.contentWindow.location.hash || ''; } catch (e) { return ''; } };
+  const shellUrl = () => `${location.pathname}${baseSearch ? `${baseSearch}&` : '?'}rot=${ang}${innerHash()}`;
+  lay();
+  window.addEventListener('resize', lay);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', lay);
+  f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) { /* abaikan */ } });
+  window.addEventListener('message', (e) => {
+    if (e.source !== f.contentWindow || (location.origin !== 'null' && e.origin !== location.origin) || !e.data) return;
+    if (e.data.aqRot === 'hash') {
+      history.replaceState(null, '', shellUrl());
+    } else if (e.data.aqRot === 'next') {
+      if (ang === 90) {
+        ang = 270;
+        history.replaceState(null, '', shellUrl());
+        lay();
+      } else {
+        location.replace(location.pathname + baseSearch + innerHash()); // kembali normal
+      }
+    }
+  });
+}
+if (ROT_IN) window.addEventListener('hashchange', () => { try { window.parent.postMessage({ aqRot: 'hash' }, rotOrigin()); } catch (e) { /* abaikan */ } });
+
 /* ---------------- Mulai ---------------- */
 applySettings();
-route();
+if (ROT_SHELL) rotShell(); else route();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
