@@ -217,12 +217,14 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   diganti bacaan pindah ke riwayat itu di ayat yang sama.
   - **Hafs**, dikelompokkan di pilihan qari (v54 menambah imam Masjidil Haram & Masjid Nabawi):
     - *Imam Masjidil Haram*: Abdurrahman as-Sudais, Maher al-Muaiqly, Yasser ad-Dosari, Bandar Baleela,
-      Abdullah al-Juhany, Saud ash-Shuraim, Ali Jaber;
+      Abdullah al-Juhany, Badr al-Turki (v55), Saud ash-Shuraim, Ali Jaber;
     - *Imam Masjid Nabawi*: Ali al-Hudhaifi (bawaan), Salah al-Budair, Abdulmohsen al-Qasim, Muhammad Ayyub;
     - *Qari lain*: Mishary al-Afasy, Mahmoud Khalil al-Husary, Muhammad Siddiq al-Minshawi.
 
     Semua per ayat (everyayah.com), kecuali Bandar Baleela: per surah dari mp3quran.net dengan data waktu per
-    ayat, jadi sorot ayat, ulang ayat, dan ulang rentang tetap bisa. Basmalah qari per ayat diputar sebelum
+    ayat, jadi sorot ayat, ulang ayat, dan ulang rentang tetap bisa; dan Badr al-Turki: per surah dari
+    mp3quran.net tanpa data waktu (114 berkas surah diperiksa ada semua), jadi diputar seluruh surah tanpa sorot
+    dan tanpa ulang ayat. Basmalah qari per ayat diputar sebelum
     ayat 1 (kecuali Al-Fatihah dan At-Taubah).
   - **Syu'bah** (per surah): Ali al-Hudhaifi (bawaan, dengan data waktu per ayat), Ahmad Deeban, dan Saber
     Abdulhakam (mujawwad). Dua qari terakhir belum punya data waktu, jadi diputar seluruh surah tanpa sorot

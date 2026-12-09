@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v54'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v55'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -156,7 +156,8 @@ const HEAD_JUZ = { 62: 4, 121: 6, 201: 10, 502: 26 };
 
 /* Qari murottal. Hafs: berkas per ayat dari everyayah.com (batas ayat pasti tepat), kecuali Bandar Baleela
    (tidak ada di everyayah): berkas per surah dari mp3quran.net dengan data waktu per ayat (read 217) yang sudah
-   dicocokkan dengan jeda bacaan di audionya. Syu'bah: berkas per surah dari mp3quran.net; Ali al-Hudhaifi punya
+   dicocokkan dengan jeda bacaan di audionya, dan Badr al-Turki: per surah dari mp3quran.net tanpa data waktu
+   (diputar per surah tanpa sorot ayat). Syu'bah: berkas per surah dari mp3quran.net; Ali al-Hudhaifi punya
    data waktu per ayat (read 305) yang juga sudah dicocokkan, qari Syu'bah lain belum punya sehingga diputar per
    surah tanpa sorot ayat. (Data waktu Hafs mp3quran qari lain tidak dipakai: ada yang kurang ayat terakhir,
    label Al-Fatihah bergeser, dan At-Taubah Al-Minshawi meleset ±8 detik mulai ayat 92.)
@@ -168,6 +169,7 @@ const QARI = {
   dosari: { name: 'Yasser ad-Dosari', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/' },
   baleela: { name: 'Bandar Baleela', riw: 'hafs', kind: 'surah', grp: 'haram', base: 'https://cdn.mp3quran.net/audio/bandar-baleela/r1/', read: 217 },
   juhany: { name: 'Abdullah al-Juhany', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/Abdullaah_3awwaad_Al-Juhaynee_128kbps/' },
+  turki: { name: 'Badr al-Turki', riw: 'hafs', kind: 'surah', grp: 'haram', base: 'https://cdn.mp3quran.net/audio/badr-turki/r1/' },
   shuraim: { name: 'Saud ash-Shuraim', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/Saood_ash-Shuraym_128kbps/' },
   'ali-jaber': { name: 'Ali Jaber', riw: 'hafs', kind: 'ayat', grp: 'haram', base: 'https://everyayah.com/data/Ali_Jaber_64kbps/' },
   budair: { name: 'Salah al-Budair', riw: 'hafs', kind: 'ayat', grp: 'nabawi', base: 'https://everyayah.com/data/Salah_Al_Budair_128kbps/' },
@@ -6726,7 +6728,7 @@ function mrPanelRender() {
       <label class="switch"><input type="checkbox" name="mrFollow"${st.mrFollow ? ' checked' : ''}><span>Sorot ayat yang dibaca &amp; ikut pindah halaman</span></label>
 
       <h3>Ulang (menghafal)</h3>
-      ${timed ? '' : `<p class="hint">${esc(q.name)} belum punya data waktu per ayat, jadi ayat tidak bisa diulang satu per satu. Untuk menghafal riwayat Syu'bah, pilih Ali al-Hudhaifi.</p>`}
+      ${timed ? '' : `<p class="hint">${esc(q.name)} belum punya data waktu per ayat, jadi ayat tidak bisa diulang satu per satu. Untuk menghafal, pilih ${q.riw === 'syubah' ? 'Ali al-Hudhaifi' : 'qari Hafs lain'}.</p>`}
       <div class="field"><span>Ulang tiap ayat</span>${seg2(MR_REPS, st.mrRep, 'mr-rep', (v) => (v === 1 ? 'Tidak' : `${v}×`), !timed)}</div>
       <div class="field"><span>Jeda sesudah tiap ayat (untuk menirukan)</span>${seg2(MR_GAPS, +st.mrGap, 'mr-gap', (v) => MR_GAP_LBL[v], !timed)}</div>
       <div class="field"><span>Ulang rentang ayat · ${esc(mrLatin(s))}</span>
@@ -6756,7 +6758,7 @@ function mrPanelRender() {
         }).join('')}
         <button type="button" class="btn ghost" data-act="mr-del-all">Hapus semua audio tersimpan</button></details>` : ''}
       <p class="source">Audio Hafs per ayat: <a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a>.
-        Audio Syu'bah, Bandar Baleela, &amp; data waktu ayatnya: <a href="https://mp3quran.net" target="_blank" rel="noopener">mp3quran.net</a>.</p>
+        Audio Syu'bah, Bandar Baleela, Badr al-Turki, &amp; data waktu ayatnya: <a href="https://mp3quran.net" target="_blank" rel="noopener">mp3quran.net</a>.</p>
     </div>`;
 }
 function mrPanelChange(e) {
