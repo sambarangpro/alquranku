@@ -70,6 +70,14 @@
   font-display: block;
 }
 
+/* DigitalKhatt New Madina (SIL OFL 1.1, lihat OFL-DigitalKhatt.txt): pilihan huruf halaman mushaf Hafs. */
+@font-face {
+  font-family: 'DigitalKhatt New Madina';
+  src: url('dk-madina.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: block;
+}
+
 /* Nama surah: "Surah name font v1" (Quranic Universal Library / Tarteel). */
 @font-face {
   font-family: 'Surah Name V1';
@@ -366,6 +374,7 @@ a.row:hover { background: var(--accent-soft); }
 .kf-hafs { font-family: 'KFGQPC Hafs', var(--arab-font); }
 :root[data-riwayah="banding"] .arab { line-height: 2.1; }
 .end.kf-hafs { font-size: 1em; }
+.dk-madina { font-family: 'DigitalKhatt New Madina', 'KFGQPC Hafs', var(--arab-font); }
 
 /* ---------- Waqaf & ibtida' pribadi ---------- */
 .wb-w, .wb-i {

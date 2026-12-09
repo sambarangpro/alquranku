@@ -326,6 +326,19 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   bingkai nama surah, dan tanda rub' di halaman mushaf. Ikon aplikasi ikut hijau dengan bintang cokelat
   muda. Warna diatur lewat variabel CSS di awal `style.css` (`--brand`, `--accent`, `--gold` = cokelat
   ornamen) dan lapisan "Desain v50" di akhir berkas.
+- **Pilihan huruf (v51)** di Pengaturan → Tampilan:
+  - **Huruf halaman mushaf (riwayat Hafs):** *KFGQPC Hafs* (bawaan) atau *DigitalKhatt New Madina*. Riwayat
+    Syu'bah selalu memakai KFGQPC Shouba. DigitalKhatt memakai teksnya sendiri (`dk-hafs.json`), satu satuan
+    per kata teks KFGQPC Hafs, jadi tata letak 15 baris, tanda merah beda riwayat, waqaf & ibtida',
+    keterangan cara baca, dan hafalan/Tahfidz tetap memakai indeks kata yang sama. Warna tajwid dihitung
+    pada teks KFGQPC lalu dipindah ke kata DigitalKhatt per huruf dasar (`tjMapDK`): 77.429 dari 77.430
+    kata cocok; hanya فَٱدَّٰرَٰءۡتُمۡ (2:72) tampil tanpa warna karena hamzahnya ditulis berbeda. Lebar
+    baris penuh DigitalKhatt 19 em (2,5% lebih lebar dari KFGQPC). Lembar-lembar (tajwid ayat, beda bacaan,
+    kata) tetap menampilkan teks KFGQPC.
+  - **Huruf Arab per ayat (Hafs tanpa tanda beda):** Amiri Quran, Scheherazade New, atau *KFGQPC Hafs*.
+    Pilihan KFGQPC sekaligus memakai teks Hafs Mushaf Madinah KFGQPC (bukan teks equran.id), karena teks
+    equran.id kehilangan tanda mad ۤ (mis. أُولَٰٓئِكَ, سَوَآءٌ) bila memakai huruf KFGQPC; warna tajwid
+    ikut tampil.
 - Simpan semua surah ke perangkat untuk dibaca offline
 - Ekspor/impor cadangan penanda, catatan ayat, tanda waqaf/ibtida', nilai tes, skor permainan, Tahfidz (daftar
   hafalan, jadwal murajaah, target), dan rekap membaca (JSON). Rekaman suara tidak ikut cadangan.
@@ -347,6 +360,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   membandingkan kata per kata teks resmi *KFGQPC Hafs v0.18* (`hafs.json`, font `hafs.woff2`) dan
   *Shouba v0.8*. Tanda waqaf diabaikan; perbedaan yang hanya spasi dibuang (36:22, 37:17, 41:51), dan
   2:72 dikecualikan karena hanya perubahan ejaan digital di data Hafs v18. Belum ditinjau ahli qira'at.
+- **Huruf DigitalKhatt New Madina** (`dk-madina.woff2`, rilis *fonts-v0.1.0* dari
+  [DigitalKhatt/typesetting](https://github.com/DigitalKhatt/typesetting), SHA-256 cocok dengan
+  `SHA256SUMS.txt` rilisnya). Lisensi **SIL Open Font License 1.1** (`OFL-DigitalKhatt.txt`). Teksnya
+  (`dk-hafs.json`) dari `quran_text_madina.ts` di [DigitalKhatt/digitalkhatt-js](https://github.com/DigitalKhatt/digitalkhatt-js)
+  (MIT): kata disusun ulang per ayat & dicocokkan dengan kata teks KFGQPC Hafs (6.236 ayat cocok; tanda ۞
+  dilepas karena sudah jadi token sendiri; لَّوۡمَا 15:7, مَالِيَ 27:20 & 36:22 yang ditulis terpisah di
+  DigitalKhatt digabung jadi satu satuan). Huruf tidak diubah.
 
 - **Tata letak 15 baris** (`pages-hafs.json`, `pages-syubah.json`): nomor halaman & baris tiap kata
   dari paket [quran-qcf4](https://www.npmjs.com/package/quran-qcf4) (Mushaf Madinah, KFGQPC), lalu
@@ -427,6 +447,7 @@ Lalu buka http://localhost:5510
 - `falak.js`: hisab jadwal shalat & kalender Hijriah (`Falak.jadwal`, `Falak.hijri`, `Falak.monthInfo`)
 - `kota.js`: daftar kabupaten/kota untuk jadwal shalat (dimuat saat memilih lokasi)
 - `sw.js`: service worker (mode offline)
+- Huruf: `hafs.woff2`, `shouba.woff2` (KFGQPC), `dk-madina.woff2` (DigitalKhatt, OFL 1.1), `surah-name-v1.woff2`
 - `manifest.webmanifest`, ikon `icon*.png`/`icon.svg`: supaya bisa dipasang sebagai aplikasi
 
 ## Hak cipta
