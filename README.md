@@ -128,6 +128,12 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     dengan CSS. Bingkai tidak pernah menulis ke penyimpanan. Saat diputar, tombol Putar juga muncul di
     bilah atas halaman utama supaya selalu bisa dikembalikan. Murottal yang sedang berbunyi berhenti
     saat tampilan diputar/dikembalikan (halaman dimuat ulang).
+    **Bacaan memenuhi layar saat diputar (v61)**: lebar halaman tidak dibatasi, ruang kosong untuk bilah
+    alat dihapus (bilah menimpa halaman saat dimunculkan), dan tinggi halaman mengisi layar. 2 halaman:
+    masing-masing setengah lebar layar, setinggi layar. 1 halaman di layar tegak: selebar & setinggi
+    layar. 1 halaman di layar mendatar (HP, atau tablet dengan pilihan 1 halaman): selebar layar dan
+    digulir. Catatan riwayat di tepi halaman disembunyikan selama diputar (kata beda riwayat tetap
+    merah dan bisa diketuk).
   - **Lompat halaman**: ketuk atau tahan nomor halaman → deret nomor halaman 1–604 (dengan nama surah)
     yang digeser ke kanan-kiri, urut dari kanan seperti arah mushaf; ketuk nomornya.
   - **Lompat ayat**: **ketuk nomor ayat** di halaman (atau "Pilih ayat" di dropdown surah) → deret nomor
@@ -365,6 +371,12 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **Dropdown rancangan sendiri (v61)**: semua `<select>` (pengaturan, qari, metode jadwal, target rekap,
+  pilih surah/juz di hafalan, tes tajwid, permainan & tahfidz) tampil sebagai tombol bergaya aplikasi
+  dengan daftar pilihan milik sendiri — bukan daftar bawaan sistem, yang juga tidak ikut berputar saat
+  tampilan diputar. `<select>` asli tetap ada di DOM (tersembunyi) sehingga nilai & peristiwa `change`
+  bekerja seperti biasa (`selEnhance`/`selOpen` di `app.js`). Papan ketik: panah, Home/End, ketik huruf
+  untuk melompat, Esc menutup.
 - **Tampilan (v50)**: modern minimalis — latar putih gading, kartu bersudut bulat dengan bayangan halus,
   aksen hijau `#00a896` (teks & tombol memakai hijau sedikit lebih tua `#008577` agar tetap terbaca; mode
   gelap `#2cc5ae`), lis (garis tepi) dan ornamen cokelat muda (v60: `#bd9a74`; mode gelap `#a88c6c`): bintang delapan

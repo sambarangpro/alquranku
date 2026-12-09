@@ -15,11 +15,12 @@ const ROT_TOP = (() => { try { return window.parent === window; } catch (e) { re
 const ROT_ANG = ROT_TOP && ['90', '270'].includes(ROT_Q.get('rot')) ? +ROT_Q.get('rot') : 0;
 const ROT_SHELL = ROT_ANG !== 0;
 const ROT_IN = !ROT_TOP && ROT_Q.has('rotin');
+if (ROT_IN) document.documentElement.classList.add('rot-in'); // bacaan memenuhi layar (v61, lihat fitPage)
 
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v60'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v61'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -381,6 +382,7 @@ const ICONS = {
   settings: '<path d="M3.5 7h8.75M17.75 7h2.75M3.5 17h2.75M11.75 17h8.75"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
   'chev-left': '<path d="M15 18l-6-6 6-6"/>',
+  'chev-down': '<path d="M6 9l6 6 6-6"/>',
   'chev-right': '<path d="M9 18l6-6-6-6"/>',
   close: '<path d="M18 6L6 18M6 6l12 12"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
@@ -1630,13 +1632,15 @@ function pageMode(hafal) {
   const h = window.innerHeight;
   if (w > h && h < 500) return 'scroll';
   if (!hafal && state.settings.pageSpread !== 'satu' && w >= 900 && w >= h * 1.15) return 'spread';
+  // Tampilan diputar (v61): 1 halaman di layar mendatar → selebar layar & digulir, supaya layar terisi penuh.
+  if (ROT_IN && !hafal && w > h) return 'scroll';
   return 'single';
 }
 let lastPageMode = null;
 // HP dimiringkan → pesan singkat (sekali tiap masuk mode gulir).
 function notePageMode(mode) {
   if (mode === 'scroll' && lastPageMode !== 'scroll' && window.matchMedia('(pointer: coarse)').matches) {
-    toast('Mode gulir layar penuh — tegakkan HP untuk melihat 1 halaman utuh', 3500);
+    toast(ROT_IN ? 'Tampilan diputar — halaman selebar layar, gulir ke bawah' : 'Mode gulir layar penuh — tegakkan HP untuk melihat 1 halaman utuh', 3500);
   }
   lastPageMode = mode;
   const r = $('#reader');
@@ -1975,15 +1979,20 @@ function fitPage() {
   const n = mps.length; // 1 atau 2 halaman berdampingan
   const mode = pageCur ? pageCur.mode : 'single';
   // HP dimiringkan (mode gulir): halaman selebar layar, tingginya bebas (digulir).
-  let fw = Math.min((wrapW - n * chrome) / n, mode === 'scroll' ? 900 : 620);
   const hafal = pageCur && pageCur.hafal;
+  // Tampilan diputar (v61): bacaan memenuhi layar — tanpa batas lebar, tanpa ruang kosong untuk bilah alat
+  // (bilah alat menimpa halaman saat dimunculkan), dan tinggi halaman mengisi layar (1 maupun 2 halaman).
+  const full = ROT_IN && !!pageCur && !hafal && !pageCur.tf;
+  let fw = (wrapW - n * chrome) / n;
+  if (!full) fw = Math.min(fw, mode === 'scroll' ? 900 : 620);
   const tb = $('.topbar');
   const tbH = tb ? tb.offsetHeight : 60;
   let availH = window.innerHeight - 200;
+  const padTop = full ? 6 : tbH + 4;
   if (!hafal) {
     // Mode baca: ruang kosong di atas setinggi bilah alat, supaya saat bilah alat muncul ia tidak
     // menutupi bilah nama surah · riwayat · juz. Tinggi yang tersisa diisi halaman.
-    reader.style.paddingTop = `${tbH + 4}px`;
+    reader.style.paddingTop = `${padTop}px`;
     const outer = (el) => (el ? el.offsetHeight + px(el, 'marginTop', 'marginBottom') : 0);
     availH = window.innerHeight - px(reader, 'paddingTop', 'paddingBottom') - px(document.body, 'paddingBottom')
       - outer($('.pg-bar', reader)) - outer($('.pg-foot', mp)) - 2;
@@ -1997,14 +2006,14 @@ function fitPage() {
       - outer($('.pg-foot', mp)) - (bar ? bar.offsetHeight : 200) - 8;
   }
   // Layar lebar: halaman utuh (1 atau 2) muat setinggi layar.
-  if (mode !== 'scroll' && window.innerWidth >= 700) fw = Math.min(fw, Math.max(320, availH / PAGE_RATIO));
+  if (mode !== 'scroll' && window.innerWidth >= 700) fw = Math.min(fw, Math.max(320, availH / (full ? MIN_RATIO : PAGE_RATIO)));
   fw = Math.max(150, Math.floor(fw));
   // HP (lebar terbatas): tinggi halaman mengikuti tinggi layar dengan mengatur jarak antarbaris —
   // paling panjang MAX_RATIO x lebar, paling pendek MIN_RATIO x lebar (HP pendek). Ukuran huruf tidak
   // berubah kecuali jarak baris terlalu rapat. Sisa ruang (layar sangat tinggi) dibagi atas-bawah.
   let fh = fw * PAGE_RATIO;
-  if ((!hafal || tfm) && mode === 'single' && window.innerWidth < 700) fh = Math.max(fw * MIN_RATIO, Math.min(availH, fw * MAX_RATIO));
-  if (!hafal && availH > fh) reader.style.paddingTop = `${tbH + 4 + Math.floor((availH - fh) / 2)}px`;
+  if (((!hafal || tfm) && mode === 'single' && window.innerWidth < 700) || (full && mode !== 'scroll')) fh = Math.max(fw * MIN_RATIO, Math.min(availH, fw * MAX_RATIO));
+  if (!hafal && availH > fh) reader.style.paddingTop = `${padTop + Math.floor((availH - fh) / 2)}px`;
   const lh = fh / 15;
   const K = LINE_EM[['kfgqpc', 'dk-madina'].find((c) => frame.classList.contains(c)) || 'kf-hafs'];
   const fs = Math.min(fw / K, lh / 1.7);
@@ -7545,6 +7554,163 @@ document.addEventListener('click', (e) => {
     default: break;
   }
 });
+
+/* ---------------- Dropdown rancangan sendiri (v61) ----------------
+   Semua <select> diganti tampilannya: <select> asli tetap ada di DOM (disembunyikan) sehingga kode lain
+   tetap membaca .value dan menerima peristiwa "change" seperti biasa; yang terlihat adalah tombol
+   bergaya aplikasi + daftar pilihan milik sendiri (bukan daftar bawaan sistem, yang juga tidak ikut
+   berputar saat tampilan diputar). Daftar memakai <dialog> modal supaya tampil di atas lembar
+   pengaturan, menutup dengan Esc / ketuk di luar, dan fokus kembali ke tombolnya. */
+let selPop = null; // { d, sel } daftar yang sedang terbuka
+const selName = (sel) => {
+  const a = sel.getAttribute('aria-label');
+  if (a) return a;
+  const lab = sel.closest('label');
+  if (!lab) return 'Pilihan';
+  const sp = $(':scope > span', lab);
+  if (sp) return sp.textContent.trim();
+  return [...lab.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').trim() || 'Pilihan';
+};
+function selSync(sel) {
+  const b = sel._btn;
+  if (!b) return;
+  const o = sel.selectedOptions[0] || sel.options[0];
+  const t = o ? o.textContent.trim() : '';
+  const tx = b.firstElementChild;
+  if (tx.textContent !== t) tx.textContent = t;
+  b.classList.toggle('ph', !sel.value);
+  b.disabled = sel.disabled;
+  b.setAttribute('aria-label', `${selName(sel)}: ${t}`);
+}
+function selEnhance(sel) {
+  if (sel._btn || sel.multiple) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `${sel.className} sel-btn`.trim();
+  b.setAttribute('aria-haspopup', 'listbox');
+  b.setAttribute('aria-expanded', 'false');
+  b.innerHTML = `<span class="sel-t"></span>${icon('chev-down')}`;
+  sel.classList.add('sel-native');
+  sel.tabIndex = -1;
+  sel.setAttribute('aria-hidden', 'true');
+  sel.after(b);
+  sel._btn = b;
+  b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); selOpen(sel); });
+  b.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); selOpen(sel); } });
+  // Ketuk teks label → membuka daftar yang sama.
+  sel.addEventListener('click', (e) => { e.preventDefault(); if (!selPop) selOpen(sel); });
+  new MutationObserver(() => selSync(sel)).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected', 'label'] });
+  selSync(sel);
+}
+function selScan() {
+  $$('select:not(.sel-native)').forEach(selEnhance);
+}
+// Nilai yang diubah lewat kode (tanpa peristiwa): samakan tulisan tombol sesudah interaksi apa pun.
+let selSyncT = 0;
+function selSyncAll() {
+  cancelAnimationFrame(selSyncT);
+  selSyncT = requestAnimationFrame(() => $$('select.sel-native').forEach(selSync));
+}
+function selClose(refocus = true) {
+  if (!selPop) return;
+  const { d, sel } = selPop;
+  selPop = null;
+  if (d.open) d.close();
+  d.remove();
+  if (sel._btn) {
+    sel._btn.setAttribute('aria-expanded', 'false');
+    if (refocus && sel._btn.isConnected) sel._btn.focus({ preventScroll: true });
+  }
+}
+function selPlace() {
+  if (!selPop) return;
+  const { d, sel } = selPop;
+  const b = sel._btn;
+  if (!b || !b.isConnected) { selClose(false); return; }
+  const r = b.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const w = Math.min(Math.max(r.width, 230), vw - 16);
+  d.style.width = `${w}px`;
+  d.style.maxHeight = 'none';
+  const nat = d.scrollHeight + 2;
+  const below = vh - r.bottom - 12, above = r.top - 12;
+  const down = below >= Math.min(nat, 260) || below >= above;
+  const h = Math.min(nat, Math.max(140, down ? below : above), 460);
+  d.style.maxHeight = `${h}px`;
+  d.style.left = `${Math.max(8, Math.min(r.left, vw - w - 8))}px`;
+  d.style.top = `${down ? Math.min(r.bottom + 6, vh - h - 8) : Math.max(8, r.top - 6 - h)}px`;
+}
+function selOpen(sel) {
+  if (selPop && selPop.sel === sel) return;
+  selClose(false);
+  if (sel.disabled || !sel._btn) return;
+  const name = selName(sel);
+  const item = (o) => `<button type="button" role="option" class="sel-o${o.selected ? ' cur' : ''}" aria-selected="${o.selected}" data-i="${o.index}"${o.disabled ? ' disabled' : ''}><span>${esc(o.textContent.trim())}</span>${o.selected ? icon('check') : ''}</button>`;
+  let html = '';
+  for (const c of sel.children) {
+    if (c.tagName === 'OPTGROUP') html += `<div class="sel-g" role="group" aria-label="${esc(c.label)}"><div class="sel-gl" aria-hidden="true">${esc(c.label)}</div>${[...c.children].map(item).join('')}</div>`;
+    else if (c.tagName === 'OPTION') html += item(c);
+  }
+  const d = document.createElement('dialog');
+  d.className = 'sel-pop';
+  d.setAttribute('aria-label', name);
+  d.innerHTML = `<div class="sel-list" role="listbox" aria-label="${esc(name)}">${html}</div>`;
+  document.body.appendChild(d);
+  selPop = { d, sel };
+  sel._btn.setAttribute('aria-expanded', 'true');
+  d.showModal();
+  selPlace();
+  const opts = () => $$('.sel-o:not([disabled])', d);
+  const cur = $('.sel-o.cur', d) || opts()[0];
+  if (cur) { cur.focus({ preventScroll: true }); cur.scrollIntoView({ block: 'center' }); }
+  const pick = (o) => {
+    const i = +o.dataset.i;
+    const changed = sel.selectedIndex !== i;
+    selClose();
+    if (!changed) return;
+    sel.selectedIndex = i;
+    selSync(sel);
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  d.addEventListener('cancel', (e) => { e.preventDefault(); selClose(); });
+  d.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const o = e.target.closest('.sel-o');
+    if (o) pick(o); else if (e.target === d) selClose();
+  });
+  let typed = '', typedT = 0;
+  d.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // tombol panah tidak ikut membalik halaman mushaf di belakangnya
+    const list = opts();
+    const i = list.indexOf(document.activeElement);
+    const go = (j) => { const t = list[Math.max(0, Math.min(list.length - 1, j))]; if (t) { e.preventDefault(); t.focus(); } };
+    if (e.key === 'ArrowDown') go(i + 1);
+    else if (e.key === 'ArrowUp') go(i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(list.length - 1);
+    else if (e.key === 'PageDown') go(i + 8);
+    else if (e.key === 'PageUp') go(i - 8);
+    else if (e.key === 'Tab') { e.preventDefault(); selClose(); }
+    else if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Ketik beberapa huruf → lompat ke pilihan yang diawali / memuat huruf itu.
+      clearTimeout(typedT);
+      typed += e.key.toLowerCase();
+      typedT = setTimeout(() => { typed = ''; }, 800);
+      const txt = (o) => o.textContent.trim().toLowerCase();
+      const hit = list.find((o) => txt(o).startsWith(typed)) || list.find((o) => txt(o).includes(typed));
+      if (hit) hit.focus();
+    }
+  });
+}
+if (!ROT_SHELL) {
+  new MutationObserver(selScan).observe(document.body, { childList: true, subtree: true });
+  selScan();
+  document.addEventListener('change', selSyncAll);
+  document.addEventListener('click', selSyncAll);
+  window.addEventListener('resize', selPlace);
+  window.addEventListener('hashchange', () => selClose(false));
+}
 
 /* ---------------- Putar tampilan (v60) ----------------
    Tombol "Putar" memutar tampilan aplikasi 90° ke kanan → 90° ke kiri → normal, TANPA mengubah rotasi

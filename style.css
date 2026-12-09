@@ -2114,3 +2114,58 @@ html.rot-shell #app, html.rot-shell #toast { display: none; }
   .rd-bar .rd-tools .rt { width: 36px; }
   .rd-bar .rt-sep { margin-inline: 2px; }
 }
+/* ---------- v61: tampilan diputar → bacaan memenuhi layar (1 maupun 2 halaman, HP maupun tablet) ----------
+   Catatan riwayat di tepi halaman disembunyikan (seperti di HP tegak; kata beda riwayat tetap merah &
+   bisa diketuk), tepi luar cukup untuk tanda hizb, dan lebar halaman tidak dibatasi. Ukuran halaman
+   dihitung fitPage (full). */
+html.rot-in .page-wrap { max-width: none; }
+html.rot-in .pg-notes { display: none; }
+@media (min-width: 700px) {
+  html.rot-in .mushaf.has-notes, html.rot-in .page-wrap.scroll-on .mushaf.has-notes { --pm: 42px; }
+  html.rot-in .mushaf.spread.has-notes { --pm: 42px; --pin: 14px; }
+  html.rot-in .mushaf.has-notes .mpage.odd .rm { left: auto; right: calc((var(--pm) - 36px) / 2); }
+  html.rot-in .mushaf.has-notes .mpage.even .rm { right: auto; left: calc((var(--pm) - 36px) / 2); }
+}
+
+/* ---------- v61: dropdown rancangan sendiri (pengganti semua <select> bawaan, lihat selEnhance) ---------- */
+select.sel-native { display: none !important; }
+.sel-btn {
+  display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; box-sizing: border-box;
+  padding: 10px 10px 10px 14px; border: 1px solid var(--line); border-radius: var(--r-ctl);
+  background: var(--bg); color: var(--text); font: inherit; font-weight: 500; text-align: start; cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.sel-btn .sel-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-btn .ic { width: 18px; height: 18px; flex: none; color: var(--accent); transition: transform .15s; }
+.sel-btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.sel-btn:focus-visible, .sel-btn[aria-expanded="true"] {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.sel-btn[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.sel-btn.ph .sel-t { color: var(--muted); font-weight: 400; }
+.sel-btn:disabled { opacity: .5; cursor: default; }
+.field .sel-btn, .gm-r .sel-btn, .sel-btn.tf-sel { width: 100%; }
+.hf-form .sel-btn { flex: 1; min-width: 150px; padding-block: 9px; }
+.gm-r .sel-btn { margin-top: 6px; }
+.tf-f .sel-btn { flex: 1; min-width: 0; padding-block: 9px; }
+label > .sel-btn { font-weight: 500; }
+dialog.sel-pop {
+  position: fixed; inset: auto; margin: 0; padding: 5px; box-sizing: border-box; max-width: none;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .28); overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; animation: sel-in .14s ease-out;
+}
+dialog.sel-pop::backdrop { background: transparent; }
+@keyframes sel-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { dialog.sel-pop { animation: none; } }
+.sel-o {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 8px 12px;
+  border: 0; border-radius: 11px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
+}
+.sel-o span { flex: 1; min-width: 0; }
+.sel-o .ic { width: 18px; height: 18px; flex: none; }
+.sel-o:hover, .sel-o:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: none; }
+.sel-o.cur { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sel-o:disabled { opacity: .45; cursor: default; }
+.sel-g + .sel-g, .sel-o + .sel-g { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.sel-gl { padding: 8px 12px 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
