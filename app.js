@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v45'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v46'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -168,6 +168,7 @@ const TQ_MAT = ['nun', 'mim', 'gh', 'qal', 'mad', 'sil', 'gr'];
 /* ---------------- Penyimpanan ----------------
    Semua data pengguna ada di satu objek agar mudah
    disinkronkan ke server nanti. */
+const RK_TARGETS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]; // target harian rekap (menit; 0 = tanpa target)
 const DEFAULT_SETTINGS = {
   arabSize: 34,
   transSize: 16,
@@ -194,6 +195,9 @@ const DEFAULT_SETTINGS = {
   wsMetode: 'kemenag', // metode jadwal shalat: 'kemenag' | 's18' | 'uqura'
   lokasi: null, // { nama, prov, lat, lon, tz, elev?, tw?, gps? } — hanya disimpan di perangkat
   hjAdj: {}, // koreksi awal bulan Hijriah mengikuti rukyat/sidang isbat: { "1448-7": -1 | 1 }
+  // Rekap membaca
+  rkTarget: 15, // target harian (menit, RK_TARGETS)
+  rkKal: 'hijriah', // rekap bulanan & tahunan: 'hijriah' | 'masehi'
 };
 
 function loadState() {
@@ -216,6 +220,8 @@ function loadState() {
   if (!['kemenag', 's18', 'uqura'].includes(settings.wsMetode)) settings.wsMetode = 'kemenag';
   if (!okLokasi(settings.lokasi)) settings.lokasi = null;
   settings.hjAdj = cleanAdj(settings.hjAdj);
+  if (!RK_TARGETS.includes(settings.rkTarget)) settings.rkTarget = DEFAULT_SETTINGS.rkTarget;
+  if (!['hijriah', 'masehi'].includes(settings.rkKal)) settings.rkKal = 'hijriah';
   return {
     settings,
     bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
@@ -234,8 +240,34 @@ function loadState() {
     readMark: raw.readMark && raw.readMark.surah && raw.readMark.ayat ? raw.readMark : null,
     // Catatan ayat (mis. catatan dari guru atau pertanyaan untuk guru): { "surah:ayat": { text, nm, t } }
     notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {},
+    // Rekap membaca: { d: { "YYYY-MM-DD": { b, m, t (detik), p: [halaman] } }, kh: { s, p: [halaman], n, h: [{ s, e }] } }
+    rekap: cleanRekap(raw.rekap),
     updatedAt: raw.updatedAt || 0,
   };
+}
+// Rekap membaca dari penyimpanan/cadangan: hanya angka & halaman yang sah (dipanggil sebelum modul rekap dimuat).
+function cleanRekap(r) {
+  const out = { d: {}, kh: { s: Date.now(), p: [], n: 0, h: [] } };
+  if (!r || typeof r !== 'object') return out;
+  const sec = (x) => (Number.isFinite(x) && x > 0 ? Math.min(86400, Math.round(x)) : 0);
+  const pages = (a) => (Array.isArray(a) ? [...new Set(a.filter((p) => Number.isInteger(p) && p >= 1 && p <= 604))].sort((x, y) => x - y) : []);
+  if (r.d && typeof r.d === 'object') {
+    for (const [k, v] of Object.entries(r.d)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') continue;
+      const e = { b: sec(v.b), m: sec(v.m), t: sec(v.t), p: pages(v.p) };
+      if (e.b || e.m || e.t || e.p.length) out.d[k] = e;
+    }
+  }
+  const kh = r.kh;
+  if (kh && typeof kh === 'object') {
+    out.kh = {
+      s: Number.isFinite(kh.s) ? kh.s : Date.now(),
+      p: pages(kh.p),
+      n: Number.isInteger(kh.n) && kh.n >= 0 ? kh.n : 0,
+      h: Array.isArray(kh.h) ? kh.h.filter((x) => x && Number.isFinite(x.s) && Number.isFinite(x.e)).map((x) => ({ s: x.s, e: x.e })) : [],
+    };
+  }
+  return out;
 }
 let state = loadState();
 function saveState() {
@@ -285,6 +317,9 @@ const ICONS = {
   download: '<path d="M12 3.5v11.5M7 10.5l5 5 5-5"/><path d="M4.5 20.5h15"/>',
   // Jadwal shalat
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  // Rekap membaca
+  check: '<path d="M4.5 12.5l5 5 10-11"/>',
+  flame: '<path d="M12 21.5c3.9 0 6.5-2.6 6.5-6.2 0-3-1.8-5.2-3.7-7-.3 1.8-1.2 3-2.3 3.5.2-3.2-1.2-6.2-3.5-8.3.1 3.7-4 6.2-4 11.8 0 3.6 3 6.2 7 6.2z"/>',
   locate: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>',
 };
 const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -385,6 +420,10 @@ let readObserver = null;
 let lastReadTimer = null;
 
 function route() {
+  rkTick(); // waktu sampai di sini dicatat untuk halaman sebelumnya
+  rkVis = [];
+  rkLive = null;
+  setTimeout(rkTick, 0);
   const seq = ++routeSeq;
   if (MR.followNav) MR.followNav = false; else if (MR.on) MR.userNavAt = Date.now();
   stopQuiz();
@@ -426,6 +465,7 @@ function route() {
     if (p >= 1 && p <= 604) return renderTajwidTes(p, seq);
   }
   if (parts[0] === 'waktu') return renderWaktu(seq);
+  if (parts[0] === 'rekap') return renderRekap(seq);
   const tab = ['juz', 'penanda', 'hafalan'].includes(parts[0]) ? parts[0] : 'surah';
   renderHome(tab, seq);
 }
@@ -466,6 +506,7 @@ async function renderHome(tab, seq) {
     </header>
     <main class="wrap">
       ${wsCardHTML()}
+      ${rkCardHTML()}
       ${cont}
       <nav class="tabs">
         ${Object.entries(tabs).map(([k, label]) => `
@@ -1056,6 +1097,7 @@ async function renderSurah(n, target, seq) {
   await Promise.all([getPanduan(), getKet()]);
   if (seq !== routeSeq) return;
   current = { n, data: d, riwayah: riw, syubah, kfHafs, beda };
+  setTimeout(rkTick, 0);
   const ketHint = surahHasKet(n, syubah ? 'syubah' : 'hafs')
     ? '<p class="hint riw-note">Kata <span class="kt-legend">berwarna biru</span> punya keterangan cara baca; ketuk untuk membacanya.</p>' : '';
   let bedaCount = 0;
@@ -1384,6 +1426,7 @@ async function renderPage(p, seq, hafal = false) {
   const juzs = uniq(pages.map((x) => x.juz));
   const hizbs = uniq(pages.map((x) => x.hizb));
   pageCur = { p: ps[0], ps, mode, first, hafal, T, fontCls, nameOf, beda, inner, headS, juz: juzs[0], juzs };
+  setTimeout(rkTick, 0);
   if (hafal && markMode) setMarkMode(false);
   const juzLbl = `Juz ${range(juzs)}, Hizb ${range(hizbs)}`;
   const names = surahsHere.map((s) => (nameOf(s) ? nameOf(s).namaLatin : `Surah ${s}`)).join(' · ');
@@ -2680,6 +2723,14 @@ function wsCalMove(delta) {
   $('#ws-cal').innerHTML = wsCalHTML(wsInfo());
 }
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'rk-target') {
+    const m = +e.target.value;
+    if (!RK_TARGETS.includes(m)) return;
+    state.settings.rkTarget = m;
+    saveState();
+    rkRefresh();
+    return;
+  }
   if (e.target.id !== 'ws-metode') return;
   if (!Falak.METODE[e.target.value]) return;
   state.settings.wsMetode = e.target.value;
@@ -2789,6 +2840,482 @@ function wsGps() {
     m.textContent = err.code === 1 ? 'Izin lokasi tidak diberikan. Pilih kota dari daftar di bawah.'
       : 'Lokasi belum didapat. Coba lagi, atau pilih kota dari daftar.';
   }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
+}
+
+/* ---------------- Rekap waktu membaca ----------------
+   Waktu dicatat per hari (tanggal perangkat) dan per jenis:
+   b = membaca (halaman mushaf / per ayat), m = mendengar murottal, t = tes hafalan & tajwid.
+   Membaca & tes dihitung selama halamannya tampil dan layar disentuh dalam 5 menit terakhir;
+   murottal dihitung selama berbunyi (saat itu waktunya masuk "mendengar", bukan "membaca").
+   Halaman terhitung dibaca setelah tampil ≥ 20 detik (sekali per hari) dan ikut kemajuan khatam.
+   Penghitungan memakai "contoh lalu tahan": selang sejak detak terakhir dihitung untuk keadaan
+   pada detak terakhir itu; detak tiap 5 detik + setiap pindah halaman, murottal berubah, atau layar
+   kembali tampil. */
+const RK_IDLE = 5 * 60e3; // batas diam
+const RK_PAGE_MS = 20e3; // halaman terhitung dibaca
+const RK_KINDS = [['b', 'Membaca'], ['m', 'Mendengar murottal'], ['t', 'Tes hafalan & tajwid']];
+// Halaman awal tiap juz Mushaf Madinah 604 halaman (cadangan bila data tata letak belum termuat).
+const RK_JUZ_PAGES = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
+const RK_HJ3 = ['Muh', 'Saf', 'RAw', 'RAk', 'JAw', 'JAk', 'Raj', 'Sya', 'Ram', 'Syw', 'Dzq', 'Dzh'];
+const rkDn = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 864e5);
+const rkYmd = (dn) => { const t = new Date(dn * 864e5); return [t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()]; };
+const rkKeyOfDn = (dn) => { const [y, m, d] = rkYmd(dn); return `${y}-${pad2(m)}-${pad2(d)}`; };
+const rkDnOfKey = (k) => rkDn(+k.slice(0, 4), +k.slice(5, 7), +k.slice(8, 10));
+const rkKeyOfTime = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const rkTodayDn = () => rkDnOfKey(rkKeyOfTime(Date.now()));
+const rkDay = (dn) => state.rekap.d[rkKeyOfDn(dn)] || null;
+const rkTot = (r) => (r ? (r.b || 0) + (r.m || 0) + (r.t || 0) : 0);
+const rkDateStr = (t) => { const d = new Date(t); return `${d.getDate()} ${BLN3[d.getMonth()]} ${d.getFullYear()}`; };
+function rkDur(s, short) {
+  s = Math.round(s || 0);
+  if (s < 60) return s ? (short ? '<1 mnt' : 'kurang dari 1 menit') : (short ? '0' : '0 menit');
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  if (short) return h ? `${h} j${m ? ` ${m} m` : ''}` : `${m} mnt`;
+  return h ? `${h} jam${m ? ` ${m} menit` : ''}` : `${m} menit`;
+}
+
+/* Pencatat */
+let rkLastAct = Date.now(), rkLastTick = Date.now(), rkKind = null, rkVis = [];
+let rkFrac = {}, rkPageMs = new Map(), rkPageDay = '', rkSavedAt = 0, rkDirty = false;
+let rkWhere = null, rkWhereKind = '', rkLive = null;
+const rkListening = () => MR.on && MR.playing && !MR.ended;
+function rkKindNow() {
+  if (rkListening()) return 'm';
+  if (document.hidden || Date.now() - rkLastAct > RK_IDLE) return null;
+  if (current) return 'b';
+  if (pageCur) return pageCur.hafal ? 't' : 'b';
+  if (tq) return 't';
+  return null;
+}
+// Halaman yang sedang tampil (untuk "halaman dibaca"): halaman mushaf, atau halaman ayat teratas di tampilan per ayat.
+function rkVisNow() {
+  if (document.hidden) return [];
+  // current didahulukan: pageCur bisa masih berisi halaman mushaf sebelumnya saat tampilan per ayat.
+  if (!current) return pageCur && !pageCur.hafal ? pageCur.ps || [pageCur.p] : [];
+  const kind = layoutKind();
+  if (rkWhereKind !== kind) {
+    rkWhereKind = kind;
+    rkWhere = null;
+    getLayout(kind).then((l) => { if (rkWhereKind === kind) rkWhere = l.where; }).catch(() => { rkWhereKind = ''; });
+  }
+  if (!rkWhere) return [];
+  const els = $$('.ayat[data-ayat]');
+  let lo = 0, hi = els.length - 1, best = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (els[mid].getBoundingClientRect().bottom > 90) { best = mid; hi = mid - 1; } else lo = mid + 1;
+  }
+  if (best < 0 || els[best].getBoundingClientRect().top > innerHeight) return [];
+  const pg = rkWhere.get(`${current.n}:${els[best].dataset.ayat}`);
+  return pg ? [pg] : [];
+}
+function rkTick() {
+  const now = Date.now();
+  if (rkKind) {
+    let end = Math.min(now, rkLastTick + (rkKind === 'm' ? 600e3 : RK_IDLE));
+    if (rkKind !== 'm') end = Math.min(end, rkLastAct + RK_IDLE);
+    if (end > rkLastTick) {
+      rkAdd(rkKind, rkLastTick, end);
+      if (rkVis.length) rkDwell(rkVis, end - rkLastTick, end);
+    }
+  }
+  rkLastTick = now;
+  rkKind = rkKindNow();
+  rkVis = rkKind === 'b' || rkKind === 'm' ? rkVisNow() : [];
+  if (rkDirty && now - rkSavedAt > 30e3) rkSave();
+  if (rkLive) rkLive();
+}
+function rkRec(key) {
+  return state.rekap.d[key] || (state.rekap.d[key] = { b: 0, m: 0, t: 0, p: [] });
+}
+// Tambah selang [t0, t1) ke jenis kind, dibelah di tengah malam.
+function rkAdd(kind, t0, t1) {
+  while (t0 < t1) {
+    const d = new Date(t0);
+    const e = Math.min(t1, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime());
+    const key = rkKeyOfTime(t0);
+    const fk = key + kind;
+    const ms = (rkFrac[fk] || 0) + (e - t0);
+    const s = Math.floor(ms / 1000);
+    if (Object.keys(rkFrac).length > 12) rkFrac = {};
+    rkFrac[fk] = ms - s * 1000;
+    if (s > 0) {
+      const r = rkRec(key);
+      r[kind] = Math.min(86400, (r[kind] || 0) + s);
+      rkDirty = true;
+    }
+    t0 = e;
+  }
+}
+function rkDwell(pages, ms, at) {
+  const key = rkKeyOfTime(at);
+  if (rkPageDay !== key) { rkPageDay = key; rkPageMs.clear(); }
+  const share = ms / pages.length;
+  for (const p of pages) {
+    const before = rkPageMs.get(p) || 0;
+    rkPageMs.set(p, before + share);
+    if (before < RK_PAGE_MS && before + share >= RK_PAGE_MS) rkMarkPage(key, p);
+  }
+}
+function rkMarkPage(key, p) {
+  const r = rkRec(key);
+  if (!r.p.includes(p)) { r.p.push(p); r.p.sort((a, b) => a - b); rkDirty = true; }
+  const kh = state.rekap.kh;
+  if (kh.p.includes(p)) return;
+  kh.p.push(p);
+  kh.p.sort((a, b) => a - b);
+  rkDirty = true;
+  if (kh.p.length >= 604) {
+    kh.n += 1;
+    kh.h.push({ s: kh.s, e: Date.now() });
+    kh.p = [];
+    kh.s = Date.now();
+    rkSave();
+    toast(`Alhamdulillah, khatam ke-${kh.n} selesai.`, 5000);
+  }
+}
+function rkSave() {
+  rkSavedAt = Date.now();
+  rkDirty = false;
+  saveState();
+}
+function rkActive() {
+  const now = Date.now();
+  if (now - rkLastAct > RK_IDLE) { rkTick(); rkLastAct = now; rkTick(); } else rkLastAct = now;
+}
+['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach((ev) => addEventListener(ev, rkActive, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => {
+  rkTick();
+  if (document.hidden) { if (rkDirty) rkSave(); } else { rkLastAct = Date.now(); rkTick(); }
+});
+addEventListener('pagehide', () => { rkTick(); if (rkDirty) rkSave(); });
+setInterval(rkTick, 5000);
+
+// Hari beruntun: hari dengan waktu ≥ 1 menit berturut-turut sampai hari ini (atau kemarin bila hari ini belum).
+function rkStreak() {
+  const on = (dn) => rkTot(rkDay(dn)) >= 60;
+  const today = rkTodayDn();
+  let cur = 0;
+  for (let d = on(today) ? today : today - 1; on(d); d--) cur++;
+  const dns = Object.keys(state.rekap.d).filter((k) => rkTot(state.rekap.d[k]) >= 60).map(rkDnOfKey).sort((a, b) => a - b);
+  let best = 0, run = 0, prev = null;
+  for (const x of dns) { run = prev !== null && x === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = x; }
+  return { cur, best: Math.max(best, cur) };
+}
+
+// Cincin kemajuan target. pct null = tanpa target.
+function rkRing(pct, done, size = 84) {
+  const C = 2 * Math.PI * 34;
+  const fill = pct === null ? 0 : Math.max(0, Math.min(1, pct));
+  return `<span class="rk-ring${done ? ' done' : ''}" style="width:${size}px;height:${size}px">
+    <svg viewBox="0 0 80 80" aria-hidden="true"><circle class="bg" cx="40" cy="40" r="34"/>${fill ? `<circle class="fg" cx="40" cy="40" r="34" stroke-dasharray="${(C * fill).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 40 40)"/>` : ''}</svg>
+    <span>${pct === null ? icon('book') : done ? icon('check') : `${Math.floor(fill * 100)}%`}</span></span>`;
+}
+
+/* Kartu di beranda */
+function rkCardHTML() {
+  const tot = rkTot(rkDay(rkTodayDn()));
+  const tgm = state.settings.rkTarget;
+  const st = rkStreak();
+  const kh = state.rekap.kh;
+  return `
+    <a class="rk-card" href="#/rekap" aria-label="Rekap membaca">
+      ${rkRing(tgm ? tot / (tgm * 60) : null, tgm && tot >= tgm * 60, 46)}
+      <span class="rk-cm"><small>Bersama Al-Qur'an hari ini</small>
+        <b>${rkDur(tot)}${tgm ? ` <span>dari ${tgm} menit</span>` : ''}</b>
+        <span>${st.cur ? `${icon('flame')} ${st.cur} hari beruntun · ` : ''}Khatam ${Math.floor((kh.p.length / 604) * 100)}%</span></span>
+      ${icon('chev-right')}
+    </a>`;
+}
+
+/* Halaman rekap */
+let rkView = { per: 'pekan', off: 0, sel: null };
+function renderRekap(seq) {
+  document.title = "Rekap Membaca — Al-Qur'anku";
+  rkView.off = 0;
+  rkView.sel = null;
+  app.innerHTML = `
+    <header class="topbar">
+      <a class="icon-btn" href="#/" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1>Rekap Membaca</h1><p>Waktu bersama Al-Qur'an</p></div>
+    </header>
+    <main class="wrap rk-page">
+      <section class="rk-box" id="rk-today">${rkTodayHTML()}</section>
+      <section class="rk-box" id="rk-per">${rkPerHTML()}</section>
+      <section class="rk-box" id="rk-kh">${rkKhHTML()}</section>
+      <p class="hint rk-how">Waktu membaca dan tes dicatat selama halamannya tampil di layar dan layar disentuh dalam 5 menit terakhir.
+        Waktu mendengar dicatat selama murottal berbunyi; saat itu waktunya masuk ke "Mendengar", bukan "Membaca".
+        Halaman terhitung dibaca setelah tampil 20 detik, sekali per hari. Pekan dimulai hari Ahad.
+        Rekap hanya disimpan di perangkat ini dan ikut cadangan (ekspor/impor di Pengaturan).</p>
+      <footer class="app-foot"><p>${COPYRIGHT}</p></footer>
+    </main>`;
+  window.scrollTo(0, 0);
+  let sig = rkTodaySig();
+  rkLive = () => {
+    const s = rkTodaySig();
+    if (s === sig || !$('#rk-today')) return;
+    sig = s;
+    $('#rk-today').innerHTML = rkTodayHTML();
+  };
+  rkKhMap(seq);
+}
+const rkTodaySig = () => JSON.stringify([rkDay(rkTodayDn()), state.settings.rkTarget]);
+
+function rkTodayHTML() {
+  const dn = rkTodayDn();
+  const r = rkDay(dn) || {};
+  const tot = rkTot(r);
+  const tgm = state.settings.rkTarget;
+  const tg = tgm * 60;
+  const st = rkStreak();
+  const done = tg && tot >= tg;
+  return `
+    <div class="rk-head"><h2>Hari ini</h2><span>${gregStr(...rkYmd(dn))}</span></div>
+    <div class="rk-today">
+      ${rkRing(tg ? tot / tg : null, done)}
+      <div class="rk-sum">
+        <b class="rk-big">${rkDur(tot)}</b>
+        <span class="rk-tgt${done ? ' ok' : ''}">${tg ? (done ? `${icon('check')} Target ${tgm} menit tercapai` : `Target ${tgm} menit · kurang ${rkDur(tg - tot)}`) : 'Tanpa target harian'}</span>
+      </div>
+    </div>
+    <ul class="rk-kinds">${RK_KINDS.map(([k, l]) => `<li><i class="rk-dot rk-${k}"></i><span>${l}</span><b>${rkDur(r[k] || 0)}</b></li>`).join('')}</ul>
+    <div class="rk-stats">
+      <div><b>${(r.p || []).length}</b><small>halaman dibaca</small></div>
+      <div><b>${st.cur}</b><small>hari beruntun</small></div>
+      <div><b>${st.best}</b><small>beruntun terpanjang</small></div>
+    </div>
+    <label class="field rk-tg"><span>Target harian</span>
+      <select id="rk-target">${RK_TARGETS.map((m) => `<option value="${m}" ${m === tgm ? 'selected' : ''}>${m ? `${m} menit` : 'Tanpa target'}</option>`).join('')}</select></label>`;
+}
+
+// Kelompok batang untuk periode yang tampil: { title, unit: 'day'|'month', items: [{ dn: [hari...], lbl, full, today }] }
+function rkBuckets() {
+  const v = rkView;
+  const today = rkTodayDn();
+  const hij = state.settings.rkKal === 'hijriah' && hasFalak();
+  const range = (a, n) => Array.from({ length: n }, (_, i) => a + i);
+  if (v.per === 'pekan') {
+    const start = today - new Date(today * 864e5).getUTCDay() + v.off * 7;
+    const [y1, m1, d1] = rkYmd(start), [y2, m2, d2] = rkYmd(start + 6);
+    return {
+      title: `${d1}${m1 !== m2 || y1 !== y2 ? ` ${BLN3[m1 - 1]}` : ''}${y1 !== y2 ? ` ${y1}` : ''} – ${d2} ${BLN3[m2 - 1]} ${y2}`,
+      unit: 'day',
+      items: range(start, 7).map((dn) => ({ dn: [dn], lbl: HARI_S[new Date(dn * 864e5).getUTCDay()], sub: rkYmd(dn)[2], full: gregStr(...rkYmd(dn)), today: dn === today })),
+    };
+  }
+  if (v.per === 'bulan') {
+    if (hij) {
+      const h0 = Falak.hijri(...rkYmd(today), hjAdj);
+      let hy = h0.y, hm = h0.m + v.off;
+      while (hm < 1) { hm += 12; hy--; }
+      while (hm > 12) { hm -= 12; hy++; }
+      const mi = Falak.monthInfo(hy, hm, hjAdj);
+      const [ya, ma, da] = rkYmd(mi.start), [yb, mb, db] = rkYmd(mi.start + mi.len - 1);
+      return {
+        title: `${Falak.BULAN[hm - 1]} ${hy} H`,
+        sub: `${da} ${BLN3[ma - 1]}${ya !== yb ? ` ${ya}` : ''} – ${db} ${BLN3[mb - 1]} ${yb}`,
+        unit: 'day',
+        items: range(mi.start, mi.len).map((dn, i) => ({ dn: [dn], lbl: String(i + 1), full: `${i + 1} ${Falak.BULAN[hm - 1]} ${hy} H (${gregStr(...rkYmd(dn), true)})`, today: dn === today })),
+      };
+    }
+    const [ty, tm] = rkYmd(today);
+    let y = ty, m = tm + v.off;
+    while (m < 1) { m += 12; y--; }
+    while (m > 12) { m -= 12; y++; }
+    const len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return {
+      title: `${BLN[m - 1]} ${y}`, unit: 'day',
+      items: range(rkDn(y, m, 1), len).map((dn, i) => ({ dn: [dn], lbl: String(i + 1), full: gregStr(y, m, i + 1), today: dn === today })),
+    };
+  }
+  if (hij) {
+    const hy = Falak.hijri(...rkYmd(today), hjAdj).y + v.off;
+    return {
+      title: `${hy} H`, unit: 'month',
+      items: range(1, 12).map((hm) => {
+        const mi = Falak.monthInfo(hy, hm, hjAdj);
+        return { dn: range(mi.start, mi.len), lbl: RK_HJ3[hm - 1], full: `${Falak.BULAN[hm - 1]} ${hy} H`, today: today >= mi.start && today < mi.start + mi.len };
+      }),
+    };
+  }
+  const y = rkYmd(today)[0] + v.off;
+  return {
+    title: String(y), unit: 'month',
+    items: range(1, 12).map((m) => {
+      const a = rkDn(y, m, 1), n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      return { dn: range(a, n), lbl: BLN3[m - 1], full: `${BLN[m - 1]} ${y}`, today: today >= a && today < a + n };
+    }),
+  };
+}
+// Jumlah untuk sekumpulan hari (hari yang belum tiba dilewati).
+function rkAgg(dns, today) {
+  const a = { b: 0, m: 0, t: 0, p: 0, days: 0, act: 0, hit: 0, fut: true };
+  const tg = state.settings.rkTarget * 60;
+  for (const dn of dns) {
+    if (dn > today) continue;
+    a.fut = false;
+    a.days++;
+    const r = rkDay(dn);
+    if (!r) continue;
+    a.b += r.b || 0; a.m += r.m || 0; a.t += r.t || 0; a.p += (r.p || []).length;
+    const tt = rkTot(r);
+    if (tt >= 60) a.act++;
+    if (tg && tt >= tg) a.hit++;
+  }
+  a.tot = a.b + a.m + a.t;
+  return a;
+}
+function rkPerHTML() {
+  const v = rkView;
+  const today = rkTodayDn();
+  const B = rkBuckets();
+  const aggs = B.items.map((it) => rkAgg(it.dn, today));
+  const all = rkAgg(B.items.flatMap((it) => it.dn), today);
+  const tgm = state.settings.rkTarget;
+  const showKal = v.per !== 'pekan' && hasFalak();
+  const sel = v.sel !== null && B.items[v.sel] ? v.sel : null;
+  const nowLbl = { pekan: 'Pekan ini', bulan: 'Bulan ini', tahun: 'Tahun ini' }[v.per];
+  // Skala sumbu: kelipatan rapi, paling sedikit 1 jam per bulan / 30 menit per hari, mencakup target harian.
+  const max0 = Math.max(...aggs.map((a) => a.tot), B.unit === 'day' ? Math.max(tgm * 60, 1800) : 3600);
+  const step = [300, 600, 900, 1800, 3600, 7200, 10800, 18000, 36000, 72000, 180000].find((s) => max0 / s <= 4) || 360000;
+  const top = Math.ceil(max0 / step) * step;
+  const grid = [];
+  for (let x = step; x <= top; x += step) grid.push(x);
+  const every = B.items.length > 14 ? 5 : 1;
+  const tgPct = B.unit === 'day' && tgm ? ((tgm * 60) / top) * 100 : 0;
+  const bars = B.items.map((it, i) => {
+    const a = aggs[i];
+    const h = a.tot ? Math.max(1.5, (a.tot / top) * 100) : 0;
+    const segs = ['t', 'm', 'b'].filter((k) => a[k] > 0).map((k) => `<i class="rk-${k}" style="flex-grow:${a[k]}"></i>`).join('');
+    const showLbl = every === 1 || i === 0 || (i + 1) % every === 0;
+    return `<button type="button" class="rk-bar${i === sel ? ' sel' : ''}${it.today ? ' today' : ''}${a.fut ? ' fut' : ''}" data-act="rk-bar" data-i="${i}"
+        aria-label="${esc(it.full)}: ${rkDur(a.tot)}" aria-pressed="${i === sel}" title="${esc(it.full)}: ${rkDur(a.tot)}">
+        <span class="rk-col"><span class="rk-stack" style="height:${h.toFixed(2)}%">${segs}</span></span>
+        <span class="rk-xl">${showLbl ? esc(it.lbl) : ''}${it.sub ? `<small>${it.sub}</small>` : ''}</span></button>`;
+  }).join('');
+  const d = sel !== null ? aggs[sel] : all;
+  const dTitle = sel !== null ? B.items[sel].full : v.off ? B.title : `${nowLbl} · ${B.title}`;
+  const oneDay = sel !== null && B.unit === 'day';
+  return `
+    <div class="seg rk-seg" role="group" aria-label="Periode">
+      ${[['pekan', 'Pekan'], ['bulan', 'Bulan'], ['tahun', 'Tahun']].map(([k, l]) => `<button type="button" class="${k === v.per ? 'active' : ''}" data-act="rk-per" data-p="${k}" aria-pressed="${k === v.per}">${l}</button>`).join('')}
+    </div>
+    ${showKal ? `<div class="seg rk-seg rk-kal" role="group" aria-label="Kalender">
+      ${[['hijriah', 'Hijriah'], ['masehi', 'Masehi']].map(([k, l]) => `<button type="button" class="${k === state.settings.rkKal ? 'active' : ''}" data-act="rk-kal" data-k="${k}" aria-pressed="${k === state.settings.rkKal}">${l}</button>`).join('')}
+    </div>` : ''}
+    <div class="ws-cal-head rk-nav">
+      <button type="button" class="icon-btn" data-act="rk-prev" aria-label="Sebelumnya">${icon('chev-left')}</button>
+      <div><b>${esc(B.title)}</b>${B.sub ? `<small>${esc(B.sub)}</small>` : ''}</div>
+      <button type="button" class="icon-btn" data-act="rk-next" aria-label="Berikutnya" ${v.off >= 0 ? 'disabled' : ''}>${icon('chev-right')}</button>
+    </div>
+    <div class="rk-legend">${RK_KINDS.map(([k, l]) => `<span><i class="rk-dot rk-${k}"></i>${l}</span>`).join('')}${tgPct ? '<span><i class="rk-tline"></i>Target</span>' : ''}</div>
+    <div class="rk-chart">
+      <div class="rk-grid">${grid.map((x) => `<span style="bottom:${((x / top) * 100).toFixed(2)}%"><small>${rkDur(x, true)}</small></span>`).join('')}
+        ${tgPct ? `<span class="rk-tg-line" style="bottom:${tgPct.toFixed(2)}%"></span>` : ''}</div>
+      <div class="rk-bars${B.items.length > 14 ? ' dense' : B.unit === 'month' ? ' yr' : ''}">${bars}</div>
+    </div>
+    <div class="rk-detail">
+      <h3>${esc(dTitle)}</h3>
+      <div class="rk-stats">
+        <div><b>${rkDur(d.tot)}</b><small>total</small></div>
+        ${oneDay ? `<div><b>${d.p}</b><small>halaman dibaca</small></div>
+          <div><b>${tgm ? (d.tot >= tgm * 60 ? 'Tercapai' : 'Belum') : '–'}</b><small>target harian</small></div>`
+        : `<div><b>${rkDur(d.days ? d.tot / d.days : 0)}</b><small>rata-rata per hari</small></div>
+          <div><b>${d.act}<span>/${d.days}</span></b><small>hari membaca</small></div>
+          ${tgm ? `<div><b>${d.hit}<span>/${d.days}</span></b><small>target tercapai</small></div>` : ''}
+          <div><b>${d.p}</b><small>halaman dibaca</small></div>`}
+      </div>
+      <ul class="rk-kinds">${RK_KINDS.map(([k, l]) => `<li><i class="rk-dot rk-${k}"></i><span>${l}</span><b>${rkDur(d[k])}</b></li>`).join('')}</ul>
+      ${sel !== null ? '<button type="button" class="btn rk-unsel" data-act="rk-bar" data-i="-1">Lihat jumlah seluruh periode</button>' : '<p class="hint">Ketuk batang untuk melihat rinciannya.</p>'}
+    </div>
+    ${v.off ? `<button type="button" class="btn rk-now" data-act="rk-now">Kembali ke ${nowLbl.toLowerCase()}</button>` : ''}
+    <details class="ws-month rk-tbl"><summary>Tabel</summary><div class="ws-tbl-wrap"><table class="ws-tbl">
+      <thead><tr><th>${B.unit === 'day' ? 'Tanggal' : 'Bulan'}</th><th>Total</th><th>Baca</th><th>Dengar</th><th>Tes</th><th>Hal.</th></tr></thead>
+      <tbody>${B.items.map((it, i) => { const a = aggs[i]; return a.fut ? '' : `<tr${it.today ? ' class="today"' : ''}><td>${esc(B.unit === 'day' && v.per === 'pekan' ? `${it.lbl} ${it.sub}` : it.lbl)}</td><td>${rkDur(a.tot, true)}</td><td>${rkDur(a.b, true)}</td><td>${rkDur(a.m, true)}</td><td>${rkDur(a.t, true)}</td><td>${a.p}</td></tr>`; }).join('')}</tbody>
+    </table></div></details>`;
+}
+function rkRefresh() {
+  if ($('#rk-today')) $('#rk-today').innerHTML = rkTodayHTML();
+  if ($('#rk-per')) $('#rk-per').innerHTML = rkPerHTML();
+}
+
+/* Kemajuan khatam */
+function rkKhHTML() {
+  const kh = state.rekap.kh;
+  const n = kh.p.length;
+  const pct = (n / 604) * 100;
+  return `
+    <div class="rk-head"><h2>Kemajuan khatam</h2><span>Putaran ke-${kh.n + 1}</span></div>
+    <p class="rk-khnum"><b>${n}</b> dari 604 halaman <span>(${pct > 0 && pct < 10 ? String(Math.floor(pct * 10) / 10).replace('.', ',') : Math.floor(pct)}%)</span></p>
+    <div class="rk-pbar" role="progressbar" aria-valuemin="0" aria-valuemax="604" aria-valuenow="${n}" aria-label="Kemajuan khatam"><i style="width:${pct.toFixed(2)}%"></i></div>
+    <p class="hint">Mulai ${rkDateStr(kh.s)}${n < 604 ? ` · ${604 - n} halaman lagi` : ''}. Ketuk kotak halaman untuk membukanya.</p>
+    <div class="rk-map" id="rk-map"><div class="loading">Memuat…</div></div>
+    <div class="rk-maplg"><span><i class="rk-c on"></i>Sudah dibaca</span><span><i class="rk-c"></i>Belum</span></div>
+    ${kh.h.length ? `<div class="rk-hist"><h3>Khatam yang sudah selesai</h3><ol>${kh.h.map((x) => `<li>${rkDateStr(x.s)} – ${rkDateStr(x.e)} <small>(${Math.max(1, Math.round((x.e - x.s) / 864e5))} hari)</small></li>`).join('')}</ol></div>` : ''}
+    <button type="button" class="btn" data-act="rk-kh-reset">Mulai putaran baru</button>`;
+}
+let rkJuzStarts = null;
+async function rkKhMap(seq) {
+  let starts = null;
+  try {
+    const L = await getLayout(layoutKind());
+    starts = JUZ_START.map(([s, a]) => L.where.get(`${s}:${a}`));
+  } catch (e) { /* pakai pembagian Mushaf Madinah */ }
+  if (seq !== routeSeq || !$('#rk-map')) return;
+  if (!starts || starts.length !== 30 || starts.some((x, i) => !x || (i && x <= starts[i - 1]))) starts = RK_JUZ_PAGES;
+  rkJuzStarts = starts;
+  $('#rk-map').innerHTML = rkMapHTML(starts);
+}
+function rkMapHTML(starts) {
+  const set = new Set(state.rekap.kh.p);
+  return starts.map((p0, j) => {
+    const p1 = j < 29 ? starts[j + 1] - 1 : 604;
+    let done = 0;
+    const cells = [];
+    for (let p = p0; p <= p1; p++) {
+      const on = set.has(p);
+      if (on) done++;
+      cells.push(`<a class="rk-c${on ? ' on' : ''}" href="#/hal/${p}" title="Halaman ${p}${on ? ' (sudah dibaca)' : ''}" aria-label="Halaman ${p}${on ? ', sudah dibaca' : ', belum dibaca'}"></a>`);
+    }
+    return `<div class="rk-juz${done === p1 - p0 + 1 ? ' full' : ''}"><span>Juz ${j + 1}</span><div>${cells.join('')}</div><small>${done}/${p1 - p0 + 1}</small></div>`;
+  }).join('');
+}
+function rkKhReset() {
+  const kh = state.rekap.kh;
+  const msg = kh.p.length
+    ? `Mulai putaran khatam baru? Kemajuan putaran ini (${kh.p.length} halaman) dikosongkan. Khatam yang sudah selesai tetap tercatat.`
+    : 'Mulai putaran khatam baru dari hari ini?';
+  if (!confirm(msg)) return;
+  kh.p = [];
+  kh.s = Date.now();
+  rkPageMs.clear();
+  rkSave();
+  $('#rk-kh').innerHTML = rkKhHTML();
+  $('#rk-map').innerHTML = rkMapHTML(rkJuzStarts || RK_JUZ_PAGES);
+  toast('Putaran khatam baru dimulai');
+}
+
+// Gabungkan rekap dari cadangan: per hari diambil yang lebih besar (impor berulang tidak menggandakan),
+// halaman digabung; khatam dengan awal yang sama digabung, selain itu dipakai yang lebih maju.
+function rkMerge(raw) {
+  const inc = cleanRekap(raw);
+  let days = 0;
+  for (const [k, v] of Object.entries(inc.d)) {
+    const mine = state.rekap.d[k];
+    if (!mine) { state.rekap.d[k] = v; days++; continue; }
+    for (const x of ['b', 'm', 't']) mine[x] = Math.max(mine[x] || 0, v[x] || 0);
+    mine.p = [...new Set([...(mine.p || []), ...v.p])].sort((a, b) => a - b);
+  }
+  const a = state.rekap.kh, b = inc.kh;
+  const hist = [...a.h];
+  for (const x of b.h) if (!hist.some((y) => y.s === x.s)) hist.push(x);
+  hist.sort((x, y) => x.s - y.s);
+  if (b.s === a.s) a.p = [...new Set([...a.p, ...b.p])].sort((x, y) => x - y);
+  else if (b.n * 604 + b.p.length > a.n * 604 + a.p.length) { a.s = b.s; a.p = b.p; }
+  a.h = hist;
+  a.n = Math.max(a.n, b.n, hist.length);
+  if (a.p.length >= 604) { a.n += 1; a.h.push({ s: a.s, e: Date.now() }); a.p = []; a.s = Date.now(); }
+  return days;
 }
 
 function switchView(view) {
@@ -3629,6 +4156,7 @@ function exportBackup() {
   const payload = {
     app: 'alquranku', version: 1, exportedAt: new Date().toISOString(),
     bookmarks: state.bookmarks, wb: state.wb, notes: state.notes, hafalan: state.hafalan, tajwidTes: state.tajwidTes, lastRead: state.lastRead, readMark: state.readMark, settings: state.settings,
+    rekap: state.rekap,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -3700,11 +4228,12 @@ async function importBackup(e) {
         if (!mine || r.best > mine.best) state.tajwidTes[pg] = { best: r.best, last: r.last ?? r.best, t: r.t || 0 };
       }
     }
+    const rkDays = data.rekap ? rkMerge(data.rekap) : 0;
     if (data.lastRead && (!state.lastRead || (data.lastRead.t || 0) > (state.lastRead.t || 0))) state.lastRead = data.lastRead;
     if (data.readMark && data.readMark.surah && data.readMark.ayat
       && (!state.readMark || (data.readMark.t || 0) > (state.readMark.t || 0))) state.readMark = data.readMark;
     saveState();
-    toast(`Cadangan diimpor (${added} penanda, ${ntAdded} catatan, ${wbAdded} ayat bertanda waqaf/ibtida' baru)`, 3500);
+    toast(`Cadangan diimpor (${added} penanda, ${ntAdded} catatan, ${wbAdded} ayat bertanda waqaf/ibtida', ${rkDays} hari rekap baru)`, 3500);
     if (!current) route();
   } catch (err) {
     toast('File cadangan tidak valid');
@@ -4050,6 +4579,7 @@ function mrStep(d) {
   else if (MR.s < 114) mrStart(MR.s + 1, 1, opt);
 }
 function mrClose() {
+  rkTick();
   MR.token++;
   clearTimeout(MR.gapTimer);
   cancelAnimationFrame(MR.raf);
@@ -4096,6 +4626,7 @@ function mrBar() {
   return bar;
 }
 function mrShow() {
+  rkTick();
   if (!MR.on) return;
   const bar = mrBar();
   bar.hidden = false;
@@ -4686,6 +5217,14 @@ document.addEventListener('click', (e) => {
     case 'mr-del': mrDelete(btn.dataset.k); break;
     case 'mr-del-all': mrDeleteAll(); break;
     case 'export': exportBackup(); break;
+    // Rekap membaca
+    case 'rk-per': rkView = { per: btn.dataset.p, off: 0, sel: null }; rkRefresh(); break;
+    case 'rk-kal': state.settings.rkKal = btn.dataset.k === 'masehi' ? 'masehi' : 'hijriah'; saveState(); rkView.off = 0; rkView.sel = null; rkRefresh(); break;
+    case 'rk-prev': rkView.off--; rkView.sel = null; rkRefresh(); break;
+    case 'rk-next': if (rkView.off < 0) { rkView.off++; rkView.sel = null; rkRefresh(); } break;
+    case 'rk-now': rkView.off = 0; rkView.sel = null; rkRefresh(); break;
+    case 'rk-bar': { const i = +btn.dataset.i; rkView.sel = i < 0 || rkView.sel === i ? null : i; rkRefresh(); break; }
+    case 'rk-kh-reset': rkKhReset(); break;
     // Jadwal shalat & kalender
     case 'ws-loc': { const sd = $('#settings'); if (sd && sd.open) sd.close(); wsLocOpen(); break; }
     case 'ws-gps': wsGps(); break;

@@ -234,9 +234,25 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Awal bulan**: kriteria MABIMS saat matahari terbenam (tinggi hilal ≥ 3°, elongasi ≥ 6,4°), diperiksa
     di 12 titik ujung barat & selatan Indonesia. Bila hasil rukyat/sidang isbat berbeda, awal tiap bulan bisa
     digeser −1/+1 hari (`settings.hjAdj`).
+- **Rekap membaca** (kartu di beranda → `#/rekap`). Disimpan hanya di perangkat (`state.rekap`).
+  - Waktu dicatat per hari dan per jenis:
+    - membaca: halaman mushaf atau tampilan per ayat;
+    - mendengar: murottal yang sedang berbunyi;
+    - tes: hafalan & tes tajwid.
+  - Membaca & tes dihitung selama halamannya tampil dan layar disentuh dalam 5 menit terakhir.
+    Saat murottal berbunyi, waktunya masuk ke "mendengar".
+  - Halaman terhitung dibaca setelah tampil 20 detik (sekali per hari). Di tampilan per ayat dipakai
+    halaman ayat teratas.
+  - Rekap pekanan (mulai Ahad), bulanan, dan tahunan, dengan kalender Hijriah atau Masehi: grafik batang
+    bertumpuk per jenis, rincian per hari/bulan, dan tabel.
+  - Target harian (bawaan 15 menit, bisa diganti atau dimatikan), hari beruntun (≥ 1 menit per hari), dan
+    jumlah halaman dibaca.
+  - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
+    putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - Simpan semua surah ke perangkat untuk dibaca offline
-- Ekspor/impor cadangan penanda, catatan ayat, dan tanda waqaf/ibtida' (JSON)
+- Ekspor/impor cadangan penanda, catatan ayat, tanda waqaf/ibtida', dan rekap membaca (JSON).
+  Saat impor, rekap per hari diambil yang lebih besar, jadi impor berulang tidak menggandakan waktu.
 
 ## Sumber data
 - **Riwayat Hafs:** teks Arab, Latin, dan terjemahan dari [equran.id](https://equran.id) API v2,
