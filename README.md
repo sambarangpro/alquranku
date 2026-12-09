@@ -93,7 +93,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     tanpa nomor surah → nama pertama `+2` → nama pertama `…`.
     Di bawah: nomor halaman (`Hal. 77 | ٧٧`).
   - **Tanda tepi rub'/hizb/juz** seperti Mushaf Madinah, sejajar dengan baris tempat ayatnya dimulai:
-    `ربع الحزب ١`, `نصف الحزب ١`, `ثلاثة أرباع الحزب ١`, `الحزب ٢`, `الجزء ٢ الحزب ٣`. Di HP: tanda emas
+    `ربع الحزب ١`, `نصف الحزب ١`, `ثلاثة أرباع الحزب ١`, `الحزب ٢`, `الجزء ٢ الحزب ٣`. Di HP: tanda cokelat
     kecil di tepi luar (ukuran huruf Al-Qur'an tidak dikecilkan); ketuk untuk melihat tulisannya
     (mis. "Awal ½ Hizb 8 — نصف الحزب ٨"). Di layar lebar: tulisan lengkap bertumpuk dalam bingkai lonjong
     di tepi luar (halaman ganjil kanan, genap kiri). Bila catatan riwayat tampil: di tampilan 2 halaman
@@ -220,7 +220,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Syu'bah** (per surah): Ali al-Hudhaifi (bawaan, dengan data waktu per ayat), Ahmad Deeban, dan Saber
     Abdulhakam (mujawwad). Dua qari terakhir belum punya data waktu, jadi diputar seluruh surah tanpa sorot
     dan tanpa ulang ayat.
-  - **Sorot ayat & ikut halaman**: ayat yang dibaca berlatar emas lembut (warna huruf, tajwid, dan tanda
+  - **Sorot ayat & ikut halaman**: ayat yang dibaca berlatar cokelat lembut (warna huruf, tajwid, dan tanda
     beda riwayat tetap); halaman/gulir ikut pindah, kecuali 15 detik setelah pengguna pindah halaman sendiri.
   - **Menghafal**: ulang tiap ayat (1/2/3/5/10×), jeda sesudah tiap ayat (tanpa, 2 detik, 5 detik, atau
     sepanjang ayat itu untuk menirukan), dan ulang rentang ayat (1/3/5× atau terus-menerus). Dari menu ayat
@@ -239,7 +239,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     2,5 detik.
   - **Rekam suara** saat teks tersembunyi (bila semua kata masih tampil, otomatis ditutup), lalu **putar ulang
     sambil ayat ditampilkan** untuk mencocokkan hafalan: ketuk kata yang salah/terlewat untuk menandainya (merah);
-    kata yang tadi diintip bergaris emas. Izin mikrofon diminta peramban sekali; mikrofon dilepas saat keluar dari
+    kata yang tadi diintip bergaris cokelat. Izin mikrofon diminta peramban sekali; mikrofon dilepas saat keluar dari
     sesi. Murottal yang sedang berbunyi dijeda. Layar dijaga tetap menyala selama merekam (bila didukung).
     Rekaman terakhir tiap bagian disimpan di perangkat ini saja (IndexedDB), bisa diputar lagi dari sesi berikutnya.
   - **Penilaian sendiri** sesudah mencocokkan (atau langsung lewat tombol "Nilai"): *Lancar* / *Ada salah* /
@@ -319,6 +319,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **Tampilan (v50)**: modern minimalis — latar putih gading, kartu bersudut bulat dengan bayangan halus,
+  aksen hijau `#00a896` (teks & tombol memakai hijau sedikit lebih tua `#008577` agar tetap terbaca; mode
+  gelap `#2cc5ae`), lis (garis tepi) dan ornamen cokelat (`#8b5e3c`; mode gelap `#c79d6e`): bintang delapan
+  pada nomor surah/juz dan label kelompok, garis cokelat tipis di bawah bilah atas, tanda akhir ayat,
+  bingkai nama surah, dan tanda rub' di halaman mushaf. Ikon aplikasi ikut hijau dengan bintang cokelat
+  muda. Warna diatur lewat variabel CSS di awal `style.css` (`--brand`, `--accent`, `--gold` = cokelat
+  ornamen) dan lapisan "Desain v50" di akhir berkas.
 - Simpan semua surah ke perangkat untuk dibaca offline
 - Ekspor/impor cadangan penanda, catatan ayat, tanda waqaf/ibtida', nilai tes, skor permainan, Tahfidz (daftar
   hafalan, jadwal murajaah, target), dan rekap membaca (JSON). Rekaman suara tidak ikut cadangan.

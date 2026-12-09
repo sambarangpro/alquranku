@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v49'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v50'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -450,7 +450,7 @@ function applySettings() {
   r.classList.toggle('hide-trans', !s.showTrans);
   r.dataset.riwayah = s.riwayah;
   const dark = s.theme === 'dark' || (s.theme === 'auto' && darkQuery.matches);
-  $('meta[name="theme-color"]').setAttribute('content', dark ? '#0e1411' : '#14532d');
+  $('meta[name="theme-color"]').setAttribute('content', dark ? '#0c1211' : '#f7f6f2');
 }
 darkQuery.addEventListener('change', applySettings);
 
