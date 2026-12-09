@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v41'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v42'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -68,9 +68,12 @@ const SH_FRAMES = {
 };
 
 // Banner nama surah di halaman mushaf: jumlah ayat (kanan) dan tempat turun (kiri, ikon Ka'bah = Makkiyah,
-// kubah hijau Masjid Nabawi = Madaniyah). Tempat turun dari data equran.id (Kemenag RI), sama dengan yang
-// tampil di daftar surah; jumlah ayat = jumlah ayat teks KFGQPC (hitungan Kufi, Hafs & Syu'bah sama).
-const SURAH_PLACE = 'KDDDDKKDDKKKDKKKKKKKKDKDKKKKKKKKDKKKKKKKKKKKKKDDDKKKKKDKDDDDDDDDDDKKKKKKKKKDKKKKKKKKKKKKKKKKKKKKKDDKKKKKKKKKKDKKDD'; // K = Makkiyah, D = Madaniyah (surah 1..114)
+// kubah hijau Masjid Nabawi = Madaniyah). Tempat turun dari data equran.id (Kemenag RI), kecuali Al-Falaq &
+// An-Nas = Makkiyah (pilihan pengguna, sama dengan metadata Tanzil dan deskripsi surah Kemenag sendiri; kolom
+// tempatTurun equran.id menulis Madinah). Dipakai juga di daftar & info surah supaya seragam.
+// Jumlah ayat = jumlah ayat teks KFGQPC (hitungan Kufi, Hafs & Syu'bah sama).
+const SURAH_PLACE = 'KDDDDKKDDKKKDKKKKKKKKDKDKKKKKKKKDKKKKKKKKKKKKKDDDKKKKKDKDDDDDDDDDDKKKKKKKKKDKKKKKKKKKKKKKKKKKKKKKDDKKKKKKKKKKDKKKK'; // K = Makkiyah, D = Madaniyah (surah 1..114)
+const placeName = (s) => (SURAH_PLACE[s - 1] === 'D' ? 'Madinah' : 'Mekah');
 const SURAH_AYAT = (
   '7 286 200 176 120 165 206 75 129 109 123 111 43 52 99 128 111 110 98 135 112 78 118 64 77 227 93 ' +
   '88 69 60 34 30 73 54 45 83 182 88 75 85 54 53 89 59 37 35 38 29 18 45 60 49 62 55 78 96 29 22 24 ' +
@@ -467,7 +470,7 @@ function surahRow(s) {
       <span class="badge"><span>${s.nomor}</span></span>
       <span class="row-main">
         <strong>${esc(s.namaLatin)}</strong>
-        <small>${esc(s.arti)} · ${esc(s.tempatTurun)} · ${s.jumlahAyat} ayat${pageTag(s.nomor, 1)}</small>
+        <small>${esc(s.arti)} · ${placeName(s.nomor)} · ${s.jumlahAyat} ayat${pageTag(s.nomor, 1)}</small>
       </span>
       <span class="row-arab" lang="ar" dir="rtl">${esc(s.nama)}</span>
     </a>`;
@@ -971,7 +974,7 @@ async function renderSurah(n, target, seq) {
     <section class="surah-head">
       <p class="surah-arab" lang="ar" dir="rtl">${esc(d.nama)}</p>
       <h2>${esc(d.namaLatin)}</h2>
-      <p class="muted">${esc(d.arti)} · ${esc(d.tempatTurun)} · ${d.jumlahAyat} ayat</p>
+      <p class="muted">${esc(d.arti)} · ${placeName(d.nomor)} · ${d.jumlahAyat} ayat</p>
       <div class="seg riw-sw" role="group" aria-label="Riwayat bacaan">${riwSwitch(riw)}</div>
       ${syubah ? `<p class="hint riw-note">Teks Arab riwayat Syu'bah dari Mujamma' Malik Fahd (KFGQPC).
         ${isS ? (bedaCount ? `<b>${bedaCount}</b> kata/frasa <mark class="qv">bertanda</mark> dibaca berbeda pada riwayat Hafs; ketuk kata bertanda untuk melihat perbedaan bacaannya.`
