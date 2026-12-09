@@ -10,10 +10,12 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     per ayat / per halaman.
   - **Beranda** (`#/`): jadwal shalat, pengingat puasa hari ini (sampai Maghrib) & besok, lanjut membaca,
     rekap hari ini.
-  - **Belajar** (`#/belajar`): hafalan per halaman dan tes hukum tajwid beserta kemajuannya.
+  - **Belajar** (`#/belajar`): menu ubin per kelompok — Hafalan (Tes hafalan `#/belajar/hafalan`, Sambung
+    ayat, Susun ayat, Tebak kata, Tebak ayat), Tajwid (Tes tajwid `#/belajar/tajwid`, Tajwid kilat), Kuis &
+    game (Kuis, Tebak surah) — dan daftar skor & kemajuan.
   - **Lainnya** (`#/lainnya`): rekap membaca, jadwal & kalender, pengaturan per kelompok (tampilan & huruf,
     riwayat & tanda bacaan, murottal, jadwal & lokasi, simpan offline), cadangan, tentang & sumber data.
-  - Alamat lama tetap jalan: `#/juz` dan `#/penanda` → Bacaan, `#/hafalan` → Belajar. Tombol kembali di
+  - Alamat lama tetap jalan: `#/juz` dan `#/penanda` → Bacaan, `#/hafalan` → Tes hafalan. Tombol kembali di
     halaman baca, jadwal, dan rekap menuju menu asalnya.
 - Daftar 114 surah dan 30 juz, pencarian surah (mis. `yasin`, `baqara`), lompat ke ayat (`2:255`)
 - Teks Arab, teks Latin, terjemahan Kemenag RI (Latin/terjemahan bisa disembunyikan)
@@ -162,7 +164,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   dalam kata itu. **Bacaan gharib** baru yang bertanda khusus di teks mushaf:
   saktah (ۜ), shad bertanda sin kecil, imalah (titik/belah ketupat di bawah huruf), isymam dan tashil
   (belah ketupat di atas huruf), nun kecil (21:88), naql (49:11); daftar lengkapnya menunggu guru.
-- **Hafalan per halaman** (menu Belajar, atau ikon target di halaman mushaf): semua kata
+- **Hafalan per halaman** (Belajar → Tes hafalan, atau ikon target di halaman mushaf): semua kata
   disembunyikan, hanya nomor ayat yang tampil. Lengkapi ayat kata demi kata dengan memilih dari 4 pilihan
   (tombol 1–4 di keyboard, H = bantuan). Tingkat:
   - **Mudah**: pengecoh berupa kata lain
@@ -176,7 +178,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     dinormalkan (urutan harakat, ي/ى di akhir kata) atau gambar hurufnya di huruf mushaf yang dipakai sama
     persis (dibandingkan di canvas). Penukaran ى → ي di akhir kata tidak dipakai lagi, karena di huruf mushaf
     Madinah ya' akhir ditulis tanpa titik sehingga keduanya tampil sama.
-- **Tes hukum tajwid** (menu Belajar → "Tes hukum tajwid"): pilih materi (nun sukun & tanwin, mim sukun,
+- **Tes hukum tajwid** (Belajar → Tes tajwid): pilih materi (nun sukun & tanwin, mim sukun,
   ghunnah, qalqalah, mad, hamzah washal/lam syamsiyah/huruf tidak dibaca, bacaan gharib) dan halaman.
   10 soal per putaran dari ayat-ayat di halaman itu (`#/tajwid/hal`), bergiliran antar hukum supaya
   beragam. Satu huruf ditandai (latar emas), pilih nama hukumnya dari 4 pilihan (tombol 1–4, Enter =
@@ -226,6 +228,30 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Simpan offline per surah** (panel murottal): disimpan di cache `alquranku-audio`, daftar di
     `localStorage['alquranku:audio']`; bisa dihapus per surah atau semua. Surah yang tersimpan diputar dari
     perangkat tanpa internet.
+- **Permainan & kuis** (menu Belajar, `#/main/<nama>`; layar penuh, kembali ke Belajar):
+  - Sebelum mulai, lembar pilihan: **sumber soal** (juz atau surah tertentu; seluruh Al-Qur'an; atau halaman
+    yang pernah dites di Tes hafalan) dan **jumlah soal** 10/20/30. Pilihan terakhir diingat
+    (`settings.gm = {src, n, dir}`); tombol pengaturan di bilah atas membukanya lagi.
+  - **Sambung ayat**: satu ayat tampil (ayat panjang: 20 kata terakhir), pilih awal ayat sesudahnya (5 kata).
+    Pengecoh dari surah yang sama dulu.
+  - **Susun ayat**: kata-kata satu ayat diacak (ayat 3–12 kata; ayat panjang: 10 kata pertama); ketuk satu per
+    satu sesuai urutan. Ketukan salah bergetar dan dihitung; "Bantuan" memasang kata berikutnya. Benar bila
+    tanpa salah dan tanpa bantuan. Kata kembar dalam satu ayat boleh dipilih yang mana saja.
+  - **Tebak kata**: satu kata dalam ayat dikosongkan, pilih dari 4 kata. Pengecoh: kata dari surah itu yang
+    panjangnya mirip dan tidak tampil di ayat soal; tidak pernah tampil kembar (cara yang sama dengan Tes hafalan).
+  - **Tebak ayat**: dua arah (atau campur) — ayat → pilih artinya, atau arti → pilih ayatnya (nomor ayat baru
+    tampil sesudah menjawab). Terjemahan Kemenag RI (equran.id); perlu internet atau surah yang sudah disimpan
+    offline.
+  - **Tajwid kilat**: 60 detik, tebak hukum tajwid huruf yang ditandai sebanyak-banyaknya dari ayat acak
+    sumber soal (materi bisa dipilih, sama dengan Tes tajwid). Riwayat Hafs saja; Syu'bah menyusul.
+  - **Kuis**: seputar surah di sumber soal — jumlah ayat (hitungan Kufi), urutan dalam mushaf, nama surah
+    ke-N, Makkiyah/Madaniyah (data yang sama dengan daftar surah), juz awal, arti nama, dan nama Arab → Latin.
+  - **Tebak surah**: satu ayat tampil, pilih surahnya (perlu sumber berisi beberapa surah).
+  - Teks ayat mengikuti riwayat di Pengaturan (Hafs atau Syu'bah, teks KFGQPC). Ayat yang teksnya muncul
+    lebih dari sekali dalam Al-Qur'an tidak dijadikan soal sambung/tebak, supaya jawabannya hanya satu.
+  - Tombol 1–4 di keyboard untuk memilih, Enter = lanjut. Di akhir: nilai, rekor, dan "yang perlu diulang".
+  - Skor per permainan & sumber: `game["nama|sumber"] = {b (terbaik), l (terakhir), n (berapa kali), t}`;
+    nilai dalam persen, Tajwid kilat dalam jumlah benar. Ikut cadangan (impor: nilai terbaik diambil).
 - **Jadwal shalat & kalender Islam** (kartu di Beranda, atau Lainnya → `#/waktu`). Semua dihitung di perangkat
   (`falak.js`), tanpa internet. Lokasi hanya disimpan di perangkat (`settings.lokasi`).
   - **Kartu beranda**: tanggal Masehi & Hijriah, waktu shalat berikutnya dengan hitung mundur, dan 5 waktu
@@ -250,7 +276,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Waktu dicatat per hari dan per jenis:
     - membaca: halaman mushaf atau tampilan per ayat;
     - mendengar: murottal yang sedang berbunyi;
-    - tes: hafalan & tes tajwid.
+    - tes: hafalan, tes tajwid, permainan & kuis.
   - Membaca & tes dihitung selama halamannya tampil dan layar disentuh dalam 5 menit terakhir.
     Saat murottal berbunyi, waktunya masuk ke "mendengar".
   - Halaman terhitung dibaca setelah tampil 20 detik (sekali per hari). Di tampilan per ayat dipakai
@@ -263,7 +289,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - Simpan semua surah ke perangkat untuk dibaca offline
-- Ekspor/impor cadangan penanda, catatan ayat, tanda waqaf/ibtida', dan rekap membaca (JSON).
+- Ekspor/impor cadangan penanda, catatan ayat, tanda waqaf/ibtida', nilai tes, skor permainan, dan rekap
+  membaca (JSON).
   Saat impor, rekap per hari diambil yang lebih besar, jadi impor berulang tidak menggandakan waktu.
 
 ## Sumber data

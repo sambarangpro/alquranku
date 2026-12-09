@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v47'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v48'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -168,6 +168,10 @@ const TQ_MAT = ['nun', 'mim', 'gh', 'qal', 'mad', 'sil', 'gr'];
 /* ---------------- Penyimpanan ----------------
    Semua data pengguna ada di satu objek agar mudah
    disinkronkan ke server nanti. */
+// Permainan di menu Belajar (urutan & nama lengkap di GAMES) dan sumber soalnya:
+// jN = juz N, sN = surah N, all = seluruh Al-Qur'an, hf = halaman yang pernah dites hafalan.
+const GM_IDS = ['sambung', 'susun', 'kata', 'ayat', 'kilat', 'kuis', 'surah'];
+const GM_SRC_RE = /^(?:j(?:[1-9]|[12]\d|30)|s(?:[1-9]|[1-9]\d|10\d|11[0-4])|all|hf)$/;
 const RK_TARGETS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]; // target harian rekap (menit; 0 = tanpa target)
 const DEFAULT_SETTINGS = {
   arabSize: 34,
@@ -198,6 +202,8 @@ const DEFAULT_SETTINGS = {
   // Rekap membaca
   rkTarget: 15, // target harian (menit, RK_TARGETS)
   rkKal: 'hijriah', // rekap bulanan & tahunan: 'hijriah' | 'masehi'
+  // Permainan & kuis: sumber soal, jumlah soal, arah Tebak ayat ('campur' | 'arti' | 'ayat')
+  gm: { src: 'j30', n: 10, dir: 'campur' },
 };
 
 function loadState() {
@@ -222,6 +228,8 @@ function loadState() {
   settings.hjAdj = cleanAdj(settings.hjAdj);
   if (!RK_TARGETS.includes(settings.rkTarget)) settings.rkTarget = DEFAULT_SETTINGS.rkTarget;
   if (!['hijriah', 'masehi'].includes(settings.rkKal)) settings.rkKal = 'hijriah';
+  const g0 = settings.gm && typeof settings.gm === 'object' ? settings.gm : {};
+  settings.gm = { src: GM_SRC_RE.test(g0.src) ? g0.src : 'j30', n: [10, 20, 30].includes(g0.n) ? g0.n : 10, dir: ['campur', 'arti', 'ayat'].includes(g0.dir) ? g0.dir : 'campur' };
   return {
     settings,
     bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
@@ -242,6 +250,9 @@ function loadState() {
     notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {},
     // Rekap membaca: { d: { "YYYY-MM-DD": { b, m, t (detik), p: [halaman] } }, kh: { s, p: [halaman], n, h: [{ s, e }] } }
     rekap: cleanRekap(raw.rekap),
+    // Skor permainan: { "permainan|sumber": { b (terbaik), l (terakhir), n (berapa kali main), t } }
+    // Nilai dalam persen; Tajwid kilat: jumlah jawaban benar dalam 60 detik.
+    game: cleanGame(raw.game),
     updatedAt: raw.updatedAt || 0,
   };
 }
@@ -269,6 +280,17 @@ function cleanRekap(r) {
   }
   return out;
 }
+function cleanGame(g) {
+  const out = {};
+  if (!g || typeof g !== 'object') return out;
+  const num = (x, hi) => (Number.isFinite(x) && x >= 0 ? Math.min(hi, Math.round(x)) : 0);
+  for (const [k, v] of Object.entries(g)) {
+    const [id, src] = k.split('|');
+    if (!GM_IDS.includes(id) || !GM_SRC_RE.test(src || '') || !v || typeof v !== 'object') continue;
+    out[k] = { b: num(v.b, 999), l: num(v.l, 999), n: num(v.n, 1e6), t: Number.isFinite(v.t) ? v.t : 0 };
+  }
+  return out;
+}
 let state = loadState();
 function saveState() {
   state.updatedAt = Date.now();
@@ -284,6 +306,11 @@ const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-
 const stripTags = (html) => new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '';
 
 const ICONS = {
+  shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+  blank: '<path d="M3 6h18M3 12h5M16 12h5M3 18h12"/><path d="M10 12h4" stroke-dasharray="1.5 2.5"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  bubble: '<path d="M4 4h16v12H10l-5 4v-4H4z"/><path d="M8 8.5h8M8 12h5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17v.5"/>',
   home: '<path d="M3 11l9-7.5 9 7.5"/><path d="M5.5 9.5V20h5v-6h3v6h5V9.5"/>',
   cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.2V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.8"/><path d="M22 9v5.5"/>',
   more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
@@ -435,6 +462,7 @@ function route() {
   if (MR.followNav) MR.followNav = false; else if (MR.on) MR.userNavAt = Date.now();
   stopQuiz();
   tq = null;
+  gmStop();
   if (bedaOpen) closeWordSheet();
   closeNavSheet();
   toggleChrome(false); // pindah halaman: bilah alat kembali tersembunyi
@@ -474,10 +502,11 @@ function route() {
     const p = parseInt(parts[1], 10);
     if (p >= 1 && p <= 604) return renderTajwidTes(p, seq);
   }
+  if (parts[0] === 'main' && GAMES[parts[1]]) return renderGame(parts[1], seq);
   if (parts[0] === 'waktu') return renderWaktu(seq);
   if (parts[0] === 'rekap') return renderRekap(seq);
   if (tbk === 'baca') return renderBacaan(NAV.b, seq);
-  if (tbk === 'belajar') return renderBelajar(seq);
+  if (tbk === 'belajar') return renderBelajar(blSub(parts), seq);
   if (tbk === 'lainnya') return renderLainnya();
   renderBeranda();
 }
@@ -507,6 +536,7 @@ const tbOf = (hash) => { const p = hash.replace(/^#\/?/, '').split('/')[0]; retu
 // Menu yang aktif untuk alamat ini; null = layar penuh (menu disembunyikan).
 function tbFor(parts) {
   const [p0, p1] = parts;
+  if (p0 === 'main') return GAMES[p1] ? null : 'belajar'; // permainan: layar penuh
   const num = (hi) => { const v = parseInt(p1, 10); return v >= 1 && v <= hi; };
   if (p0 === 'surah' && num(114)) return null;
   if ((p0 === 'hal' || p0 === 'tajwid' || p0 === 'hafalan') && num(604)) return null;
@@ -522,7 +552,8 @@ function navNote(parts, tbk) {
   if (tbk === 'baca') {
     NAV.b = parts[0] === 'baca' ? (BACA_TABS[parts[1]] ? parts[1] : 'surah') : BACA_TABS[parts[0]] ? parts[0] : 'surah';
     NAV.m = bacaHref(NAV.b);
-  } else NAV.m = tbk === 'beranda' ? '#/' : `#/${tbk}`;
+  } else if (tbk === 'belajar') NAV.m = `#/belajar${blSub(parts) ? `/${blSub(parts)}` : ''}`;
+  else NAV.m = tbk === 'beranda' ? '#/' : `#/${tbk}`;
   navSave();
 }
 function tbSet(k) {
@@ -709,12 +740,41 @@ function renderHalTab() {
 }
 
 /* ---------------- Belajar ---------------- */
-function renderBelajar(seq) {
-  document.title = "Belajar — Al-Qur'anku";
-  app.innerHTML = `${mainTop('Belajar', 'Hafalan &amp; tajwid')}
+// Sub-halaman Belajar: #/belajar/hafalan (tes hafalan per halaman), #/belajar/tajwid (tes hukum tajwid).
+const blSub = (parts) => (parts[0] === 'hafalan' ? 'hafalan' : parts[0] === 'belajar' && ['hafalan', 'tajwid'].includes(parts[1]) ? parts[1] : '');
+function renderBelajar(sub, seq) {
+  if (sub) {
+    const hf = sub === 'hafalan';
+    document.title = `${hf ? 'Tes hafalan' : 'Tes hukum tajwid'} — Al-Qur'anku`;
+    app.innerHTML = `
+    <header class="topbar">
+      <a class="icon-btn" href="#/belajar" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1>${hf ? 'Tes hafalan' : 'Tes hukum tajwid'}</h1><p>${hf ? 'Per halaman mushaf' : `${TQ_N} soal per halaman · riwayat Hafs`}</p></div>
+    </header>
     <main class="wrap"><div id="list"></div>${appFoot()}</main>`;
+    window.scrollTo(0, 0);
+    return renderHafalanHome(seq, sub);
+  }
+  document.title = "Belajar — Al-Qur'anku";
+  app.innerHTML = `${mainTop('Belajar', 'Hafalan, tajwid, kuis &amp; game')}
+    <main class="wrap bl-page">
+      <h2 class="bl-h">Hafalan</h2>
+      <div class="bl-grid">
+        ${blTile('href="#/belajar/hafalan"', 'target', 'Tes hafalan', 'per halaman')}
+        ${gmTile('sambung')}${gmTile('susun')}${gmTile('kata')}${gmTile('ayat')}
+      </div>
+      <h2 class="bl-h">Tajwid</h2>
+      <div class="bl-grid">
+        ${blTile('href="#/belajar/tajwid"', 'list', 'Tes tajwid', `${TQ_N} soal per halaman`)}
+        ${gmTile('kilat')}
+      </div>
+      <h2 class="bl-h">Kuis &amp; game</h2>
+      <div class="bl-grid">${gmTile('kuis')}${gmTile('surah')}</div>
+      <div id="gm-scores"></div>
+      ${appFoot()}
+    </main>`;
   window.scrollTo(0, 0);
-  return renderHafalanHome(seq);
+  gmScores();
 }
 
 /* ---------------- Lainnya ---------------- */
@@ -749,7 +809,7 @@ function renderLainnya() {
       </div>
       <div class="list">
         <div class="list-label">Data</div>
-        ${lnRow('data-act="set-open" data-g="data"', 'archive', 'Cadangan', 'Ekspor &amp; impor penanda, catatan, hafalan, nilai tes &amp; rekap')}
+        ${lnRow('data-act="set-open" data-g="data"', 'archive', 'Cadangan', 'Ekspor &amp; impor penanda, catatan, hafalan, nilai tes, skor permainan &amp; rekap')}
       </div>
       <div class="ln-about">${aboutHTML()}</div>
     </main>`;
@@ -823,7 +883,7 @@ function renderJuz(list) {
   }).join('');
 }
 
-async function renderHafalanHome(seq) {
+async function renderHafalanHome(seq, which) {
   const level = HF_LEVELS[state.settings.hfLevel] ? state.settings.hfLevel : 'mudah';
   const startP = state.lastHafal || (state.lastRead && state.lastRead.page) || 1;
   const box = $('#list');
@@ -858,12 +918,14 @@ async function renderHafalanHome(seq) {
     </div>
     <div id="hf-progress"></div>
     <div id="tq-progress"></div>`;
+  if (which === 'tajwid') { $('.hf-card:not(.tq-card)', box).remove(); $('#hf-progress').remove(); }
+  if (which === 'hafalan') { $('.tq-card', box).remove(); $('#tq-progress').remove(); }
   const pg = $('#hf-page');
-  pg.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act="hf-start"]').click(); });
+  if (pg) pg.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act="hf-start"]').click(); });
   const tqp = $('#tq-page');
-  tqp.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act="tq-start"]').click(); });
+  if (tqp) tqp.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act="tq-start"]').click(); });
   const tqItems = Object.entries(state.tajwidTes).map(([p, r]) => ({ p: +p, r })).sort((a, b) => (b.r.t || 0) - (a.r.t || 0));
-  if (tqItems.length) {
+  if (tqItems.length && $('#tq-progress')) {
     $('#tq-progress').innerHTML = `<div class="list"><div class="list-label">Kemajuan tes tajwid (nilai terbaik)</div>${tqItems.map(({ p, r }) => `
       <a class="row" href="#/tajwid/${p}">
         <span class="badge"><span>${p}</span></span>
@@ -878,7 +940,7 @@ async function renderHafalanHome(seq) {
   const items = Object.entries(state.hafalan)
     .map(([p, r]) => ({ p: +p, r, t: Math.max(0, ...Object.values(r).map((x) => x.t || 0)) }))
     .sort((a, b) => b.t - a.t);
-  if (items.length) {
+  if (items.length && $('#hf-progress')) {
     $('#hf-progress').innerHTML = `<div class="list"><div class="list-label">Kemajuan hafalan (nilai terbaik)</div>${items.map(({ p, r }) => `
       <a class="row" href="#/hafalan/${p}">
         <span class="badge"><span>${p}</span></span>
@@ -894,11 +956,11 @@ async function renderHafalanHome(seq) {
   if (seq !== routeSeq) return;
   const opts = list.map((s) => `<option value="${where.get(`${s.nomor}:1`) || ''}">${s.nomor}. ${esc(s.namaLatin)} (hal. ${where.get(`${s.nomor}:1`) || '?'})</option>`).join('');
   const sel = $('#hf-surah');
-  sel.insertAdjacentHTML('beforeend', opts);
-  sel.addEventListener('change', () => { if (sel.value) pg.value = sel.value; });
+  if (sel) sel.insertAdjacentHTML('beforeend', opts);
+  if (sel) sel.addEventListener('change', () => { if (sel.value) pg.value = sel.value; });
   const tsel = $('#tq-surah');
-  tsel.insertAdjacentHTML('beforeend', opts);
-  tsel.addEventListener('change', () => { if (tsel.value) tqp.value = tsel.value; });
+  if (tsel) tsel.insertAdjacentHTML('beforeend', opts);
+  if (tsel) tsel.addEventListener('change', () => { if (tsel.value) tqp.value = tsel.value; });
 }
 
 function renderBookmarks() {
@@ -1587,7 +1649,7 @@ async function renderPage(p, seq, hafal = false) {
   // Mode baca: bilah alat disembunyikan agar fokus membaca; muncul saat halaman diketuk.
   app.innerHTML = `
     <header class="topbar${hafal ? '' : ' auto-hide'}">
-      <a class="icon-btn" href="${hafal ? '#/belajar' : navBack()}" aria-label="Kembali">${icon('back')}</a>
+      <a class="icon-btn" href="${hafal ? '#/belajar/hafalan' : navBack()}" aria-label="Kembali">${icon('back')}</a>
       <div class="top-title"><h1 id="tt">${hafal ? 'Hafalan · ' : ''}Halaman ${pLbl}</h1><p id="ts"></p></div>
       ${hafal
         ? `<a class="icon-btn" href="#/hal/${p}" aria-label="Buka halaman ini (keluar dari hafalan)" title="Buka halaman (keluar hafalan)">${icon('page')}</a>`
@@ -2511,7 +2573,7 @@ async function renderTajwidTes(p, seq) {
   document.title = `Tes tajwid · Halaman ${p} — Al-Qur'anku`;
   app.innerHTML = `
     <header class="topbar">
-      <a class="icon-btn" href="#/belajar" aria-label="Kembali">${icon('back')}</a>
+      <a class="icon-btn" href="#/belajar/tajwid" aria-label="Kembali">${icon('back')}</a>
       <div class="top-title"><h1>Tes tajwid · Halaman ${p}</h1><p id="ts">Riwayat Hafs</p></div>
     </header>
     <main class="wrap tq-wrap" id="tq"><div class="loading">Menyiapkan soal…</div></main>`;
@@ -2530,7 +2592,7 @@ async function renderTajwidTes(p, seq) {
   }).catch(() => {});
   if (!items.length) {
     $('#tq').innerHTML = `<div class="empty"><p>Tidak ada soal untuk materi yang dipilih di halaman ini. Pilih materi lain atau halaman lain.</p>
-      <a class="btn" href="#/belajar">Kembali</a></div>`;
+      <a class="btn" href="#/belajar/tajwid">Kembali</a></div>`;
     return;
   }
   state.lastTajwid = p;
@@ -2613,6 +2675,775 @@ document.addEventListener('keydown', (e) => {
   if (/^[1-4]$/.test(e.key)) tqPick(+e.key - 1);
   else if ((e.key === 'Enter' || e.key === ' ') && tq.answered && !e.target.closest('button, a')) { e.preventDefault(); tq.i++; tqShow(); }
 });
+
+/* ---------------- Belajar: permainan & kuis ----------------
+   Soal dibuat dari teks Mushaf Madinah KFGQPC (riwayat yang dipilih; Tajwid kilat: Hafs), terjemahan Kemenag
+   (equran.id), dan data surah di aplikasi. Sumber soal dipilih sendiri: juz/surah tertentu, seluruh
+   Al-Qur'an, atau halaman yang pernah dites hafalan. Skor terbaik per permainan & sumber: state.game.
+   Ayat yang teksnya muncul lebih dari sekali dalam Al-Qur'an tidak dijadikan soal sambung/tebak (jawabannya
+   bisa lebih dari satu), dan pilihan jawaban tidak boleh tampil sama. */
+const GAMES = {
+  sambung: { label: 'Sambung ayat', sub: 'ayat berikutnya', ic: 'arrow', desc: 'Satu ayat ditampilkan; pilih awal ayat sesudahnya.' },
+  susun: { label: 'Susun ayat', sub: 'kata diacak', ic: 'shuffle', desc: 'Kata-kata satu ayat diacak; ketuk satu per satu sesuai urutannya. Ayat panjang: 10 kata pertama.' },
+  kata: { label: 'Tebak kata', sub: 'kata yang hilang', ic: 'blank', desc: 'Satu kata dalam ayat dihilangkan; pilih kata yang tepat.' },
+  ayat: { label: 'Tebak ayat', sub: 'ayat & artinya', ic: 'bubble', desc: 'Pilih arti yang sesuai dengan ayat, atau ayat yang sesuai dengan arti (terjemahan Kemenag RI).' },
+  kilat: { label: 'Tajwid kilat', sub: '60 detik', ic: 'bolt', desc: "60 detik: tebak hukum tajwid sebanyak-banyaknya. Riwayat Hafs (Syu'bah menyusul)." },
+  kuis: { label: 'Kuis', sub: 'seputar surah', ic: 'help', desc: 'Pengetahuan surah: jumlah ayat, urutan, juz, tempat turun, dan arti nama.' },
+  surah: { label: 'Tebak surah', sub: 'ayat ini dari?', ic: 'search', desc: 'Satu ayat ditampilkan; tebak dari surah apa.' },
+};
+const GM_NS = [10, 20, 30];
+const GM_DIRS = { campur: 'Campur', arti: 'Ayat → arti', ayat: 'Arti → ayat' };
+const GM_KILAT_MS = 60e3;
+const GM_SPLIT = /[  ]+/;
+const gmOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const gmErr = (m) => Object.assign(new Error(m), { userMsg: m });
+const gmInner = () => (innerIsSyubah(state.settings.riwayah) ? 'syubah' : 'hafs');
+const gmFont = (inner) => (inner === 'syubah' ? 'kfgqpc' : 'kf-hafs');
+const gmEnd = (a, fc) => `&nbsp;<span class="end ${fc}">${kfgqpcMark(a)}</span>`;
+const gmHfPages = () => Object.keys(state.hafalan).map(Number).filter((p) => p >= 1 && p <= 604).sort((x, y) => x - y);
+function gmSrcLabel(src, list) {
+  if (src === 'all') return "Seluruh Al-Qur'an";
+  if (src === 'hf') return 'Halaman yang dihafal';
+  const n = +src.slice(1);
+  if (src[0] === 'j') return `Juz ${n}`;
+  const su = list && list.find((x) => x.nomor === n);
+  return su ? `QS ${n} ${su.namaLatin}` : `Surah ${n}`;
+}
+const gmScoreStr = (g, v) => (g === 'kilat' ? `${v} benar` : `${v}%`);
+
+// Kata-kata ayat. Tanda waqaf yang berdiri sendiri ikut kata sebelumnya; tanda ۞ di awal ikut kata pertama.
+function gmWords(text) {
+  const out = [];
+  let pre = '';
+  for (const t of String(text).split(GM_SPLIT)) {
+    if (!t) continue;
+    if (isWordTok(t)) { out.push(pre + t); pre = ''; } else if (out.length) out[out.length - 1] += ' ' + t; else pre += t + ' ';
+  }
+  return out;
+}
+const gmClean = (w) => hfDisp(w).replace(/[\s ]+/g, ' ').trim(); // tanpa tanda waqaf/۞
+const gmWKey = (w) => hfNorm(gmClean(w)); // pembanding kata (bentuk lengkap dengan harakat)
+const gmKey = (t) => hfSkel(t).replace(/[\s ]+/g, ' ').trim(); // pembanding teks (huruf saja)
+const gmSnip = (words, n) => (words.length > n ? `${words.slice(0, n).join(' ')} …` : words.join(' '));
+const gmUniqCache = {};
+// Berapa kali teks tiap ayat (huruf saja) muncul dalam Al-Qur'an.
+function gmUniq(inner, T) {
+  if (gmUniqCache[inner]) return gmUniqCache[inner];
+  const m = new Map();
+  T.forEach((su) => su.forEach((t) => { const k = gmKey(t); m.set(k, (m.get(k) || 0) + 1); }));
+  return (gmUniqCache[inner] = m);
+}
+
+// Ayat-ayat sumber soal: [surah, ayat].
+async function gmKeys(src) {
+  const out = [];
+  const push = (s, a1, a2) => { for (let a = a1; a <= a2; a++) out.push([s, a]); };
+  if (src === 'all') { for (let s = 1; s <= 114; s++) push(s, 1, SURAH_AYAT[s - 1]); return out; }
+  if (src[0] === 's') { const s = +src.slice(1); push(s, 1, SURAH_AYAT[s - 1]); return out; }
+  if (src[0] === 'j') {
+    const j = +src.slice(1);
+    const [s1, a1] = JUZ_START[j - 1];
+    const [s2, a2] = JUZ_START[j] || [115, 1];
+    for (let s = s1; s <= Math.min(s2, 114); s++) push(s, s === s1 ? a1 : 1, s === s2 ? a2 - 1 : SURAH_AYAT[s - 1]);
+    return out;
+  }
+  // Halaman yang pernah dites hafalan: ayat yang dimulai di halaman itu.
+  const pages = new Set(gmHfPages());
+  if (!pages.size) return out;
+  const { where } = await getLayout(layoutKind());
+  for (let s = 1; s <= 114; s++) for (let a = 1; a <= SURAH_AYAT[s - 1]; a++) if (pages.has(where.get(`${s}:${a}`))) out.push([s, a]);
+  return out;
+}
+
+// Susun soal pilihan ganda: jawaban di urutan acak. opts[0] = jawaban benar.
+function gmMC(it, opts) {
+  const order = shuffle(opts.map((_, i) => i));
+  return { ...it, opts: order.map((i) => opts[i]), ans: order.indexOf(0) };
+}
+
+/* Sambung ayat: ayat tampil (ayat panjang: 20 kata terakhir), pilih awal ayat sesudahnya. */
+function gmSambung(ctx, n) {
+  const { keys, txt, uniq, fc } = ctx;
+  const items = [];
+  const cands = shuffle(keys.filter(([s, a]) => a < SURAH_AYAT[s - 1] && uniq.get(gmKey(txt(s, a))) === 1));
+  for (const [s, a] of cands) {
+    if (items.length >= n) break;
+    const nextW = gmWords(txt(s, a + 1));
+    const ans = gmSnip(nextW, 5);
+    const seen = new Set([gmKey(ans)]);
+    const opts = [ans];
+    const pools = [
+      shuffle(Array.from({ length: SURAH_AYAT[s - 1] }, (_, i) => [s, i + 1])),
+      Array.from({ length: 60 }, () => gmOne(keys)),
+      Array.from({ length: 40 }, () => { const s2 = 1 + Math.floor(Math.random() * 114); return [s2, 1 + Math.floor(Math.random() * SURAH_AYAT[s2 - 1])]; }),
+    ];
+    for (const pool of pools) {
+      for (const [s2, a2] of pool) {
+        if (opts.length >= 4) break;
+        if (s2 === s && (a2 === a || a2 === a + 1)) continue;
+        const o = gmSnip(gmWords(txt(s2, a2)), 5);
+        const k = gmKey(o);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        opts.push(o);
+      }
+    }
+    if (opts.length < 4) continue;
+    const w = gmWords(txt(s, a));
+    const q = w.length > 30 ? `… ${w.slice(-20).join(' ')}` : w.join(' ');
+    items.push(gmMC({
+      ref: `QS ${s}:${a}`, key: `QS ${s}:${a + 1}`, q: esc(q) + gmEnd(a, fc), qCls: fc, ask: 'Ayat sesudahnya dimulai dengan…',
+      optCls: `ar ${fc}`, wide: true,
+      after: `<div class="gm-show ${fc}" lang="ar" dir="rtl">${esc(nextW.join(' '))}${gmEnd(a + 1, fc)}</div>`,
+    }, opts.map(esc)));
+  }
+  return items;
+}
+
+/* Susun ayat: kata diacak (ayat 3–12 kata; bila kurang, 10 kata pertama ayat panjang). */
+function gmSusun(ctx, n) {
+  const { keys, txt } = ctx;
+  const all = shuffle(keys.slice());
+  const len = (s, a) => gmWords(txt(s, a)).length;
+  const items = [];
+  for (const [s, a] of [...all.filter(([s, a]) => len(s, a) >= 3 && len(s, a) <= 12), ...all.filter(([s, a]) => len(s, a) > 12)]) {
+    if (items.length >= n) break;
+    const full = gmWords(txt(s, a));
+    const cut = full.length > 12;
+    const words = (cut ? full.slice(0, 10) : full).map(gmClean);
+    if (new Set(words.map(hfNorm)).size < 2) continue;
+    let order = shuffle(words.map((_, i) => i));
+    for (let t = 0; t < 5 && order.every((x, i) => words[x] === words[i]); t++) order = shuffle(order);
+    items.push({ type: 'susun', ref: `QS ${s}:${a}`, s, a, words, cut, full, order });
+  }
+  return items;
+}
+
+/* Tebak kata: satu kata disembunyikan, pilih dari 4 kata (pengecoh: kata lain di ayat/surah itu). */
+function gmKata(ctx, n) {
+  const { keys, txt, fc, inner, T } = ctx;
+  const corpus = hfCorpus(inner, T);
+  const formsOf = new Map();
+  const surahForms = (s) => {
+    if (!formsOf.has(s)) formsOf.set(s, [...new Set(T[s - 1].flatMap((t) => gmWords(t).map(gmClean)))]);
+    return formsOf.get(s);
+  };
+  const items = [];
+  for (const [s, a] of shuffle(keys.slice())) {
+    if (items.length >= n) break;
+    const w = gmWords(txt(s, a));
+    if (w.length < 3) continue;
+    const idx = shuffle(w.map((_, i) => i).filter((i) => hfSkel(gmClean(w[i])).length >= 2));
+    const wi = idx.find((i) => i > 0) ?? idx[0];
+    if (wi === undefined) continue;
+    const ans = gmClean(w[wi]);
+    const sk = hfSkel(ans);
+    const looks = hfLooks();
+    looks.add(ans);
+    const opts = [ans];
+    const near = (f) => hfSkel(f) !== sk && Math.abs(hfSkel(f).length - sk.length) <= 2;
+    const add = (cands) => {
+      for (const c of shuffle([...new Set(cands)])) {
+        if (opts.length >= 4) break;
+        if (!c || !/[ء-ي]/.test(hfSkel(c)) || looks.has(c)) continue;
+        looks.add(c);
+        opts.push(c);
+      }
+    };
+    // Pengecoh: kata dari surah itu yang tidak tampil di ayat soal (kata yang terlihat mudah dicoret).
+    const inAyat = new Set(w.map(gmWKey));
+    const fresh = (f) => near(f) && !inAyat.has(gmWKey(f));
+    add(surahForms(s).filter(fresh));
+    if (opts.length < 4) add(Array.from({ length: 120 }, () => gmOne(corpus.all)).filter(fresh));
+    if (opts.length < 4) add(w.map(gmClean).filter(near));
+    if (opts.length < 4) continue;
+    const lo = w.length > 16 ? Math.max(0, wi - 7) : 0;
+    const hi = w.length > 16 ? Math.min(w.length, wi + 8) : w.length;
+    const show = (fill) => {
+      const parts = [];
+      for (let i = lo; i < hi; i++) parts.push(i !== wi ? esc(w[i]) : fill ? `<span class="gm-fill">${esc(w[i])}</span>` : '<span class="gm-blank" aria-label="kata yang hilang"></span>');
+      return `${lo > 0 ? '… ' : ''}${parts.join(' ')}${hi < w.length ? ' …' : gmEnd(a, fc)}`;
+    };
+    items.push(gmMC({ ref: `QS ${s}:${a}`, q: show(false), qDone: show(true), qCls: fc, ask: 'Kata yang hilang adalah…', optCls: `ar ${fc}` }, opts.map(esc)));
+  }
+  return items;
+}
+
+/* Tebak ayat: ayat → pilih artinya, atau arti → pilih ayatnya. Terjemahan Kemenag RI (equran.id). */
+async function gmAyat(ctx, n, seq) {
+  const { keys, txt, uniq, fc, cfg } = ctx;
+  const tr = new Map();
+  const getTr = async (s) => {
+    if (!tr.has(s)) {
+      try { tr.set(s, (await getJSON(`/surat/${s}`)).ayat); } catch (e) { throw Object.assign(gmErr('Terjemahan belum bisa dimuat. Periksa koneksi internet, atau simpan semua surah untuk dipakai offline (Lainnya → Simpan offline).'), { retry: true }); }
+    }
+    return tr.get(s);
+  };
+  const trOf = (s, a) => stripTags(((tr.get(s) || [])[a - 1] || {}).teksIndonesia || '').replace(/\s+/g, ' ').trim();
+  const cutTr = (t) => (t.length > 170 ? `${t.slice(0, 165).replace(/\s+\S*$/, '')} …` : t);
+  const items = [];
+  const cands = shuffle(keys.filter(([s, a]) => uniq.get(gmKey(txt(s, a))) === 1 && gmWords(txt(s, a)).length >= 3)).slice(0, n * 3);
+  for (const [s, a] of cands) {
+    if (items.length >= n || seq !== routeSeq) break;
+    await getTr(s);
+    // Pengecoh dari surah yang sama; surah pendek ditambah surah tetangganya.
+    const pool = Array.from({ length: SURAH_AYAT[s - 1] }, (_, i) => [s, i + 1]).filter(([, x]) => x !== a);
+    for (let d = 1; pool.length < 8 && d < 6; d++) {
+      for (const s2 of [s + d, s - d]) {
+        if (s2 < 1 || s2 > 114 || pool.length >= 8) continue;
+        await getTr(s2);
+        pool.push(...Array.from({ length: SURAH_AYAT[s2 - 1] }, (_, i) => [s2, i + 1]));
+      }
+    }
+    const myTr = trOf(s, a);
+    if (!myTr) continue;
+    // Arti yang sangat panjang tidak dijadikan soal "arti → ayat".
+    let dir = cfg.dir === 'campur' ? (Math.random() < 0.5 ? 'arti' : 'ayat') : cfg.dir;
+    if (dir === 'ayat' && myTr.length > 450) { if (cfg.dir === 'campur') dir = 'arti'; else continue; }
+    const w = gmWords(txt(s, a));
+    const opts = [];
+    const seen = new Set();
+    const trSeen = new Set([myTr.toLowerCase()]);
+    const optOf = (s2, a2) => (dir === 'arti' ? cutTr(trOf(s2, a2)) : gmSnip(gmWords(txt(s2, a2)), 8));
+    const first = optOf(s, a);
+    opts.push(first);
+    seen.add(dir === 'arti' ? first.toLowerCase() : gmKey(first));
+    for (const [s2, a2] of shuffle(pool)) {
+      if (opts.length >= 4) break;
+      const t2 = trOf(s2, a2);
+      if (!t2 || trSeen.has(t2.toLowerCase())) continue;
+      const o = optOf(s2, a2);
+      const k = dir === 'arti' ? o.toLowerCase() : gmKey(o);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      trSeen.add(t2.toLowerCase());
+      opts.push(o);
+    }
+    if (opts.length < 4) continue;
+    const arabFull = `<div class="gm-show ${fc}" lang="ar" dir="rtl">${esc(w.join(' '))}${gmEnd(a, fc)}</div>`;
+    if (dir === 'arti') {
+      items.push(gmMC({
+        ref: `QS ${s}:${a}`, q: w.length > 30 ? `${esc(w.slice(0, 26).join(' '))} …` : `${esc(w.join(' '))}${gmEnd(a, fc)}`, qCls: fc, ask: 'Arti ayat ini adalah…', optCls: 'tr', wide: true,
+        after: cutTr(myTr) !== myTr ? `<p class="gm-tr-full">${esc(myTr)}</p>` : '',
+      }, opts.map(esc)));
+    } else {
+      // Nomor ayat baru tampil sesudah menjawab (penghafal bisa menebak dari nomornya).
+      items.push(gmMC({
+        ref: '', key: `QS ${s}:${a}`, q: `<span class="gm-tr">“${esc(myTr)}”</span>`, qCls: 'gm-trq', ask: 'Ayat yang artinya demikian adalah…', optCls: `ar ${fc}`, wide: true,
+        after: w.length > 8 ? arabFull : '',
+      }, opts.map(esc)));
+    }
+  }
+  return items;
+}
+
+/* Tebak surah: ayat tampil, pilih surahnya (pengecoh dari sumber soal, lalu surah di dekatnya). */
+function gmSurah(ctx, n) {
+  const { keys, txt, uniq, fc, nm } = ctx;
+  const inRange = [...new Set(keys.map(([s]) => s))];
+  if (inRange.length < 2) throw gmErr('Tebak surah perlu sumber soal yang berisi beberapa surah: pilih juz atau seluruh Al-Qur\'an.');
+  const items = [];
+  for (const [s, a] of shuffle(keys.filter(([s, a]) => uniq.get(gmKey(txt(s, a))) === 1 && gmWords(txt(s, a)).length >= 3))) {
+    if (items.length >= n) break;
+    const others = [...new Set([...shuffle(inRange.filter((x) => x !== s)), ...shuffle([-3, -2, -1, 1, 2, 3].map((d) => s + d).filter((x) => x >= 1 && x <= 114 && x !== s))])];
+    const opts = [s, ...others.slice(0, 3)];
+    if (opts.length < 4) continue;
+    const w = gmWords(txt(s, a));
+    const q = w.length > 26 ? `${esc(w.slice(0, 24).join(' '))} …` : esc(w.join(' ')) + gmEnd(a, fc);
+    items.push(gmMC({ ref: '', key: `QS ${s}:${a}`, q, qCls: fc, ask: 'Ayat ini dari surah…' }, opts.map((x) => esc(nm(x)))));
+  }
+  return items;
+}
+
+/* Kuis seputar surah (data di aplikasi: jumlah ayat hitungan Kufi, tempat turun, awal juz; nama & arti dari
+   equran.id). Satu surah tidak ditanya dua kali dengan jenis soal yang sama. */
+function gmKuis(ctx, n) {
+  const { keys, list } = ctx;
+  if (!list) throw gmErr('Daftar surah belum bisa dimuat. Periksa koneksi internet.');
+  const S = (s) => list.find((x) => x.nomor === s) || { nomor: s, namaLatin: `Surah ${s}`, arti: '', nama: '' };
+  const juzOf = (s) => JUZ_START.reduce((j, [s0, a0], i) => (s0 < s || (s0 === s && a0 <= 1) ? i + 1 : j), 1);
+  const nums = (ans, lo, hi, spread) => {
+    const set = new Set([ans]);
+    for (let t = 0; set.size < 4 && t < 300; t++) { const v = ans + Math.round((Math.random() * 2 - 1) * spread); if (v >= lo && v <= hi) set.add(v); }
+    return [...set];
+  };
+  const others = (s, k) => shuffle(list.map((x) => x.nomor).filter((x) => x !== s)).slice(0, k);
+  const surahs = [...new Set(keys.map(([s]) => s))];
+  const info = (s) => { const x = S(s); return `<p class="gm-info"><b>${esc(x.namaLatin)}</b> (${esc(x.arti)}) · surah ke-${s} · ${SURAH_AYAT[s - 1]} ayat · ${SURAH_PLACE[s - 1] === 'D' ? 'Madaniyah' : 'Makkiyah'} · mulai di juz ${juzOf(s)}</p>`; };
+  // Tiap jenis soal: { q (teks/HTML), ask?, opts (opts[0] benar), num? (urut angka), fixed? (urutan tetap) }
+  const make = {
+    jml: (s) => { const o = nums(SURAH_AYAT[s - 1], 3, 286, Math.max(3, Math.round(SURAH_AYAT[s - 1] * 0.3))); return o.length < 4 ? null : { q: esc(`Berapa jumlah ayat surah ${S(s).namaLatin}?`), opts: o.map(String), num: true }; },
+    urut: (s) => ({ q: esc(`Surah ${S(s).namaLatin} adalah surah ke-berapa dalam mushaf?`), opts: nums(s, 1, 114, 6).map(String), num: true }),
+    nama: (s) => ({ q: esc(`Surah ke-${s} dalam mushaf adalah…`), opts: [s, ...shuffle([-4, -3, -2, -1, 1, 2, 3, 4].map((d) => s + d).filter((x) => x >= 1 && x <= 114))].slice(0, 4).map((x) => S(x).namaLatin) }),
+    tempat: (s) => ({ q: esc(`Surah ${S(s).namaLatin} termasuk surah…`), opts: SURAH_PLACE[s - 1] === 'D' ? ['Madaniyah', 'Makkiyah'] : ['Makkiyah', 'Madaniyah'], fixed: true }),
+    juz: (s) => ({ q: esc(`Surah ${S(s).namaLatin} dimulai di juz berapa?`), opts: nums(juzOf(s), 1, 30, 3).map(String), num: true }),
+    arti: (s) => {
+      const a = S(s).arti;
+      if (!a) return null;
+      const o = [a];
+      for (const x of others(s, 40)) { const ax = S(x).arti; if (o.length < 4 && ax && !o.some((y) => y.toLowerCase() === ax.toLowerCase())) o.push(ax); }
+      return o.length < 4 ? null : { q: esc(`Apa arti nama surah ${S(s).namaLatin}?`), opts: o };
+    },
+    arab: (s) => (S(s).nama ? { q: `<span class="gm-arname" lang="ar" dir="rtl">${esc(S(s).nama)}</span>`, ask: 'Nama Latin surah ini adalah…', opts: [s, ...others(s, 3)].map((x) => S(x).namaLatin) } : null),
+  };
+  const pairs = shuffle(surahs.flatMap((s) => Object.keys(make).map((k) => [s, k])));
+  // Ragam jenis soal: putar per jenis.
+  const byK = new Map();
+  pairs.forEach((p) => { if (!byK.has(p[1])) byK.set(p[1], []); byK.get(p[1]).push(p); });
+  const lists = shuffle([...byK.values()]);
+  const order = [];
+  while (lists.some((v) => v.length)) for (const v of lists) if (v.length) order.push(v.pop());
+  const items = [];
+  for (const [s, k] of order) {
+    if (items.length >= n) break;
+    const r = make[k](s);
+    if (!r || new Set(r.opts).size !== r.opts.length) continue;
+    const it = { ref: '', q: r.q, qCls: 'gm-qt', ask: r.ask || '', after: info(s) };
+    if (r.fixed) { // Makkiyah lalu Madaniyah, selalu urutan yang sama
+      const fixedOpts = ['Makkiyah', 'Madaniyah'];
+      items.push({ ...it, opts: fixedOpts, ans: fixedOpts.indexOf(r.opts[0]) });
+      continue;
+    }
+    const mc = gmMC(it, r.opts.map(esc));
+    if (r.num) { const sorted = mc.opts.map((o, i) => [o, i]).sort((x, y) => +x[0] - +y[0]); mc.ans = sorted.findIndex(([, i]) => i === mc.ans); mc.opts = sorted.map(([o]) => o); }
+    items.push(mc);
+  }
+  return items;
+}
+
+/* Tajwid kilat: soal dibuat terus selama 60 detik dari ayat acak di sumber soal (teks Hafs). */
+function gmKilatQ(ctx) {
+  const { keys, T } = ctx;
+  const mats = state.settings.tjMat;
+  for (let tries = 0; tries < 80; tries++) {
+    const [s, a] = gmOne(keys);
+    const text = T[s - 1] && T[s - 1][a - 1];
+    if (!text) continue;
+    const toks = text.split(/[  ]/);
+    const byChunk = new Map();
+    window.Tajwid.quiz(toks).forEach((x) => {
+      if (!window.Tajwid.QUIZ[x.r]) return;
+      const ck = `${x.w}:${x.k}`;
+      const c = byChunk.get(ck) || { labels: new Set(), its: [] };
+      c.labels.add(tqLabel(x.r));
+      c.its.push({ ...x, s, a, toks });
+      byChunk.set(ck, c);
+    });
+    const byLabel = new Map();
+    for (const c of byChunk.values()) {
+      const ok = c.its.filter((x) => mats.includes(tqFam(x.r)));
+      if (!ok.length) continue;
+      const it = ok.find((x) => x.r !== 'sil' && x.r !== 'hw') || ok[0];
+      it.labels = c.labels;
+      const lb = tqLabel(it.r);
+      if (!byLabel.has(lb)) byLabel.set(lb, []);
+      byLabel.get(lb).push(it);
+    }
+    if (!byLabel.size) continue;
+    // Hukum yang baru saja ditanya dihindari bila ada pilihan lain (mad thabi'i tidak mendominasi).
+    let labels = [...byLabel.keys()];
+    if (labels.length > 1) labels = labels.filter((l) => l !== ctx.lastLb);
+    const lb = gmOne(labels);
+    ctx.lastLb = lb;
+    const ti = gmOne(byLabel.get(lb));
+    const opts = tqOptions(ti);
+    return { ref: `QS ${s}:${a}`, q: tqAyahHTML(ti), qCls: 'kf-hafs', ask: 'Hukum tajwid huruf yang ditandai?', opts: opts.map(esc), ans: opts.indexOf(tqLabel(ti.r)), ti };
+  }
+  return null;
+}
+
+/* ---- Jalannya permainan ---- */
+let gm = null; // { g, src, ctx, items, i, ok, wrong, answered, kilat?, end?, n? }
+let gmCfg = null; // pilihan terakhir dari lembar "Mulai" (sumber, jumlah soal, arah)
+let gmTimer = null;
+let gmNextT = null;
+function gmStop() {
+  clearInterval(gmTimer);
+  clearTimeout(gmNextT);
+  gmTimer = gmNextT = null;
+  gm = null;
+}
+
+async function renderGame(g, seq) {
+  const G = GAMES[g];
+  const cfg = { ...state.settings.gm, ...(gmCfg && gmCfg.g === g ? gmCfg : {}) };
+  if (cfg.src === 'hf' && !gmHfPages().length) cfg.src = 'j30';
+  document.title = `${G.label} — Al-Qur'anku`;
+  app.innerHTML = `
+    <header class="topbar">
+      <a class="icon-btn" href="#/belajar" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1>${esc(G.label)}</h1><p id="ts">${esc(gmSrcLabel(cfg.src, mem.get('/surat')))}</p></div>
+      <button class="icon-btn" data-act="gm-open" data-g="${g}" aria-label="Ubah pilihan soal" title="Ubah pilihan soal">${icon('settings')}</button>
+    </header>
+    <main class="wrap tq-wrap gm-wrap" id="gm"><div class="loading">Menyiapkan soal…</div></main>`;
+  window.scrollTo(0, 0);
+  const inner = g === 'kilat' ? 'hafs' : gmInner();
+  const fc = gmFont(inner);
+  let ctx;
+  try {
+    const [T, list] = await Promise.all([mushafText(inner === 'syubah' ? SYUBAH_URL : HAFS_KF_URL), getJSON('/surat').catch(() => null)]);
+    const keys = await gmKeys(cfg.src);
+    if (!keys.length) throw gmErr('Tidak ada ayat pada sumber soal ini. Pilih sumber lain.');
+    ctx = {
+      g, cfg, inner, fc, T, list, keys, uniq: gmUniq(inner, T), txt: (s, a) => T[s - 1][a - 1],
+      nm: (s) => { const x = list && list.find((y) => y.nomor === s); return x ? x.namaLatin : `Surah ${s}`; },
+    };
+    try { await Promise.race([document.fonts.load(`32px "${inner === 'syubah' ? 'KFGQPC Shouba' : 'KFGQPC Hafs'}"`, 'بسم'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* abaikan */ }
+    if (seq !== routeSeq) return;
+    hfLookInit(`48px "${inner === 'syubah' ? 'KFGQPC Shouba' : 'KFGQPC Hafs'}", serif`);
+    hfCv.pix.clear();
+    if ($('#ts')) $('#ts').textContent = `${gmSrcLabel(cfg.src, list)}${g === 'kuis' ? '' : ` · riwayat ${inner === 'syubah' ? "Syu'bah" : 'Hafs'}`}`;
+    if (g === 'kilat') {
+      gm = { g, src: cfg.src, ctx, kilat: true, items: [], i: 0, n: 0, ok: 0, wrong: [], answered: true };
+      $('#gm').innerHTML = `
+        <div class="tq-box gm-intro">
+          <span class="bl-ic">${icon('bolt')}</span>
+          <strong>Tajwid kilat</strong>
+          <p>Jawab sebanyak-banyaknya dalam 60 detik. Materi: ${state.settings.tjMat.map((k) => esc(window.Tajwid.MATERI[k])).join(', ')}.</p>
+          <button type="button" class="btn primary" data-act="gm-kstart">${icon('play')} Mulai 60 detik</button>
+        </div>`;
+      return;
+    }
+    const fn = { sambung: gmSambung, susun: gmSusun, kata: gmKata, ayat: gmAyat, kuis: gmKuis, surah: gmSurah }[g];
+    const items = await fn(ctx, cfg.n, seq);
+    if (seq !== routeSeq) return;
+    if (!items.length) throw gmErr('Belum ada soal yang cocok dari sumber ini. Pilih sumber lain, misalnya juz atau seluruh Al-Qur\'an.');
+    gm = { g, src: cfg.src, ctx, items, i: 0, ok: 0, wrong: [], answered: false };
+  } catch (e) {
+    if (seq === routeSeq) {
+      $('#gm').innerHTML = `<div class="empty"><p>${esc(e.userMsg || 'Data belum bisa dimuat. Periksa koneksi internet.')}</p>
+        <div class="qz-actions"><button type="button" class="btn primary" data-act="gm-open" data-g="${g}">Ubah pilihan</button>
+        ${!e.userMsg || e.retry ? '<button type="button" class="btn" data-act="retry">Coba lagi</button>' : ''}</div></div>`;
+    }
+    return;
+  }
+  gmShow();
+}
+
+function gmQHTML(it, top) {
+  const ar = (it.qCls || '').includes('kf');
+  return `
+    <div class="tq-box gm-box">
+      ${top}
+      <div class="gm-q ${it.qCls || ''}"${ar ? ' lang="ar" dir="rtl"' : ''}>${it.q}</div>
+      ${it.ask ? `<p class="tq-ask">${esc(it.ask)}</p>` : ''}
+      <div class="tq-opts gm-opts${it.wide ? ' wide' : ''}">${it.opts.map((o, i) => `<button type="button" class="tq-opt ${it.optCls || ''}" data-act="gm-pick" data-i="${i}"><span class="qz-k">${i + 1}</span><span class="gm-ot"${(it.optCls || '').includes('ar') ? ' lang="ar" dir="rtl"' : ''}>${o}</span></button>`).join('')}</div>
+      <div id="gm-fb" class="tq-fb" aria-live="polite"></div>
+    </div>`;
+}
+
+function gmShow() {
+  const q = gm;
+  if (!q || q.kilat) return;
+  if (q.i >= q.items.length) return gmDone();
+  const it = q.items[q.i];
+  q.answered = false;
+  const top = `<div class="tq-top"><b>Soal ${q.i + 1}/${q.items.length}</b><span>${esc(it.ref || '')}</span><span class="tq-score">Benar ${q.ok}</span></div>`;
+  if (it.type === 'susun') return gmSusunShow(it, top);
+  $('#gm').innerHTML = gmQHTML(it, top);
+  window.scrollTo(0, 0);
+}
+
+function gmPick(i) {
+  const q = gm;
+  if (!q || q.answered) return;
+  const it = q.kilat ? q.cur : q.items[q.i];
+  if (!it || !it.opts || it.opts[i] === undefined) return;
+  q.answered = true;
+  const ok = i === it.ans;
+  if (ok) q.ok++; else q.wrong.push({ it, pick: i });
+  $$('#gm .tq-opt').forEach((b, j) => {
+    b.disabled = true;
+    if (j === it.ans) b.classList.add('yes');
+    else if (j === i) b.classList.add('no');
+  });
+  if (!ok && navigator.vibrate) navigator.vibrate(60);
+  const sc = $('#gm .tq-score');
+  if (sc) sc.textContent = `Benar ${q.ok}`;
+  if (q.kilat) {
+    q.n++;
+    gmNextT = setTimeout(() => { if (gm === q) gmKilatNext(); }, ok ? 450 : 1300);
+    return;
+  }
+  if (it.qDone) $('#gm .gm-q').innerHTML = it.qDone;
+  $('#gm-fb').innerHTML = `
+    <p class="${ok ? 'ok' : 'no'}"><b>${ok ? 'Benar' : 'Kurang tepat'}</b>${it.key ? ` · ${esc(it.key)}` : ''}</p>
+    ${it.after || ''}
+    <button type="button" class="btn primary" data-act="gm-next">${q.i + 1 < q.items.length ? 'Lanjut' : 'Lihat hasil'}</button>`;
+  const nb = $('[data-act="gm-next"]');
+  if (nb) nb.focus({ preventScroll: true });
+}
+
+/* Susun ayat */
+function gmSusunShow(it, top) {
+  it.pos = 0;
+  it.miss = 0;
+  it.help = 0;
+  it.used = new Set();
+  $('#gm').innerHTML = `
+    <div class="tq-box gm-box">
+      ${top}
+      <div class="gm-built ${gmFont(gm.ctx.inner)}" id="gm-built" lang="ar" dir="rtl"></div>
+      <p class="tq-ask">Ketuk kata sesuai urutan ayat${it.cut ? ' (10 kata pertama)' : ''}</p>
+      <div class="gm-chips ${gmFont(gm.ctx.inner)}" lang="ar" dir="rtl">${it.order.map((wi, i) => `<button type="button" class="gm-chip" data-act="gm-sus" data-i="${i}">${esc(it.words[wi])}</button>`).join('')}</div>
+      <div class="gm-sus-bar"><button type="button" class="btn sm" data-act="gm-sus-hint">${icon('bulb')} Bantuan</button><span id="gm-miss"></span></div>
+      <div id="gm-fb" class="tq-fb" aria-live="polite"></div>
+    </div>`;
+  gmSusunDraw(it);
+  window.scrollTo(0, 0);
+}
+function gmSusunDraw(it) {
+  const b = $('#gm-built');
+  if (!b) return;
+  const rest = it.words.length - it.pos;
+  b.innerHTML = it.words.slice(0, it.pos).map(esc).join(' ') + (rest ? ` ${'<span class="gm-slot"></span>'.repeat(rest)}` : '');
+  const m = $('#gm-miss');
+  if (m) m.textContent = [it.miss ? `salah ${it.miss}×` : '', it.help ? `bantuan ${it.help}×` : ''].filter(Boolean).join(' · ');
+}
+function gmSusunTap(i, hint) {
+  const q = gm;
+  const it = q && !q.kilat && q.items[q.i];
+  if (!it || it.type !== 'susun' || q.answered) return;
+  const want = hfNorm(it.words[it.pos]);
+  if (hint) i = it.order.findIndex((wi, j) => !it.used.has(j) && hfNorm(it.words[wi]) === want);
+  const chip = $(`.gm-chip[data-i="${i}"]`);
+  if (!chip || it.used.has(i)) return;
+  if (hfNorm(it.words[it.order[i]]) !== want) {
+    it.miss++;
+    chip.classList.remove('shake');
+    void chip.offsetWidth;
+    chip.classList.add('shake');
+    if (navigator.vibrate) navigator.vibrate(40);
+    gmSusunDraw(it);
+    return;
+  }
+  if (hint) it.help++;
+  it.used.add(i);
+  chip.classList.add('used');
+  chip.disabled = true;
+  it.pos++;
+  gmSusunDraw(it);
+  if (it.pos < it.words.length) return;
+  q.answered = true;
+  const ok = !it.miss && !it.help;
+  if (ok) q.ok++; else q.wrong.push({ it });
+  const sc = $('#gm .tq-score');
+  if (sc) sc.textContent = `Benar ${q.ok}`;
+  const fc = gmFont(q.ctx.inner);
+  $('#gm-fb').innerHTML = `
+    <p class="${ok ? 'ok' : 'no'}"><b>${ok ? 'Benar, tanpa salah' : 'Selesai'}</b>${ok ? '' : ` (${$('#gm-miss').textContent})`} · ${esc(it.ref)}</p>
+    ${it.cut ? `<div class="gm-show ${fc}" lang="ar" dir="rtl">${esc(it.full.join(' '))}${gmEnd(it.a, fc)}</div>` : ''}
+    <button type="button" class="btn primary" data-act="gm-next">${q.i + 1 < q.items.length ? 'Lanjut' : 'Lihat hasil'}</button>`;
+  const nb = $('[data-act="gm-next"]');
+  if (nb) nb.focus({ preventScroll: true });
+}
+
+/* Tajwid kilat */
+function gmKilatStart() {
+  const q = gm;
+  if (!q || !q.kilat || q.end) return;
+  q.end = Date.now() + GM_KILAT_MS;
+  gmKilatNext();
+  gmTimer = setInterval(() => {
+    if (gm !== q) { clearInterval(gmTimer); return; }
+    const left = Math.max(0, q.end - Date.now());
+    const bar = $('#gm-tbar');
+    if (bar) { bar.style.width = `${(left / GM_KILAT_MS) * 100}%`; bar.parentElement.classList.toggle('low', left < 10e3); }
+    const lt = $('#gm-left');
+    if (lt) lt.textContent = `${Math.ceil(left / 1000)} detik`;
+    if (!left && !q.answered) gmDone();
+  }, 100);
+}
+function gmKilatNext() {
+  const q = gm;
+  if (!q || !q.kilat) return;
+  if (Date.now() >= q.end) return gmDone();
+  const it = gmKilatQ(q.ctx);
+  if (!it) { $('#gm').innerHTML = `<div class="empty"><p>Tidak ada soal untuk materi yang dipilih pada sumber ini. Ubah materi atau sumber soal.</p><button type="button" class="btn" data-act="gm-open" data-g="kilat">Ubah pilihan</button></div>`; gmStopTimer(); return; }
+  q.cur = it;
+  q.items.push(it);
+  q.answered = false;
+  const left = Math.max(0, q.end - Date.now());
+  const top = `<div class="gm-timer${left < 10e3 ? ' low' : ''}"><div id="gm-tbar" style="width:${(left / GM_KILAT_MS) * 100}%"></div></div>
+    <div class="tq-top"><b id="gm-left">${Math.ceil(left / 1000)} detik</b><span>${esc(it.ref)}</span><span class="tq-score">Benar ${q.ok}</span></div>`;
+  $('#gm').innerHTML = gmQHTML(it, top);
+  const hit = $('#gm .tq-hit');
+  if (hit) hit.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function gmStopTimer() { clearInterval(gmTimer); clearTimeout(gmNextT); gmTimer = gmNextT = null; }
+
+function gmDone() {
+  const q = gm;
+  if (!q || q.done) return;
+  q.done = true;
+  gmStopTimer();
+  const n = q.kilat ? q.n : q.items.length;
+  const pct = n ? Math.round((q.ok / n) * 100) : 0;
+  const score = q.kilat ? q.ok : pct;
+  const key = `${q.g}|${q.src}`;
+  const prev = state.game[key];
+  const isBest = !!prev && score > prev.b;
+  state.game[key] = { b: Math.max(score, prev ? prev.b : 0), l: score, n: (prev ? prev.n : 0) + 1, t: Date.now() };
+  saveState();
+  const msg = q.kilat
+    ? (q.ok >= 20 ? 'Masya Allah, cepat dan tepat!' : q.ok >= 10 ? 'Bagus sekali!' : 'Terus berlatih, makin cepat.')
+    : pct === 100 ? 'Masya Allah, sempurna!' : pct >= 80 ? 'Bagus sekali!' : pct >= 60 ? 'Bagus, terus belajar.' : 'Terus semangat, ulangi lagi.';
+  const fc = gmFont(q.ctx.inner);
+  const rv = q.wrong.slice(0, 12).map(({ it, pick }) => {
+    if (it.type === 'susun') return `<div class="tq-rv"><div class="tq-rv-a ${fc}" lang="ar" dir="rtl">${esc(it.full.join(' '))}${gmEnd(it.a, fc)}</div><p>${esc(it.ref)} · ${[it.miss ? `salah ${it.miss}×` : '', it.help ? `bantuan ${it.help}×` : ''].filter(Boolean).join(' · ')}</p></div>`;
+    const ar = (it.optCls || '').includes('ar');
+    const opt = (k, cls, lb) => `<div class="gm-rv-o ${cls}"><small>${lb}</small><span${ar ? ` class="${fc}" lang="ar" dir="rtl"` : ''}>${it.opts[k]}</span></div>`;
+    const qa = (it.qCls || '').includes('kf');
+    return `<div class="tq-rv">
+      <div class="${qa ? `tq-rv-a ${it.qCls}` : 'gm-rv-q'}"${qa ? ' lang="ar" dir="rtl"' : ''}>${it.qDone || it.q}</div>
+      ${opt(it.ans, 'ok', `Jawaban${it.key || it.ref ? ` · ${esc(it.key || it.ref)}` : ''}`)}
+      ${opt(pick, 'no', 'Jawaban Anda')}
+      ${it.ti ? `<p>${esc(window.Tajwid.why(it.ti))}</p>` : ''}
+    </div>`;
+  }).join('');
+  $('#gm').innerHTML = `
+    <div class="tq-box qz-done">
+      <strong>${msg}</strong>
+      <p>${q.kilat ? `Benar <b>${q.ok}</b> dari ${n} soal dalam 60 detik` : `Benar <b>${q.ok}/${n}</b> soal (${pct}%)`}${isBest ? ' · <b>rekor baru</b>' : prev ? ` · terbaik ${gmScoreStr(q.g, prev.b)}` : ''}</p>
+      ${rv ? `<div class="tq-review"><div class="list-label">Yang perlu diulang</div>${rv}</div>` : ''}
+      <div class="qz-actions">
+        <button type="button" class="btn" data-act="gm-open" data-g="${q.g}">Ubah pilihan</button>
+        <button type="button" class="btn primary" data-act="gm-again">Main lagi</button>
+      </div>
+    </div>`;
+  window.scrollTo(0, 0);
+}
+
+document.addEventListener('keydown', (e) => {
+  const t = e.target instanceof Element ? e.target : document.body;
+  if (!gm || e.ctrlKey || e.metaKey || e.altKey || t.closest('input, select, textarea') || $('dialog[open]')) return;
+  if (/^[1-4]$/.test(e.key)) gmPick(+e.key - 1);
+  else if ((e.key === 'Enter' || e.key === ' ') && gm.answered && !gm.kilat && !gm.done && !t.closest('button, a')) {
+    e.preventDefault();
+    gm.i++;
+    gmShow();
+  }
+});
+
+/* ---- Lembar "Mulai": sumber soal, jumlah soal, arah ---- */
+function gmOpen(g, src0) {
+  const G = GAMES[g];
+  if (!G) return;
+  const cfg = { ...state.settings.gm };
+  if (src0 && GM_SRC_RE.test(src0)) cfg.src = src0;
+  const hfN = gmHfPages().length;
+  if (cfg.src === 'hf' && !hfN) cfg.src = 'j30';
+  const kind = cfg.src === 'all' || cfg.src === 'hf' ? cfg.src : 'pilih';
+  const selV = kind === 'pilih' ? cfg.src : 'j30';
+  const list = mem.get('/surat');
+  let dlg = $('#gm-dlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'gm-dlg';
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
+  dlg.setAttribute('aria-label', G.label);
+  const seg = (act, vals, cur) => `<div class="seg" role="group">${vals.map(([v, l]) => `<button type="button" class="${v === cur ? 'active' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
+  const surOpt = (s) => { const x = list && list.find((y) => y.nomor === s); return `${s}. ${x ? x.namaLatin : 'Surah ' + s}`; };
+  dlg.innerHTML = `
+    <form method="dialog" class="sheet gm-sheet">
+      <div class="sheet-head">
+        <h2>${esc(G.label)}</h2>
+        <button class="icon-btn" value="close" aria-label="Tutup">${icon('close')}</button>
+      </div>
+      <p class="hint">${esc(G.desc)}</p>
+      <p class="gm-lbl">Soal diambil dari</p>
+      <label class="gm-r"><input type="radio" name="gm-k" value="pilih"${kind === 'pilih' ? ' checked' : ''}>
+        <span><b>Juz atau surah tertentu</b>
+          <select id="gm-sel" aria-label="Pilih juz atau surah">
+            <optgroup label="Juz">${Array.from({ length: 30 }, (_, i) => `<option value="j${i + 1}"${selV === `j${i + 1}` ? ' selected' : ''}>Juz ${i + 1}</option>`).join('')}</optgroup>
+            <optgroup label="Surah">${Array.from({ length: 114 }, (_, i) => `<option value="s${i + 1}"${selV === `s${i + 1}` ? ' selected' : ''}>${esc(surOpt(i + 1))}</option>`).join('')}</optgroup>
+          </select></span></label>
+      <label class="gm-r"><input type="radio" name="gm-k" value="all"${kind === 'all' ? ' checked' : ''}>
+        <span><b>Seluruh Al-Qur'an</b><small>Acak dari 114 surah</small></span></label>
+      <label class="gm-r${hfN ? '' : ' off'}"><input type="radio" name="gm-k" value="hf"${kind === 'hf' ? ' checked' : ''}${hfN ? '' : ' disabled'}>
+        <span><b>Halaman yang sudah dihafal</b><small>${hfN ? `Halaman yang pernah dites di Tes hafalan · ${hfN} halaman` : 'Belum ada. Kerjakan Tes hafalan dulu.'}</small></span></label>
+      ${g === 'kilat' ? `
+      <p class="gm-lbl">Materi</p>
+      <div class="tq-mat" role="group" aria-label="Materi tajwid">${TQ_MAT.map((k) => { const on = state.settings.tjMat.includes(k); return `<button type="button" class="chip${on ? ' on' : ''}" data-act="tq-mat" data-m="${k}" aria-pressed="${on}">${esc(window.Tajwid.MATERI[k])}</button>`; }).join('')}</div>
+      <p class="hint">Waktu 60 detik. Riwayat Hafs (Syu'bah menyusul).</p>` : `
+      <p class="gm-lbl">Jumlah soal</p>
+      ${seg('gm-n', GM_NS.map((x) => [String(x), `${x} soal`]), String(cfg.n))}`}
+      ${g === 'ayat' ? `<p class="gm-lbl">Arah soal</p>${seg('gm-dir', Object.entries(GM_DIRS), cfg.dir)}` : ''}
+      ${g === 'kilat' || g === 'kuis' ? '' : `<p class="hint">Teks ayat: riwayat ${gmInner() === 'syubah' ? "Syu'bah" : 'Hafs'} (mengikuti pilihan riwayat di Pengaturan).</p>`}
+      <button type="button" class="btn primary gm-go" data-act="gm-go" data-g="${g}">${icon('play')} Mulai</button>
+    </form>`;
+  const sel = $('#gm-sel', dlg);
+  sel.addEventListener('change', () => { $('input[value="pilih"]', dlg).checked = true; });
+  sel.addEventListener('focus', () => { $('input[value="pilih"]', dlg).checked = true; });
+  if (!dlg.open) dlg.showModal();
+  if (!list) {
+    getJSON('/surat').then((l) => {
+      if (!$('#gm-sel')) return;
+      $$('#gm-sel option[value^="s"]').forEach((o) => { const x = l.find((y) => `s${y.nomor}` === o.value); if (x) o.textContent = `${x.nomor}. ${x.namaLatin}`; });
+    }).catch(() => {});
+  }
+}
+function gmGo(g) {
+  const dlg = $('#gm-dlg');
+  if (!dlg || !GAMES[g]) return;
+  const k = ($('input[name="gm-k"]:checked', dlg) || {}).value || 'pilih';
+  const src = k === 'pilih' ? $('#gm-sel', dlg).value : k;
+  if (!GM_SRC_RE.test(src)) return;
+  const nb = $('[data-act="gm-n"].active', dlg);
+  const db = $('[data-act="gm-dir"].active', dlg);
+  const n = nb ? +nb.dataset.v : state.settings.gm.n;
+  const dir = db ? db.dataset.v : state.settings.gm.dir;
+  state.settings.gm = { src, n: GM_NS.includes(n) ? n : 10, dir: GM_DIRS[dir] ? dir : 'campur' };
+  saveState();
+  gmCfg = { g, ...state.settings.gm };
+  dlg.close();
+  const h = `#/main/${g}`;
+  if (location.hash === h) route(); else location.hash = h;
+}
+
+// Gabung skor dari cadangan: nilai terbaik & jumlah main terbesar; nilai terakhir dari yang lebih baru.
+function gmMerge(g) {
+  let n = 0;
+  for (const [k, v] of Object.entries(cleanGame(g))) {
+    const m = state.game[k];
+    if (!m) { state.game[k] = v; n++; continue; }
+    m.b = Math.max(m.b, v.b);
+    m.n = Math.max(m.n, v.n);
+    if (v.t > m.t) { m.t = v.t; m.l = v.l; }
+  }
+  return n;
+}
+
+/* ---- Halaman Belajar ---- */
+function blTile(attrs, ic, label, sub) {
+  const tag = attrs.startsWith('href') ? 'a' : 'button';
+  return `<${tag} class="bl-tile"${tag === 'button' ? ' type="button"' : ''} ${attrs}><span class="bl-ic">${icon(ic)}</span><b>${label}</b><small>${sub}</small></${tag}>`;
+}
+const gmTile = (g) => blTile(`data-act="gm-open" data-g="${g}"`, GAMES[g].ic, esc(GAMES[g].label), esc(GAMES[g].sub));
+async function gmScores() {
+  const box = $('#gm-scores');
+  if (!box) return;
+  const rows = Object.entries(state.game).sort((x, y) => y[1].t - x[1].t);
+  const hf = Object.keys(state.hafalan).length;
+  const tj = Object.keys(state.tajwidTes).length;
+  if (!rows.length && !hf && !tj) { box.innerHTML = ''; return; }
+  let list = null;
+  try { list = await getJSON('/surat'); } catch (e) { /* nama surah tidak wajib */ }
+  if (!$('#gm-scores')) return;
+  $('#gm-scores').innerHTML = `
+    <div class="list">
+      <div class="list-label">Skor &amp; kemajuan</div>
+      ${hf ? lnRow('href="#/belajar/hafalan"', 'target', 'Tes hafalan', `${hf} halaman sudah dites`) : ''}
+      ${tj ? lnRow('href="#/belajar/tajwid"', 'list', 'Tes tajwid', `${tj} halaman sudah dites`) : ''}
+      ${rows.map(([k, v]) => {
+        const [g, src] = k.split('|');
+        return lnRow(`data-act="gm-open" data-g="${g}" data-src="${src}"`, GAMES[g].ic, `${esc(GAMES[g].label)} · ${esc(gmSrcLabel(src, list))}`,
+          `Terbaik ${gmScoreStr(g, v.b)} · terakhir ${gmScoreStr(g, v.l)} · ${v.n}× main`);
+      }).join('')}
+    </div>`;
+}
 
 /* ---------------- Jadwal shalat & kalender Islam ----------------
    Hisab di perangkat (falak.js), tanpa internet. Lokasi hanya disimpan di perangkat. */
@@ -3086,7 +3917,7 @@ function rkKindNow() {
   if (document.hidden || Date.now() - rkLastAct > RK_IDLE) return null;
   if (current) return 'b';
   if (pageCur) return pageCur.hafal ? 't' : 'b';
-  if (tq) return 't';
+  if (tq || gm) return 't';
   return null;
 }
 // Halaman yang sedang tampil (untuk "halaman dibaca"): halaman mushaf, atau halaman ayat teratas di tampilan per ayat.
@@ -4265,7 +5096,7 @@ function openSettings(g) {
       <p class="hint">Setelah tersimpan, teks Arab, Latin &amp; terjemahan bisa dibaca tanpa internet.</p>` : ''}
 
       ${has('data') ? `
-      <p class="hint">Penanda, catatan ayat, tanda waqaf &amp; ibtida', nilai hafalan &amp; tes tajwid, rekap membaca, posisi terakhir dibaca, dan pengaturan tersimpan di perangkat ini. Buat cadangan untuk dipindah ke perangkat lain.</p>
+      <p class="hint">Penanda, catatan ayat, tanda waqaf &amp; ibtida', nilai hafalan &amp; tes tajwid, skor permainan, rekap membaca, posisi terakhir dibaca, dan pengaturan tersimpan di perangkat ini. Buat cadangan untuk dipindah ke perangkat lain.</p>
       <div class="row-btns">
         <button type="button" class="btn" data-act="export">Ekspor cadangan</button>
         <label class="btn">Impor cadangan<input type="file" id="import-file" accept="application/json,.json" hidden></label>
@@ -4367,7 +5198,7 @@ function exportBackup() {
   const payload = {
     app: 'alquranku', version: 1, exportedAt: new Date().toISOString(),
     bookmarks: state.bookmarks, wb: state.wb, notes: state.notes, hafalan: state.hafalan, tajwidTes: state.tajwidTes, lastRead: state.lastRead, readMark: state.readMark, settings: state.settings,
-    rekap: state.rekap,
+    rekap: state.rekap, game: state.game,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -4440,6 +5271,7 @@ async function importBackup(e) {
       }
     }
     const rkDays = data.rekap ? rkMerge(data.rekap) : 0;
+    if (data.game) gmMerge(data.game);
     if (data.lastRead && (!state.lastRead || (data.lastRead.t || 0) > (state.lastRead.t || 0))) state.lastRead = data.lastRead;
     if (data.readMark && data.readMark.surah && data.readMark.ayat
       && (!state.readMark || (data.readMark.t || 0) > (state.readMark.t || 0))) state.readMark = data.readMark;
@@ -5245,6 +6077,18 @@ document.addEventListener('click', (e) => {
   switch (act) {
     case 'settings': openSettings(); break;
     case 'set-open': openSettings(btn.dataset.g); break;
+    // Permainan & kuis
+    case 'gm-open': gmOpen(btn.dataset.g, btn.dataset.src); break;
+    case 'gm-go': gmGo(btn.dataset.g); break;
+    case 'gm-n': case 'gm-dir':
+      $$(`[data-act="${act}"]`, btn.parentElement).forEach((b) => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn); });
+      break;
+    case 'gm-pick': gmPick(+btn.dataset.i); break;
+    case 'gm-next': if (gm && gm.answered && !gm.kilat) { gm.i++; gmShow(); } break;
+    case 'gm-again': route(); break;
+    case 'gm-sus': gmSusunTap(+btn.dataset.i); break;
+    case 'gm-sus-hint': gmSusunTap(-1, true); break;
+    case 'gm-kstart': gmKilatStart(); break;
     case 'hl-go': {
       const v = parseInt(($('#hl-page') || {}).value, 10);
       if (v >= 1 && v <= 604) location.hash = `#/hal/${v}`;
