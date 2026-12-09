@@ -371,6 +371,16 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **Arah kiblat (v63)** di beranda: sudut kiblat dihitung dari lokasi (busur lingkaran besar ke Ka'bah,
+  dari utara sejati). Tombol *Aktifkan kompas* membuat mawar kompas mengikuti arah HP (iPhone/iPad:
+  `webkitCompassHeading`, perlu izin; Android: `deviceorientationabsolute`); sudut layar dan putaran tombol
+  Putar ikut diperhitungkan (`qbScreenAngle`). Tanpa sensor, angka derajat tetap tampil.
+- **Masjid terdekat (v63)** di beranda: sesudah pengguna menekan *Tampilkan peta* (`settings.mjOn`), kotak
+  wilayah di sekitar lokasi (dibulatkan ke kisi 0,01°, radius 1,5 km lalu 5 km bila hasilnya kurang dari 5)
+  dikirim ke Photon (`photon.komoot.io`, pencarian di atas data OpenStreetMap) untuk tempat ibadah yang
+  namanya memuat masjid/mushola; bila Photon tidak menjawab, dicoba Overpass API. Server Overpass umum
+  sering menolak/lambat, karena itu bukan sumber utama. Peta ubin OpenStreetMap digambar sendiri tanpa
+  pustaka (`mjDrawMap`). Hasil disimpan di `sessionStorage` saja. Tautan *Rute* membuka Google Maps.
 - **Dropdown rancangan sendiri (v61)**: semua `<select>` (pengaturan, qari, metode jadwal, target rekap,
   pilih surah/juz di hafalan, tes tajwid, permainan & tahfidz) tampil sebagai tombol bergaya aplikasi
   dengan daftar pilihan milik sendiri — bukan daftar bawaan sistem, yang juga tidak ikut berputar saat
