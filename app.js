@@ -20,7 +20,7 @@ if (ROT_IN) document.documentElement.classList.add('rot-in'); // bacaan memenuhi
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v64'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v65'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -304,6 +304,8 @@ function loadState() {
     game: cleanGame(raw.game),
     // Tahfidz: { items: { "h582" | "s78.1-16": {add, st, lv, due, n, last, done, err} }, target, pref }
     tahfidz: cleanTahfidz(raw.tahfidz),
+    // Menulis: { h: { "nomor huruf": berapa kali dilatih }, s, a (ayat terakhir), n (kata sekali tulis), g (jiplak) }
+    tulis: cleanTulis(raw.tulis),
     updatedAt: raw.updatedAt || 0,
   };
 }
@@ -329,6 +331,18 @@ function cleanRekap(r) {
       h: Array.isArray(kh.h) ? kh.h.filter((x) => x && Number.isFinite(x.s) && Number.isFinite(x.e)).map((x) => ({ s: x.s, e: x.e })) : [],
     };
   }
+  return out;
+}
+function cleanTulis(t) {
+  const out = { h: {}, s: 1, a: 1, n: 1, g: true };
+  if (!t || typeof t !== 'object') return out;
+  if (t.h && typeof t.h === 'object') {
+    for (const [k, v] of Object.entries(t.h)) if (/^([1-9]|[12]\d|30)$/.test(k) && Number.isFinite(v) && v > 0) out.h[k] = Math.min(9999, Math.round(v));
+  }
+  if (Number.isInteger(t.s) && t.s >= 1 && t.s <= 114) out.s = t.s;
+  if (Number.isInteger(t.a) && t.a >= 1 && t.a <= 286) out.a = t.a;
+  if ([1, 2, 3].includes(t.n)) out.n = t.n;
+  out.g = t.g !== false;
   return out;
 }
 function cleanGame(g) {
@@ -360,6 +374,8 @@ const stripTags = (html) => new DOMParser().parseFromString(String(html || ''), 
 const ICONS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   blank: '<path d="M3 6h18M3 12h5M16 12h5M3 18h12"/><path d="M10 12h4" stroke-dasharray="1.5 2.5"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
@@ -559,6 +575,7 @@ function route() {
   tq = null;
   gmStop();
   tfStop();
+  tlStop();
   if (bedaOpen) closeWordSheet();
   closeNavSheet();
   toggleChrome(false); // pindah halaman: bilah alat kembali tersembunyi
@@ -600,6 +617,7 @@ function route() {
   }
   if (parts[0] === 'main' && GAMES[parts[1]]) return renderGame(parts[1], seq);
   if (parts[0] === 'tahfidz' && parts[1]) return renderTahfidzSesi(parts[1], seq);
+  if (parts[0] === 'menulis' && parts[1]) return renderTulis(parts, seq);
   if (parts[0] === 'waktu') return renderWaktu(seq);
   if (parts[0] === 'rekap') return renderRekap(seq);
   if (tbk === 'baca') return renderBacaan(NAV.b, seq);
@@ -635,6 +653,7 @@ function tbFor(parts) {
   const [p0, p1] = parts;
   if (p0 === 'main') return GAMES[p1] ? null : 'belajar'; // permainan: layar penuh
   if (p0 === 'tahfidz') return p1 ? null : 'belajar'; // sesi menghafal: layar penuh
+  if (p0 === 'menulis') return p1 ? null : 'belajar'; // latihan menulis: layar penuh
   const num = (hi) => { const v = parseInt(p1, 10); return v >= 1 && v <= hi; };
   if (p0 === 'surah' && num(114)) return null;
   if ((p0 === 'hal' || p0 === 'tajwid' || p0 === 'hafalan') && num(604)) return null;
@@ -751,8 +770,9 @@ function renderBeranda() {
   // Jam shalat tersusun ke bawah, lalu kalender bulanan langsung di bawahnya (v59).
   app.innerHTML = `${mainTop("Al-Qur'anku", "Riwayat Hafs dan Syu'bah", '', true)}
     <main class="wrap home">
-      ${hasFalak() ? `<div id="ws-home">${wsHomeHTML()}</div>
-      <h2 class="bl-h">Kalender</h2>
+      ${hasFalak() ? `<div id="ws-home">${wsHomeHTML()}</div>` : ''}
+      ${ahHTML()}
+      ${hasFalak() ? `<h2 class="bl-h">Kalender</h2>
       <section id="hc-cal" aria-label="Kalender">${hcCalHTML()}</section>` : ''}
       <div id="qb-box">${qbHTML()}</div>
       <div id="mj-box">${mjHTML()}</div>
@@ -766,6 +786,7 @@ function renderBeranda() {
   if ($('#ws-home')) wsStart();
   if (qbLive) qbStart();
   mjInit();
+  ahLoad();
 }
 
 /* ---------------- Bacaan ---------------- */
@@ -850,10 +871,12 @@ function renderHalTab() {
 }
 
 /* ---------------- Belajar ---------------- */
-// Sub-halaman Belajar: #/belajar/hafalan (tes hafalan per halaman), #/belajar/tajwid (tes hukum tajwid).
-const blSub = (parts) => (parts[0] === 'hafalan' ? 'hafalan' : parts[0] === 'tahfidz' ? 'tahfidz' : parts[0] === 'belajar' && ['hafalan', 'tajwid', 'tahfidz'].includes(parts[1]) ? parts[1] : '');
+// Sub-halaman Belajar: #/belajar/hafalan (tes hafalan per halaman), #/belajar/tajwid (tes hukum tajwid),
+// #/belajar/menulis (latihan menulis; latihannya sendiri di #/menulis/h/N dan #/menulis/a/S/A).
+const blSub = (parts) => (parts[0] === 'hafalan' ? 'hafalan' : parts[0] === 'tahfidz' ? 'tahfidz' : parts[0] === 'menulis' ? 'menulis' : parts[0] === 'belajar' && ['hafalan', 'tajwid', 'tahfidz', 'menulis'].includes(parts[1]) ? parts[1] : '');
 function renderBelajar(sub, seq) {
   if (sub === 'tahfidz') return renderTahfidzHome(seq);
+  if (sub === 'menulis') return renderTulisHome(seq);
   if (sub) {
     const hf = sub === 'hafalan';
     document.title = `${hf ? 'Tes hafalan' : 'Tes hukum tajwid'} — Al-Qur'anku`;
@@ -867,7 +890,7 @@ function renderBelajar(sub, seq) {
     return renderHafalanHome(seq, sub);
   }
   document.title = "Belajar — Al-Qur'anku";
-  app.innerHTML = `${mainTop('Belajar', 'Hafalan, tajwid, kuis &amp; game')}
+  app.innerHTML = `${mainTop('Belajar', 'Hafalan, tajwid, menulis, kuis &amp; game')}
     <main class="wrap bl-page">
       <h2 class="bl-h">Hafalan</h2>
       <div class="bl-grid">
@@ -880,6 +903,11 @@ function renderBelajar(sub, seq) {
         ${blTile('href="#/belajar/tajwid"', 'list', 'Tes tajwid', `${TQ_N} soal per halaman`)}
         ${gmTile('kilat')}
       </div>
+      <h2 class="bl-h">Menulis</h2>
+      <div class="bl-grid">
+        ${blTile('href="#/belajar/menulis"', 'pen', 'Huruf hijaiyah', Object.keys(state.tulis.h).length ? `${Object.keys(state.tulis.h).length} dari ${TL_HURUF.length} dilatih` : 'menulis huruf')}
+        ${blTile(`href="#/menulis/a/${state.tulis.s}/${Math.min(state.tulis.a, SURAH_AYAT[state.tulis.s - 1])}"`, 'ayat', 'Kata &amp; ayat', 'menulis potongan ayat')}
+      </div>
       <h2 class="bl-h">Kuis &amp; game</h2>
       <div class="bl-grid">${gmTile('kuis')}${gmTile('surah')}</div>
       <div id="gm-scores"></div>
@@ -887,6 +915,430 @@ function renderBelajar(sub, seq) {
     </main>`;
   window.scrollTo(0, 0);
   gmScores();
+}
+
+/* ---------------- Ayat hari ini (v65) ----------------
+   Kartu di beranda: satu ayat pilihan tiap hari. Teks Arab & terjemahannya diambil dari data aplikasi sendiri
+   (tidak ada yang diketik ulang). Daftar ini hanya memuat ayat yang terjemahannya utuh bila dibaca sendirian;
+   tiap ayat sudah diperiksa satu per satu. Hadits menyusul setelah daftarnya dikirim pengguna. */
+const AH_LIST = ('2:152 2:153 2:183 2:186 2:261 2:263 3:92 3:102 3:104 3:139 3:185 3:200 4:59 4:86 5:8 6:59 7:31 7:55 7:56 ' +
+  '7:180 7:199 7:204 7:205 9:119 10:57 10:62 11:6 11:114 14:7 14:40 15:9 16:18 16:43 16:90 16:97 16:125 16:128 17:23 ' +
+  '17:32 17:36 17:37 17:53 17:70 17:82 18:46 20:114 20:132 21:35 21:87 22:77 23:1 23:115 25:63 29:2 29:45 29:57 29:69 ' +
+  '30:21 31:14 31:17 31:18 33:21 33:56 33:70 39:10 40:60 41:30 41:34 42:30 42:36 47:7 49:10 49:13 50:16 51:56 54:17 ' +
+  '55:60 59:18 62:9 63:9 64:16 66:6 93:11 94:6 99:7 99:8').split(' ').map((r) => r.split(':').map(Number));
+let ahOff = 0; // "Ayat lain": geser dari ayat hari ini; kembali ke ayat hari ini saat aplikasi dibuka lagi
+let ahSeq = 0;
+const ahDay = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+// Langkah 37 (tidak punya faktor bersama dengan panjang daftar): hari berurutan tidak jatuh di surah yang sama.
+const ahPick = () => AH_LIST[((ahDay() + ahOff) * 37) % AH_LIST.length];
+function ahHTML() {
+  return `<h2 class="bl-h">Ayat hari ini</h2>
+      <section class="ah-card" id="ah-card" aria-label="Ayat hari ini"><p class="ah-wait">Memuat ayat…</p></section>`;
+}
+async function ahLoad() {
+  if (!$('#ah-card')) return;
+  const my = ++ahSeq;
+  const [s, a] = ahPick();
+  const inner = gmInner(), fc = gmFont(inner);
+  let ar = '', tr = '', nm = '';
+  try { ar = (await mushafText(inner === 'syubah' ? SYUBAH_URL : HAFS_KF_URL))[s - 1][a - 1] || ''; } catch (e) { /* teks belum tersedia */ }
+  try {
+    const d = await getJSON(`/surat/${s}`);
+    nm = d.namaLatin || '';
+    tr = stripTags((d.ayat[a - 1] || {}).teksIndonesia).replace(/\s+/g, ' ').trim();
+  } catch (e) { /* terjemahan surah ini belum tersimpan & tidak ada internet */ }
+  const box = $('#ah-card');
+  if (my !== ahSeq || !box) return;
+  if (!nm) nm = tlNm(s);
+  if (!ar && !tr) {
+    box.innerHTML = `<p class="ah-wait">Ayat hari ini belum bisa dimuat. Periksa koneksi internet.</p>
+        <div class="ah-foot"><button type="button" class="btn sm" data-act="ah-retry">Coba lagi</button></div>`;
+    return;
+  }
+  box.innerHTML = `${ar ? `<p class="ah-ar ${fc}" lang="ar" dir="rtl">${esc(ar)}${gmEnd(a, fc)}</p>` : ''}
+        ${tr ? `<p class="ah-tr">${esc(tr)}</p>` : '<p class="ah-wait">Terjemahan tampil saat ada internet.</p>'}
+        <div class="ah-foot">
+          <a class="ah-ref" href="#/surah/${s}/${a}" title="Buka ayat ini">${icon('book')}<span>${esc(nm)} · ayat ${a}</span>${icon('chev-right')}</a>
+          <button type="button" class="icon-btn" data-act="ah-next" aria-label="Tampilkan ayat lain" title="Ayat lain">${icon('shuffle')}</button>
+        </div>`;
+}
+
+/* ---------------- Menulis (v65) ----------------
+   Latihan menulis dengan jari atau stylus: huruf hijaiyah (tunggal, di awal, di tengah, di akhir) serta kata &
+   potongan ayat. Contoh tampil samar untuk dijiplak, atau kecil di pojok untuk disalin sendiri.
+   Petunjuk urutan & arah goresan BELUM ada: menunggu contoh dari pengguna — jangan dikarang. */
+// [huruf, nama, sambung]: 1 = bersambung ke dua arah · 0 = tidak disambung ke huruf sesudahnya · -1 = berdiri sendiri
+const TL_HURUF = [
+  ['ا', 'Alif', 0], ['ب', 'Ba', 1], ['ت', 'Ta', 1], ['ث', 'Tsa', 1], ['ج', 'Jim', 1], ['ح', 'Ha', 1], ['خ', 'Kha', 1],
+  ['د', 'Dal', 0], ['ذ', 'Dzal', 0], ['ر', 'Ra', 0], ['ز', 'Zai', 0], ['س', 'Sin', 1], ['ش', 'Syin', 1], ['ص', 'Shad', 1],
+  ['ض', 'Dhad', 1], ['ط', 'Tha', 1], ['ظ', 'Zha', 1], ['ع', "'Ain", 1], ['غ', 'Ghain', 1], ['ف', 'Fa', 1], ['ق', 'Qaf', 1],
+  ['ك', 'Kaf', 1], ['ل', 'Lam', 1], ['م', 'Mim', 1], ['ن', 'Nun', 1], ['و', 'Wau', 0], ['ه', 'Ha', 1], ['لا', 'Lam alif', 0],
+  ['ء', 'Hamzah', -1], ['ي', 'Ya', 1],
+];
+const TL_TW = 'ـ'; // garis sambung (tatwil)
+function tlForms(i) {
+  const [c, , j] = TL_HURUF[i - 1];
+  const f = [['Tunggal', c]];
+  if (j === 1) f.push(['Di awal', c + TL_TW], ['Di tengah', TL_TW + c + TL_TW]);
+  if (j >= 0) f.push(['Di akhir', TL_TW + c]);
+  return f.map(([label, text]) => ({ label, text }));
+}
+const tlNm = (s, list) => { const su = (list || mem.get('/surat') || []).find((x) => x.nomor === s); return su ? su.namaLatin : `Surah ${s}`; };
+const tlSurahOpts = (s, list) => Array.from({ length: 114 }, (_, i) => `<option value="${i + 1}"${i + 1 === s ? ' selected' : ''}>${i + 1}. ${esc(tlNm(i + 1, list))}</option>`).join('');
+const tlAyatOpts = (s, a) => Array.from({ length: SURAH_AYAT[s - 1] }, (_, i) => `<option value="${i + 1}"${i + 1 === a ? ' selected' : ''}>Ayat ${i + 1}</option>`).join('');
+function tlMerge(t) {
+  const c = cleanTulis(t), h = state.tulis.h;
+  for (const [k, v] of Object.entries(c.h)) h[k] = Math.max(h[k] || 0, v);
+}
+
+function renderTulisHome(seq) {
+  document.title = "Menulis — Al-Qur'anku";
+  const t = state.tulis;
+  const s = t.s, a = Math.min(t.a, SURAH_AYAT[s - 1]);
+  const inner = gmInner();
+  app.innerHTML = `
+    <header class="topbar">
+      <a class="icon-btn" href="#/belajar" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1>Menulis</h1><p>Huruf hijaiyah, kata &amp; potongan ayat</p></div>
+    </header>
+    <main class="wrap tl-home">
+      <h2 class="bl-h">Huruf hijaiyah</h2>
+      <div class="tl-grid" dir="rtl">${TL_HURUF.map(([c, nm], i) => `
+        <a class="tl-tile${t.h[i + 1] ? ' done' : ''}" href="#/menulis/h/${i + 1}" aria-label="Menulis huruf ${esc(nm)}${t.h[i + 1] ? ' (sudah dilatih)' : ''}"><span class="tl-c" lang="ar">${c}</span><small dir="ltr">${esc(nm)}</small></a>`).join('')}
+      </div>
+      <h2 class="bl-h">Kata &amp; potongan ayat</h2>
+      <div class="tl-pick">
+        <label>Surah <select id="tl-s">${tlSurahOpts(s)}</select></label>
+        <label>Mulai dari <select id="tl-a">${tlAyatOpts(s, a)}</select></label>
+        <button type="button" class="btn primary" data-act="tl-go">${icon('pen')} Mulai menulis</button>
+        <p class="tl-note">Teks mengikuti riwayat yang sedang dipakai (${inner === 'syubah' ? "Syu'bah" : 'Hafs'}). Ayat ditulis kata demi kata, atau dua–tiga kata sekaligus.</p>
+      </div>
+      ${appFoot()}
+    </main>`;
+  window.scrollTo(0, 0);
+  $('#tl-s').addEventListener('change', (e) => { $('#tl-a').innerHTML = tlAyatOpts(+e.target.value || 1, 1); });
+  if (!mem.has('/surat')) {
+    getJSON('/surat').then((list) => {
+      const el = $('#tl-s');
+      if (seq === routeSeq && el) el.innerHTML = tlSurahOpts(+el.value || s, list);
+    }).catch(() => { /* nama surah menyusul saat ada internet */ });
+  }
+}
+
+let tl = null; // latihan yang sedang terbuka
+let tlEnd = false; // datang dari "Sebelumnya": mulai di bagian terakhir
+function tlStop() {
+  if (tl && tl.ro) tl.ro.disconnect();
+  tl = null;
+}
+async function renderTulis(parts, seq) {
+  const kind = parts[1] === 'h' || parts[1] === 'a' ? parts[1] : '';
+  const x = parseInt(parts[2], 10), y = parseInt(parts[3], 10) || 1;
+  const ok = kind === 'h' ? x >= 1 && x <= TL_HURUF.length : kind === 'a' && x >= 1 && x <= 114 && y >= 1 && y <= SURAH_AYAT[x - 1];
+  const fromEnd = tlEnd;
+  tlEnd = false;
+  if (!ok) { location.replace('#/belajar/menulis'); return; }
+  const t = state.tulis;
+  const o = { kind, x, y, pi: 0, pieces: [], words: null, fc: '', strokes: [], cur: null, ro: null, w: 0, h: 0, u: 100, d: 1, lw: 4 };
+  const top = (h1, sub) => `
+    <header class="topbar">
+      <a class="icon-btn" href="#/belajar/menulis" aria-label="Kembali">${icon('back')}</a>
+      <div class="top-title"><h1 id="tl-h1">${esc(h1)}</h1><p>${esc(sub)}</p></div>
+    </header>`;
+  let h1, sub;
+  if (kind === 'h') {
+    h1 = `Huruf ${TL_HURUF[x - 1][1]}`;
+    sub = `Huruf ${x} dari ${TL_HURUF.length}`;
+    o.pieces = tlForms(x);
+  } else {
+    const inner = gmInner();
+    o.fc = gmFont(inner);
+    h1 = `${tlNm(x)} · ayat ${y}`;
+    sub = `Riwayat ${inner === 'syubah' ? "Syu'bah" : 'Hafs'}`;
+    let T = null;
+    try { T = await mushafText(inner === 'syubah' ? SYUBAH_URL : HAFS_KF_URL); } catch (e) { /* ditangani di bawah */ }
+    if (seq !== routeSeq) return;
+    o.words = T ? gmWords(T[x - 1][y - 1] || '').map(gmClean).filter(Boolean) : [];
+    if (!o.words.length) {
+      document.title = "Menulis — Al-Qur'anku";
+      app.innerHTML = `${top(h1, sub)}<main class="wrap">${errorBox('Teks ayat belum bisa dimuat.')}</main>`;
+      return;
+    }
+    if (t.s !== x || t.a !== y) { t.s = x; t.a = y; saveState(); }
+  }
+  document.title = `${h1} — Menulis — Al-Qur'anku`;
+  app.innerHTML = `${top(h1, sub)}
+    <main class="wrap tl-wrap">
+      <div id="tl-top"></div>
+      <div class="tl-board${t.g ? '' : ' off'}" id="tl-board">
+        <div class="tl-guide" lang="ar" dir="rtl" aria-hidden="true"><span id="tl-gt"></span></div>
+        <canvas id="tl-cv" role="img" aria-label="Bidang menulis"></canvas>
+      </div>
+      <div class="tl-tools">
+        <button type="button" class="btn sm" data-act="tl-undo" aria-label="Urungkan goresan terakhir" title="Urungkan">${icon('undo')}<span class="tl-tx">Urungkan</span></button>
+        <button type="button" class="btn sm" data-act="tl-clear" aria-label="Hapus semua tulisan" title="Hapus">${icon('trash')}<span class="tl-tx">Hapus</span></button>
+        <button type="button" class="btn sm" id="tl-gbtn" data-act="tl-guide" aria-pressed="${t.g}" title="Contoh samar untuk dijiplak">${icon('eye')} Jiplak</button>
+      </div>
+      <div class="tl-nav">
+        <button type="button" class="btn" data-act="tl-prev" aria-label="Sebelumnya">${icon('chev-left')}<span class="tl-lbl">Sebelumnya</span></button>
+        <span id="tl-pos"></span>
+        <button type="button" class="btn primary" data-act="tl-next">Berikutnya ${icon('chev-right')}</button>
+      </div>
+      <p class="tl-note" id="tl-note"></p>
+    </main>`;
+  window.scrollTo(0, 0);
+  tl = o;
+  if (kind === 'a') tlChunks();
+  o.pi = fromEnd ? o.pieces.length - 1 : 0;
+  tlBind($('#tl-cv'));
+  tlShow();
+  o.ro = new ResizeObserver(() => tlSize());
+  o.ro.observe($('#tl-board'));
+  tlSize();
+  // Huruf contoh bisa baru selesai dimuat sesudah tampil: ukur ulang.
+  if (document.fonts && document.fonts.ready) requestAnimationFrame(() => document.fonts.ready.then(() => { if (tl === o) { tlFit(); tlPaint(); } }));
+  if (kind === 'a' && !mem.has('/surat')) {
+    getJSON('/surat').then((list) => { if (tl === o && $('#tl-h1')) $('#tl-h1').textContent = `${tlNm(x, list)} · ayat ${y}`; }).catch(() => { /* abaikan */ });
+  }
+}
+// Potongan ayat: n kata sekali tulis.
+function tlChunks() {
+  const n = state.tulis.n, w = tl.words;
+  tl.pieces = [];
+  for (let i = 0; i < w.length; i += n) tl.pieces.push({ from: i, to: Math.min(w.length, i + n), text: w.slice(i, i + n).join(' ') });
+}
+function tlSetN(n) {
+  if (!tl || tl.kind !== 'a' || ![1, 2, 3].includes(n) || n === state.tulis.n) return;
+  const at = tl.pieces[tl.pi].from;
+  state.tulis.n = n;
+  saveState();
+  tlChunks();
+  tl.pi = Math.max(0, tl.pieces.findIndex((p) => at >= p.from && at < p.to));
+  tlShow();
+}
+function tlTop() {
+  const box = $('#tl-top');
+  if (!box) return;
+  if (tl.kind === 'h') {
+    box.innerHTML = tl.pieces.length > 1 ? `
+      <div class="seg tl-seg" role="group" aria-label="Bentuk huruf">${tl.pieces.map((p, i) => `
+        <button type="button" class="${i === tl.pi ? 'active' : ''}" data-act="tl-f" data-v="${i}" aria-pressed="${i === tl.pi}">${p.label}</button>`).join('')}
+      </div>` : '';
+    return;
+  }
+  const p = tl.pieces[tl.pi], n = state.tulis.n;
+  box.innerHTML = `
+      <div class="seg tl-seg" role="group" aria-label="Banyak kata sekali tulis">${[1, 2, 3].map((k) => `
+        <button type="button" class="${k === n ? 'active' : ''}" data-act="tl-n" data-v="${k}" aria-pressed="${k === n}">${k} kata</button>`).join('')}
+      </div>
+      <p class="tl-ayat ${tl.fc}" lang="ar" dir="rtl">${tl.words.map((w, i) => `<span${i >= p.from && i < p.to ? ' class="on"' : ''}>${esc(w)}</span>`).join(' ')}</p>`;
+  const c = $('.tl-ayat'), on = $('.tl-ayat .on');
+  if (c && on) c.scrollTop = on.offsetTop - (c.clientHeight - on.offsetHeight) / 2;
+}
+// Tampilkan bagian yang sedang ditulis (bidang dikosongkan).
+function tlShow() {
+  if (!tl || !$('#tl-gt')) return;
+  const p = tl.pieces[tl.pi];
+  tl.strokes = [];
+  tl.cur = null;
+  tlTop();
+  const g = $('#tl-gt');
+  g.textContent = p.text;
+  g.className = tl.kind === 'a' ? tl.fc : 'tl-hf';
+  $('#tl-pos').textContent = tl.kind === 'h'
+    ? (tl.pieces.length > 1 ? `${p.label} · ${tl.pi + 1}/${tl.pieces.length}` : p.label)
+    : (p.to - p.from > 1 ? `Kata ${p.from + 1}–${p.to} dari ${tl.words.length}` : `Kata ${p.from + 1} dari ${tl.words.length}`);
+  const tips = [];
+  if (tl.kind === 'h' && TL_HURUF[tl.x - 1][2] === 0) tips.push('Huruf ini tidak disambung ke huruf sesudahnya.');
+  tips.push(state.tulis.g
+    ? 'Tulis dengan jari atau stylus di atas contoh yang samar. Matikan Jiplak untuk menulis sendiri.'
+    : 'Tulis sendiri dengan jari atau stylus; contohnya ada di pojok. Nyalakan Jiplak untuk menulis di atas contoh.');
+  $('#tl-note').textContent = tips.join(' ');
+  tlFit();
+  tlPaint();
+  tlBtns();
+}
+function tlBtns() {
+  if (!tl) return;
+  const none = !tl.strokes.length;
+  const first = tl.pi === 0 && (tl.kind === 'h' ? tl.x === 1 : tl.x === 1 && tl.y === 1);
+  const last = tl.pi === tl.pieces.length - 1 && (tl.kind === 'h' ? tl.x === TL_HURUF.length : tl.x === 114 && tl.y === SURAH_AYAT[113]);
+  const set = (act, dis) => { const b = $(`[data-act="${act}"]`); if (b) b.disabled = dis; };
+  set('tl-undo', none);
+  set('tl-clear', none);
+  set('tl-prev', first);
+  const nx = $('[data-act="tl-next"]');
+  if (nx) nx.innerHTML = last ? `Selesai ${icon('check')}` : `Berikutnya ${icon('chev-right')}`;
+}
+// Ukuran & letak contoh: sebesar mungkin, seluruhnya masuk bidang, dan tintanya (bukan kotak barisnya) tepat di
+// tengah. Tinta diukur lewat kanvas; garis dasar tulisan diukur lewat penanda tak terlihat di ujung teks.
+// Ukuran huruf contoh juga menjadi satuan goresan (tl.u), jadi tulisan selalu ikut membesar/mengecil bersama contoh.
+function tlFit() {
+  const b = $('#tl-board'), g = $('#tl-gt');
+  if (!tl || !b || !g) return;
+  const off = b.classList.contains('off');
+  const bw = b.clientWidth, bh = b.clientHeight;
+  if (!bw || !bh) return;
+  g.style.transform = '';
+  let m = null;
+  try {
+    const c = document.createElement('canvas').getContext('2d');
+    c.font = `100px ${getComputedStyle(g).fontFamily}`;
+    c.direction = 'rtl';
+    c.textAlign = 'center';
+    m = c.measureText(g.textContent);
+    if (!(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0) || !(m.actualBoundingBoxLeft + m.actualBoundingBoxRight > 0)) m = null;
+  } catch (e) { m = null; }
+  let fs;
+  if (m) {
+    const iw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, ih = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    fs = Math.min(bh * (tl.kind === 'h' ? 0.8 : 0.42), (100 * 0.76 * bw) / iw, (100 * 0.62 * bh) / ih);
+  } else if (!off) {
+    g.style.fontSize = '100px';
+    fs = Math.min(bh * (tl.kind === 'h' ? 0.44 : 0.3), (100 * bw * 0.86) / (g.getBoundingClientRect().width || 1));
+  } else fs = Math.min(bw, bh) * 0.3;
+  fs = Math.max(26, fs);
+  tl.u = fs;
+  tl.lw = Math.max(3.5, Math.min(8, fs * 0.04));
+  if (off) { g.style.fontSize = ''; return; }
+  g.style.fontSize = `${fs.toFixed(1)}px`;
+  if (!m) return;
+  const k = fs / 100;
+  const mk = document.createElement('i');
+  mk.style.cssText = 'display:inline-block;width:0;height:0';
+  g.appendChild(mk);
+  const base = mk.getBoundingClientRect().top - b.getBoundingClientRect().top - b.clientTop;
+  mk.remove();
+  const dy = bh / 2 - (base + ((m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) * k) / 2);
+  const dx = (-(m.actualBoundingBoxRight - m.actualBoundingBoxLeft) * k) / 2;
+  g.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+}
+function tlSize() {
+  const cv = $('#tl-cv');
+  if (!tl || !cv) return;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  tl.d = Math.min(3, window.devicePixelRatio || 1);
+  tl.w = w;
+  tl.h = h;
+  cv.width = Math.round(w * tl.d);
+  cv.height = Math.round(h * tl.d);
+  tlFit();
+  tlPaint();
+}
+// Titik goresan: [x, y, tebal]; x & y dihitung dari tengah bidang dalam satuan tl.u (ukuran huruf contoh).
+const tlX = (p) => tl.w / 2 + p[0] * tl.u;
+const tlY = (p) => tl.h / 2 + p[1] * tl.u;
+function tlCtx() {
+  const cv = $('#tl-cv');
+  if (!cv) return null;
+  const c = cv.getContext('2d');
+  c.setTransform(tl.d, 0, 0, tl.d, 0, 0);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.strokeStyle = c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#1c2824';
+  return c;
+}
+function tlDot(c, p) {
+  c.beginPath();
+  c.arc(tlX(p), tlY(p), (tl.lw * p[2]) / 2, 0, Math.PI * 2);
+  c.fill();
+}
+function tlSeg(c, p, q) {
+  c.lineWidth = (tl.lw * (p[2] + q[2])) / 2;
+  c.beginPath();
+  c.moveTo(tlX(p), tlY(p));
+  c.lineTo(tlX(q), tlY(q));
+  c.stroke();
+}
+function tlPaint() {
+  if (!tl || !tl.w) return;
+  const c = tlCtx();
+  if (!c) return;
+  c.clearRect(0, 0, tl.w, tl.h);
+  for (const st of tl.strokes) {
+    tlDot(c, st[0]);
+    for (let i = 1; i < st.length; i++) tlSeg(c, st[i - 1], st[i]);
+  }
+}
+function tlBind(cv) {
+  const pt = (e) => {
+    const r = cv.getBoundingClientRect();
+    const k = e.pointerType === 'pen' && e.pressure > 0 ? 0.55 + e.pressure * 0.9 : 1;
+    return [(e.clientX - r.left - r.width / 2) / tl.u, (e.clientY - r.top - r.height / 2) / tl.u, k];
+  };
+  let c = null;
+  cv.addEventListener('pointerdown', (e) => {
+    if (!tl || tl.cur || !tl.w || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    try { cv.setPointerCapture(e.pointerId); } catch (x) { /* abaikan */ }
+    c = tlCtx();
+    const p = pt(e);
+    tl.cur = { id: e.pointerId, p: [p] };
+    tl.strokes.push(tl.cur.p);
+    tlDot(c, p);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!tl || !tl.cur || tl.cur.id !== e.pointerId || !c) return;
+    e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const ev of (evs.length ? evs : [e])) {
+      const q = pt(ev), p = tl.cur.p[tl.cur.p.length - 1];
+      if (Math.hypot(q[0] - p[0], q[1] - p[1]) * tl.u < 0.8) continue;
+      tl.cur.p.push(q);
+      tlSeg(c, p, q);
+    }
+  });
+  const end = (e) => {
+    if (!tl || !tl.cur || tl.cur.id !== e.pointerId) return;
+    tl.cur = null;
+    tlBtns();
+  };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+function tlGuide() {
+  if (!tl) return;
+  state.tulis.g = !state.tulis.g;
+  saveState();
+  $('#tl-board').classList.toggle('off', !state.tulis.g);
+  $('#tl-gbtn').setAttribute('aria-pressed', String(state.tulis.g));
+  const keep = tl.strokes;
+  tlShow();
+  tl.strokes = keep; // menyalakan/mematikan contoh tidak menghapus tulisan
+  tlPaint();
+  tlBtns();
+}
+function tlMove(d) {
+  if (!tl) return;
+  if (d > 0 && tl.strokes.length && tl.kind === 'h') {
+    const h = state.tulis.h;
+    h[tl.x] = Math.min(9999, (h[tl.x] || 0) + 1);
+    saveState();
+  }
+  const pi = tl.pi + d;
+  if (pi >= 0 && pi < tl.pieces.length) { tl.pi = pi; tlShow(); return; }
+  if (tl.kind === 'h') {
+    const x = tl.x + d;
+    if (x < 1) return;
+    if (x > TL_HURUF.length) { location.replace('#/belajar/menulis'); return; }
+    tlEnd = d < 0;
+    location.replace(`#/menulis/h/${x}`);
+    return;
+  }
+  let s = tl.x, a = tl.y + d;
+  if (a < 1) {
+    if (s === 1) return;
+    s--;
+    a = SURAH_AYAT[s - 1];
+  } else if (a > SURAH_AYAT[s - 1]) {
+    if (s === 114) { location.replace('#/belajar/menulis'); return; }
+    s++;
+    a = 1;
+  }
+  tlEnd = d < 0;
+  location.replace(`#/menulis/a/${s}/${a}`);
 }
 
 /* ---------------- Lainnya ---------------- */
@@ -6996,7 +7448,7 @@ function exportBackup() {
   const payload = {
     app: 'alquranku', version: 1, exportedAt: new Date().toISOString(),
     bookmarks: state.bookmarks, wb: state.wb, notes: state.notes, hafalan: state.hafalan, tajwidTes: state.tajwidTes, lastRead: state.lastRead, readMark: state.readMark, settings: state.settings,
-    rekap: state.rekap, game: state.game, tahfidz: state.tahfidz,
+    rekap: state.rekap, game: state.game, tahfidz: state.tahfidz, tulis: state.tulis,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -7071,6 +7523,7 @@ async function importBackup(e) {
     const rkDays = data.rekap ? rkMerge(data.rekap) : 0;
     if (data.game) gmMerge(data.game);
     if (data.tahfidz) tfMerge(data.tahfidz);
+    if (data.tulis) tlMerge(data.tulis);
     if (data.lastRead && (!state.lastRead || (data.lastRead.t || 0) > (state.lastRead.t || 0))) state.lastRead = data.lastRead;
     if (data.readMark && data.readMark.surah && data.readMark.ayat
       && (!state.readMark || (data.readMark.t || 0) > (state.readMark.t || 0))) state.readMark = data.readMark;
@@ -8152,6 +8605,16 @@ document.addEventListener('click', (e) => {
     case 'rk-kh-reset': rkKhReset(); break;
     // Jadwal shalat & kalender
     // Cari di terjemahan (daftar surah)
+    case 'ah-next': ahOff++; ahLoad(); break;
+    case 'ah-retry': ahLoad(); break;
+    case 'tl-go': location.hash = `#/menulis/a/${+($('#tl-s') || {}).value || 1}/${+($('#tl-a') || {}).value || 1}`; break;
+    case 'tl-f': if (tl) { tl.pi = Math.min(tl.pieces.length - 1, Math.max(0, +btn.dataset.v || 0)); tlShow(); } break;
+    case 'tl-n': tlSetN(+btn.dataset.v); break;
+    case 'tl-undo': if (tl && tl.strokes.length) { tl.strokes.pop(); tlPaint(); tlBtns(); } break;
+    case 'tl-clear': if (tl) { tl.strokes = []; tlPaint(); tlBtns(); } break;
+    case 'tl-guide': tlGuide(); break;
+    case 'tl-prev': tlMove(-1); break;
+    case 'tl-next': tlMove(1); break;
     case 'ts-go': tsGo(); break;
     case 'ts-more': tsLimit += 40; tsRender(); break;
     // Arah kiblat & masjid terdekat (beranda)

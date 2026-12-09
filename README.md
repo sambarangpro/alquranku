@@ -371,6 +371,14 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **Ayat hari ini (v65)**: kartu di beranda (di bawah jadwal shalat) menampilkan satu ayat pilihan tiap hari —
+  teks Arab dari data mushaf aplikasi (mengikuti riwayat), terjemahan dari equran.id. Daftarnya (`AH_LIST`,
+  86 ayat) hanya memuat ayat yang terjemahannya utuh bila dibaca sendirian. Tombol acak = ayat lain.
+  Hadits belum ada: menunggu daftar (teks + sumber) dari pengguna; jangan ditulis dari ingatan.
+- **Menulis (v65)**: Belajar → Menulis. Huruf hijaiyah (tunggal/di awal/di tengah/di akhir) serta kata &
+  potongan ayat (1–3 kata) ditulis dengan jari/stylus di kanvas (`tl*`). Jiplak menyala = contoh samar di
+  bawah tulisan; mati = contoh kecil di pojok. Petunjuk urutan goresan belum ada: menunggu contoh dari
+  pengguna.
 - **Cari di terjemahan (v64)**: kotak cari di daftar surah juga mencari kata (≥ 3 huruf) di terjemahan
   semua ayat dan bacaan Latinnya; hasil tampil di bawah daftar surah dengan cuplikan dan kata yang cocok
   ditandai. Urutan: frasa utuh, lalu ayat yang memuat semua kata, lalu yang cocok di bacaan Latin. Indeks
