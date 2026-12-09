@@ -377,6 +377,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   memutar layarnya sendiri, aplikasi tidak ikut memutar. iPhone/iPad: izin sensor diminta saat sakelar
   dinyalakan, dan lagi pada ketukan pertama setelah aplikasi dibuka. Tombol Putar di dalam bingkai juga tidak
   lagi memuat ulang (sudut dikabarkan lewat pesan `aqRot: 'ang'`, lihat `rotSync`).
+  v67: layar yang dikunci perangkat dalam posisi mendatar ikut dihitung (`raApply`: posisi − sudut layar);
+  sakelar baru menyala setelah sensor terbukti mengirim data (`probe`); sudut awal dibaca dari URL bingkai.
 - **Ayat hari ini (v65)**: kartu di beranda (di bawah jadwal shalat) menampilkan satu ayat pilihan tiap hari —
   teks Arab dari data mushaf aplikasi (mengikuti riwayat), terjemahan dari equran.id. Daftarnya (`AH_LIST`,
   86 ayat) hanya memuat ayat yang terjemahannya utuh bila dibaca sendirian. Tombol acak = ayat lain.

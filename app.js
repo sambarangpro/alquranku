@@ -22,7 +22,14 @@ const ROT_SHELL = ROT_ANG !== 0 || ROT_AUTO;
 const ROT_IN = !ROT_TOP && ROT_Q.has('rotin');
 // Sudut putaran saat ini (0/90/270) untuk aplikasi di dalam bingkai. Bisa berubah tanpa memuat ulang:
 // bingkai mengabarkannya lewat pesan (lihat rotSync).
-let rotA = ROT_IN && ['90', '270'].includes(ROT_Q.get('rotin')) ? +ROT_Q.get('rotin') : 0;
+const rotInit = () => {
+  if (!ROT_IN) return 0;
+  let p = ROT_Q.get('rotin');
+  // URL bingkai selalu memuat sudut terkini (?rot=) — juga pada bingkai versi lama; rotin hanya cadangan.
+  try { p = new URLSearchParams(window.parent.location.search).get('rot'); } catch (e) { /* pakai rotin */ }
+  return p === '90' || p === '270' ? +p : 0;
+};
+let rotA = rotInit();
 const rotCur = () => rotA;
 const rotOn = () => rotA !== 0;
 if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuhi layar (v61, lihat fitPage)
@@ -30,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v66'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v67'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -8972,10 +8979,14 @@ let raSnap = null; // posisi mantap terakhir: 0 (tegak) | 90 (atas perangkat ke 
 const raScreen = () => {
   try { return screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (+window.orientation || 0); } catch (e) { return 0; }
 };
-function raApply(t) {
+// Putaran yang masih kurang = posisi perangkat − putaran layar oleh perangkat sendiri. Layar yang ikut berputar
+// sendiri → 0 (tidak dobel); layar terkunci mendatar lalu perangkat ditegakkan → tetap diputar (v67).
+function raApply(p) {
   if (!ROT_IN || !state.settings.rotAuto) return;
-  if (((raScreen() % 360) + 360) % 360 !== 0) t = 0; // layar sudah diputar perangkat sendiri
-  if (t !== rotCur()) rotPost({ aqRot: 'set', ang: t });
+  const scr = (((Math.round(raScreen() / 90) * 90) % 360) + 360) % 360;
+  const need = (p - scr + 360) % 360;
+  if (need === 180) return; // tampilan terbalik tidak dibuat: biarkan apa adanya
+  if (need !== rotCur()) rotPost({ aqRot: 'set', ang: need });
 }
 // Posisi baru hanya diterapkan saat BERUBAH: putaran dari tombol Putar bertahan sampai perangkat dimiringkan lagi.
 function raSet(p) {
@@ -9049,13 +9060,32 @@ function raToggle(inp) {
   }
   const fail = (t) => { state.settings.rotAuto = false; saveState(); inp.checked = false; say(t); };
   const ok = () => { say('Putar otomatis menyala. Berlaku setelah pengaturan ini ditutup.'); reload(); };
+  // Baru dinyatakan menyala setelah sensor benar-benar mengirim data (komputer tanpa sensor: ditolak).
+  const probe = () => {
+    say('Memeriksa sensor gerak…');
+    const wins = [window];
+    if (ROT_IN) { try { if (window.parent.location.origin === location.origin) wins.push(window.parent); } catch (e) { /* abaikan */ } }
+    let done = false;
+    let tm = 0;
+    const h = (e) => { if (typeof e.beta === 'number' && typeof e.gamma === 'number') end(true); };
+    const end = (good) => {
+      if (done) return;
+      done = true;
+      clearTimeout(tm);
+      wins.forEach((w) => w.removeEventListener('deviceorientation', h));
+      if (!inp.checked) return; // sudah dimatikan lagi selagi diperiksa
+      if (good) ok(); else fail('Perangkat atau browser ini tidak mengirim data sensor gerak, jadi putar otomatis tidak bisa dipakai di sini.');
+    };
+    tm = setTimeout(() => end(false), 2000);
+    wins.forEach((w) => w.addEventListener('deviceorientation', h));
+  };
   const D = window.DeviceOrientationEvent;
   if (!D) { fail('Sensor gerak tidak tersedia di perangkat atau browser ini.'); return; }
-  if (typeof D.requestPermission !== 'function') { ok(); return; }
+  if (typeof D.requestPermission !== 'function') { probe(); return; }
   let p;
   try { p = D.requestPermission(); } catch (e) { p = Promise.reject(e); }
   Promise.resolve(p).then((r) => {
-    if (r === 'granted') ok(); else fail('Izin sensor gerak tidak diberikan, jadi putar otomatis belum bisa dipakai.');
+    if (r === 'granted') probe(); else fail('Izin sensor gerak tidak diberikan, jadi putar otomatis belum bisa dipakai.');
   }).catch(() => fail('Izin sensor gerak belum bisa diminta. Coba nyalakan lagi.'));
 }
 if (ROT_IN) {
