@@ -371,6 +371,12 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **Putar otomatis (v66)**: sakelar di Tampilan & huruf (mati secara bawaan, `rotAuto`). Bila menyala, aplikasi
+  selalu berjalan di dalam bingkai putar (`ROT_AUTO`, mulai 0°) dan sensor gerak (`deviceorientation`, `ra*`)
+  memutar bingkai 0/90/270 dengan CSS tanpa memuat ulang — walau kunci putar perangkat menyala. Bila perangkat
+  memutar layarnya sendiri, aplikasi tidak ikut memutar. iPhone/iPad: izin sensor diminta saat sakelar
+  dinyalakan, dan lagi pada ketukan pertama setelah aplikasi dibuka. Tombol Putar di dalam bingkai juga tidak
+  lagi memuat ulang (sudut dikabarkan lewat pesan `aqRot: 'ang'`, lihat `rotSync`).
 - **Ayat hari ini (v65)**: kartu di beranda (di bawah jadwal shalat) menampilkan satu ayat pilihan tiap hari —
   teks Arab dari data mushaf aplikasi (mengikuti riwayat), terjemahan dari equran.id. Daftarnya (`AH_LIST`,
   86 ayat) hanya memuat ayat yang terjemahannya utuh bila dibaca sendirian. Tombol acak = ayat lain.

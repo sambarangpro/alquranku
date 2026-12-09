@@ -1054,7 +1054,7 @@ dialog#settings::backdrop, dialog#note-dlg::backdrop, dialog#ws-dlg::backdrop { 
   padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
 }
 .switch { display: flex; align-items: center; gap: 10px; margin: 12px 0; cursor: pointer; }
-.switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+.switch input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
 .hint { font-size: 13px; color: var(--muted); margin: 6px 0; }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .progress { height: 8px; border-radius: 99px; background: var(--accent-soft); overflow: hidden; margin: 8px 0; }
@@ -2109,6 +2109,7 @@ html.rot-shell #app, html.rot-shell #toast { display: none; }
 }
 #rot-frame { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: var(--bg); }
 .topbar > .icon-btn.rot-main { flex: none; margin-inline-start: auto; }
+html:not(.rot-in) .rot-main { display: none; } /* v66: di dalam bingkai tanpa putaran tombolnya disembunyikan */
 /* v60: tombol Putar menambah satu ikon di bilah bacaan; di HP tombol dirapatkan supaya nama aplikasi tetap utuh. */
 @media (max-width: 430px) {
   .rd-bar .rd-tools .rt { width: 36px; }

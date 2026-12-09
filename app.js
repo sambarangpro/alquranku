@@ -13,14 +13,24 @@
 const ROT_Q = new URLSearchParams(location.search);
 const ROT_TOP = (() => { try { return window.parent === window; } catch (e) { return true; } })();
 const ROT_ANG = ROT_TOP && ['90', '270'].includes(ROT_Q.get('rot')) ? +ROT_Q.get('rot') : 0;
-const ROT_SHELL = ROT_ANG !== 0;
+// Putar otomatis (v66, lihat raStart): bila dinyalakan, aplikasi SELALU berjalan di dalam bingkai — mulai
+// tanpa putaran — supaya tampilan bisa diputar seketika oleh sensor tanpa memuat ulang halaman.
+const ROT_AUTO = ROT_TOP && 'DeviceOrientationEvent' in window && (() => {
+  try { return JSON.parse(localStorage.getItem('alquranku:v1') || '{}').settings.rotAuto === true; } catch (e) { return false; }
+})();
+const ROT_SHELL = ROT_ANG !== 0 || ROT_AUTO;
 const ROT_IN = !ROT_TOP && ROT_Q.has('rotin');
-if (ROT_IN) document.documentElement.classList.add('rot-in'); // bacaan memenuhi layar (v61, lihat fitPage)
+// Sudut putaran saat ini (0/90/270) untuk aplikasi di dalam bingkai. Bisa berubah tanpa memuat ulang:
+// bingkai mengabarkannya lewat pesan (lihat rotSync).
+let rotA = ROT_IN && ['90', '270'].includes(ROT_Q.get('rotin')) ? +ROT_Q.get('rotin') : 0;
+const rotCur = () => rotA;
+const rotOn = () => rotA !== 0;
+if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuhi layar (v61, lihat fitPage)
 
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v65'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v66'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -246,6 +256,7 @@ const DEFAULT_SETTINGS = {
   rkTarget: 15, // target harian (menit, RK_TARGETS)
   rkKal: 'hijriah', // rekap bulanan & tahunan: 'hijriah' | 'masehi'
   hcKal: 'masehi', // kalender di beranda: 'masehi' | 'hijriah'
+  rotAuto: false, // putar tampilan otomatis lewat sensor gerak, walau kunci putar perangkat menyala (v66)
   mjOn: false, // peta masjid terdekat di beranda (memuat data OpenStreetMap) sudah dinyalakan pengguna
   // Permainan & kuis: sumber soal, jumlah soal, arah Tebak ayat ('campur' | 'arti' | 'ayat')
   gm: { src: 'j30', n: 10, dir: 'campur' },
@@ -277,6 +288,7 @@ function loadState() {
   if (!['hijriah', 'masehi'].includes(settings.rkKal)) settings.rkKal = 'hijriah';
   if (!['hijriah', 'masehi'].includes(settings.hcKal)) settings.hcKal = 'masehi';
   settings.mjOn = settings.mjOn === true;
+  settings.rotAuto = settings.rotAuto === true;
   const g0 = settings.gm && typeof settings.gm === 'object' ? settings.gm : {};
   settings.gm = { src: GM_SRC_RE.test(g0.src) ? g0.src : 'j30', n: [10, 20, 30].includes(g0.n) ? g0.n : 10, dir: ['campur', 'arti', 'ayat'].includes(g0.dir) ? g0.dir : 'campur' };
   return {
@@ -463,10 +475,11 @@ function rtBtn(ic, lbl, attrs, long = lbl, on = false) {
 const RT_SET = rtBtn('settings', 'Pengaturan', 'data-act="settings" aria-label="Pengaturan" title="Pengaturan"');
 const RT_SEP = '<span class="rt-sep" aria-hidden="true"></span>';
 // Putar tampilan (v60): 90° ke kanan → ke kiri → normal, tanpa mengubah rotasi perangkat.
-const ROT_LBL = ROT_IN ? 'Putar tampilan lagi (sedang diputar)' : 'Putar tampilan (tanpa memutar perangkat)';
-const RT_ROT = rtBtn('rotate', 'Putar', `data-act="rot" aria-pressed="${ROT_IN}" aria-label="${ROT_LBL}" title="${ROT_LBL}"`, 'Putar tampilan', ROT_IN);
-// Di halaman selain bacaan tombol hanya muncul saat tampilan sedang diputar, supaya selalu bisa dikembalikan.
-const ROT_MAIN = ROT_IN ? `<button type="button" class="icon-btn on rot-main" data-act="rot" aria-pressed="true" aria-label="${ROT_LBL}" title="${ROT_LBL}">${icon('rotate')}</button>` : '';
+const rotLbl = () => (rotOn() ? 'Putar tampilan lagi (sedang diputar)' : 'Putar tampilan (tanpa memutar perangkat)');
+const rtRot = () => rtBtn('rotate', 'Putar', `data-act="rot" aria-pressed="${rotOn()}" aria-label="${rotLbl()}" title="${rotLbl()}"`, 'Putar tampilan', rotOn());
+// Di halaman selain bacaan tombol hanya muncul saat tampilan sedang diputar, supaya selalu bisa dikembalikan
+// (di dalam bingkai tombolnya selalu ada, tetapi disembunyikan CSS selama tampilan tidak diputar).
+const rotMain = () => (ROT_IN ? `<button type="button" class="icon-btn on rot-main" data-act="rot" aria-pressed="true" aria-label="Putar tampilan lagi (sedang diputar)" title="Putar tampilan lagi (sedang diputar)">${icon('rotate')}</button>` : '');
 
 let toastTimer = null;
 function toast(msg, ms = 2200) {
@@ -695,7 +708,7 @@ function mainTop(title, sub, extra = '', logo = false) {
     <header class="topbar">
       <div class="brand">${logo ? `<span class="logo">${icon('book')}</span>` : ''}
         <div><h1>${title}</h1><p>${sub}</p></div>
-      </div>${extra}${ROT_MAIN}
+      </div>${extra}${rotMain()}
     </header>`;
 }
 const appFoot = () => `
@@ -2111,7 +2124,7 @@ async function renderSurah(n, target, seq) {
         ${rtBtn('play-o', 'Murottal', 'data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)"')}
         ${rtBtn('page', 'Per halaman', 'data-act="view-page" aria-label="Tampilan halaman mushaf 15 baris" title="Tampilan halaman mushaf (15 baris)"')}
         ${rtBtn('flag', 'Waqaf', `data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'"`, "Tandai waqaf &amp; ibtida'", markMode)}
-        ${RT_ROT}${RT_SEP}${RT_SET}
+        ${rtRot()}${RT_SEP}${RT_SET}
       </nav>
     </header>
     <main class="wrap" id="reader"><div class="loading">Memuat surah…</div></main>`;
@@ -2290,14 +2303,14 @@ function pageMode(hafal) {
   if (w > h && h < 500) return 'scroll';
   if (!hafal && state.settings.pageSpread !== 'satu' && w >= 900 && w >= h * 1.15) return 'spread';
   // Tampilan diputar (v61): 1 halaman di layar mendatar → selebar layar & digulir, supaya layar terisi penuh.
-  if (ROT_IN && !hafal && w > h) return 'scroll';
+  if (rotOn() && !hafal && w > h) return 'scroll';
   return 'single';
 }
 let lastPageMode = null;
 // HP dimiringkan → pesan singkat (sekali tiap masuk mode gulir).
 function notePageMode(mode) {
   if (mode === 'scroll' && lastPageMode !== 'scroll' && window.matchMedia('(pointer: coarse)').matches) {
-    toast(ROT_IN ? 'Tampilan diputar — halaman selebar layar, gulir ke bawah' : 'Mode gulir layar penuh — tegakkan HP untuk melihat 1 halaman utuh', 3500);
+    toast(rotOn() ? 'Tampilan diputar — halaman selebar layar, gulir ke bawah' : 'Mode gulir layar penuh — tegakkan HP untuk melihat 1 halaman utuh', 3500);
   }
   lastPageMode = mode;
   const r = $('#reader');
@@ -2482,7 +2495,7 @@ async function renderPage(p, seq, hafal = false, tf = null) {
           ${rtBtn('ayat', 'Per ayat', 'data-act="view-ayat" aria-label="Tampilan per ayat dengan terjemahan" title="Tampilan per ayat (dengan terjemahan)"', 'Tampilan per ayat')}
         </div>
         <button type="button" class="icon-btn rt rt-dots" data-act="rt-more" aria-expanded="false" aria-controls="rt-more" aria-label="Alat lainnya" title="Alat lainnya">${icon('dots')}</button>`}
-        ${RT_ROT}${RT_SEP}${RT_SET}
+        ${rtRot()}${RT_SEP}${RT_SET}
       </nav>
     </header>
     <main class="page-wrap${hafal ? '' : ' read'}${spread ? ' spread-on' : ''}${mode === 'scroll' ? ' scroll-on' : ''}" id="reader"><div class="loading">Memuat halaman…</div></main>`;
@@ -2639,7 +2652,7 @@ function fitPage() {
   const hafal = pageCur && pageCur.hafal;
   // Tampilan diputar (v61): bacaan memenuhi layar — tanpa batas lebar, tanpa ruang kosong untuk bilah alat
   // (bilah alat menimpa halaman saat dimunculkan), dan tinggi halaman mengisi layar (1 maupun 2 halaman).
-  const full = ROT_IN && !!pageCur && !hafal && !pageCur.tf;
+  const full = rotOn() && !!pageCur && !hafal && !pageCur.tf;
   let fw = (wrapW - n * chrome) / n;
   if (!full) fw = Math.min(fw, mode === 'scroll' ? 900 : 620);
   const tb = $('.topbar');
@@ -5471,7 +5484,7 @@ function qbUI() {
 function qbScreenAngle() {
   let a = 0;
   try { a = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (+window.orientation || 0); } catch (e) { /* abaikan */ }
-  if (ROT_IN) { try { a += +new URLSearchParams(window.parent.location.search).get('rot') || 0; } catch (e) { /* abaikan */ } }
+  a += rotCur();
   return a;
 }
 function qbOnOri(e) {
@@ -7316,6 +7329,9 @@ function openSettings(g) {
       <div class="sh-prev" aria-hidden="true">${shHTML(3, 'آل عمران')}</div>
       <label class="switch"><input type="checkbox" name="showLatin" ${s.showLatin ? 'checked' : ''}><span>Tampilkan teks Latin</span></label>
       <label class="switch"><input type="checkbox" name="showTrans" ${s.showTrans ? 'checked' : ''}><span>Tampilkan terjemahan</span></label>
+      ${'DeviceOrientationEvent' in window ? `
+      <label class="switch"><input type="checkbox" name="rotAuto" ${s.rotAuto ? 'checked' : ''}><span>Putar tampilan otomatis, walau kunci putar perangkat menyala</span></label>
+      <p class="hint" id="ra-msg">Tampilan mengikuti posisi perangkat lewat sensor gerak. Di iPhone &amp; iPad izin sensor diminta saat dinyalakan.</p>` : ''}
       <label class="field"><span>Tema</span>
         <select name="theme">${opt({ auto: 'Ikuti perangkat', light: 'Terang', dark: 'Gelap' }, s.theme)}</select></label>` : ''}
 
@@ -7375,6 +7391,7 @@ function openSettings(g) {
     if (t.name === 'arabFont' && current) route(); // KFGQPC Hafs memakai teks Mushaf Madinah
     if ((t.name === 'pageSpread' || t.name === 'mushafFont') && pageCur) route();
     if (t.name === 'shFrame') centerShNames();
+    if (t.name === 'rotAuto') raToggle(t);
     if (t.name === 'wsMetode') wsRefresh();
     if (t.name === 'view' && (current || pageCur)) { dlg.close(); switchView(t.value); }
     else if (t.name === 'view' && $('.view-seg')) route(); // daftar Bacaan: tombol cara baca ikut berubah
@@ -8834,11 +8851,24 @@ if (!ROT_SHELL) {
    lebar, gulir, media query) mengikuti arah baru dengan sendirinya. Bingkai tidak pernah menulis ke
    penyimpanan (lihat saveState). */
 const rotOrigin = () => (location.origin === 'null' ? '*' : location.origin);
+const rotPost = (msg) => { try { window.parent.postMessage(msg, rotOrigin()); } catch (e) { /* abaikan */ } };
 function rotNext() {
-  if (ROT_IN) { try { window.parent.postMessage({ aqRot: 'next' }, rotOrigin()); } catch (e) { /* abaikan */ } return; }
+  if (ROT_IN) { rotPost({ aqRot: 'next' }); return; }
   const u = new URL(location.href);
   u.searchParams.set('rot', '90');
   location.replace(u.pathname + u.search + u.hash);
+}
+// Aplikasi di dalam bingkai: sudut berubah (tombol Putar atau sensor) → sesuaikan tampilan tanpa memuat ulang.
+function rotSync() {
+  const on = rotOn();
+  document.documentElement.classList.toggle('rot-in', on);
+  $$('.rt[data-act="rot"]').forEach((b) => {
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', rotLbl());
+    b.title = rotLbl();
+  });
+  window.dispatchEvent(new Event('resize')); // halaman bacaan diukur ulang dengan aturan "diputar" yang baru
 }
 function rotShell() {
   document.documentElement.classList.add('rot-shell');
@@ -8848,48 +8878,196 @@ function rotShell() {
   wrap.id = 'rot-wrap';
   const f = document.createElement('iframe');
   f.id = 'rot-frame';
-  f.title = "Al-Qur'anku (tampilan diputar)";
+  f.title = "Al-Qur'anku";
   f.setAttribute('allow', 'autoplay; fullscreen; screen-wake-lock; clipboard-write; microphone; geolocation; accelerometer; gyroscope; magnetometer');
   const u = new URL(location.href);
   u.searchParams.delete('rot');
   const baseSearch = u.search; // parameter lain (bila ada) dipertahankan saat kembali normal
-  u.searchParams.set('rotin', '1');
+  u.searchParams.set('rotin', String(ang));
   f.src = u.pathname + u.search + u.hash;
   wrap.appendChild(f);
   document.body.appendChild(wrap);
   const lay = () => {
     const r = wrap.getBoundingClientRect();
     const W = Math.round(r.width), H = Math.round(r.height);
-    f.style.width = `${H}px`;
-    f.style.height = `${W}px`;
-    f.style.transform = ang === 90 ? `translate(${W}px, 0) rotate(90deg)` : `translate(0, ${H}px) rotate(-90deg)`;
+    f.style.width = `${ang ? H : W}px`;
+    f.style.height = `${ang ? W : H}px`;
+    f.style.transform = ang === 90 ? `translate(${W}px, 0) rotate(90deg)` : ang === 270 ? `translate(0, ${H}px) rotate(-90deg)` : 'none';
   };
   const innerHash = () => { try { return f.contentWindow.location.hash || ''; } catch (e) { return ''; } };
-  const shellUrl = () => `${location.pathname}${baseSearch ? `${baseSearch}&` : '?'}rot=${ang}${innerHash()}`;
+  const shellUrl = () => `${location.pathname}${ang ? `${baseSearch ? `${baseSearch}&` : '?'}rot=${ang}` : baseSearch}${innerHash()}`;
+  const send = (m) => { try { f.contentWindow.postMessage(m, rotOrigin()); } catch (e) { /* abaikan */ } };
+  const tell = () => send({ aqRot: 'ang', ang });
+  // Putar otomatis: bingkai ikut mendengarkan sensor (cadangan bila iframe tidak menerima kejadian sensor)
+  // dan mengabarkan posisi mantap ke aplikasi di dalam — yang memutuskan tetap aplikasi di dalam.
+  let pos = null;
+  if (ROT_AUTO) window.addEventListener('deviceorientation', raWatch((p) => { pos = p; send({ aqRot: 'pos', s: p }); }));
+  // Tema diganti dari dalam: latar & warna bilah status bingkai ikut berubah.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORE_KEY) return;
+    try { state = loadState(); applySettings(); } catch (err) { /* abaikan */ }
+  });
+  // Ganti sudut tanpa memuat ulang: bingkai diputar dengan CSS, aplikasi di dalamnya dikabari.
+  const setAng = (a) => {
+    if (a === ang) return;
+    ang = a;
+    history.replaceState(null, '', shellUrl());
+    tell();
+    lay();
+  };
+  const goNormal = () => location.replace(location.pathname + baseSearch + innerHash());
   lay();
   window.addEventListener('resize', lay);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', lay);
   f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) { /* abaikan */ } });
   window.addEventListener('message', (e) => {
     if (e.source !== f.contentWindow || (location.origin !== 'null' && e.origin !== location.origin) || !e.data) return;
-    if (e.data.aqRot === 'hash') {
+    const m = e.data.aqRot;
+    if (m === 'hash') {
       history.replaceState(null, '', shellUrl());
-    } else if (e.data.aqRot === 'next') {
-      if (ang === 90) {
-        ang = 270;
-        history.replaceState(null, '', shellUrl());
-        lay();
-      } else {
-        location.replace(location.pathname + baseSearch + innerHash()); // kembali normal
-      }
+    } else if (m === 'hello') {
+      tell();
+      if (pos !== null) send({ aqRot: 'pos', s: pos });
+    } else if (m === 'next') {
+      // Tombol Putar: 90° ke kanan → ke kiri → normal. Dengan putar otomatis bingkai tetap dipakai saat normal.
+      if (ang === 0) setAng(90);
+      else if (ang === 90) setAng(270);
+      else if (ROT_AUTO) setAng(0);
+      else goNormal();
+    } else if (m === 'set') {
+      const a = e.data.ang;
+      if (a === 90 || a === 270) setAng(a);
+      else if (a === 0 && ROT_AUTO) setAng(0);
+      else if (a === 0) goNormal();
+    } else if (m === 'reload') {
+      // Pengaturan putar otomatis diubah dari dalam: muat ulang supaya bingkai mengikuti pengaturan baru.
+      history.replaceState(null, '', shellUrl());
+      location.reload();
     }
   });
 }
-if (ROT_IN) window.addEventListener('hashchange', () => { try { window.parent.postMessage({ aqRot: 'hash' }, rotOrigin()); } catch (e) { /* abaikan */ } });
+if (ROT_IN) {
+  window.addEventListener('hashchange', () => rotPost({ aqRot: 'hash' }));
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.parent || (location.origin !== 'null' && e.origin !== location.origin) || !e.data) return;
+    if (e.data.aqRot === 'pos') { if ([0, 90, 270].includes(e.data.s)) raSet(e.data.s); return; }
+    if (e.data.aqRot !== 'ang') return;
+    const a = e.data.ang === 90 || e.data.ang === 270 ? e.data.ang : 0;
+    if (a === rotA) return;
+    rotA = a;
+    rotSync();
+  });
+  rotPost({ aqRot: 'hello' }); // iframe yang dimuat ulang sendiri menanyakan sudut terkini
+}
+
+/* ---------------- Putar otomatis (v66) ----------------
+   Pilihan (mati secara bawaan): tampilan ikut berputar saat perangkat dimiringkan, WALAU kunci putar perangkat
+   menyala. Posisi perangkat dibaca dari sensor gerak (deviceorientation) oleh aplikasi di dalam bingkai, lalu
+   bingkai diminta memutar (pesan 'set'). Bila perangkat sudah memutar layarnya sendiri (kunci mati), aplikasi
+   tidak ikut memutar. iPhone/iPad: izin sensor hanya bisa diminta saat layar diketuk. */
+const RA_WAIT = 800; // ms posisi baru harus bertahan (juga memberi perangkat kesempatan memutar layarnya dulu)
+let raOn = false; // sensor sedang didengarkan
+let raH = null;
+let raSnap = null; // posisi mantap terakhir: 0 (tegak) | 90 (atas perangkat ke kiri) | 270 (ke kanan)
+const raScreen = () => {
+  try { return screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (+window.orientation || 0); } catch (e) { return 0; }
+};
+function raApply(t) {
+  if (!ROT_IN || !state.settings.rotAuto) return;
+  if (((raScreen() % 360) + 360) % 360 !== 0) t = 0; // layar sudah diputar perangkat sendiri
+  if (t !== rotCur()) rotPost({ aqRot: 'set', ang: t });
+}
+// Posisi baru hanya diterapkan saat BERUBAH: putaran dari tombol Putar bertahan sampai perangkat dimiringkan lagi.
+function raSet(p) {
+  if (p === raSnap) return;
+  raSnap = p;
+  raApply(p);
+}
+// Arah "atas" dunia di bidang layar, dihitung dari beta & gamma: 0° = perangkat tegak, +90° = sisi kanan
+// perangkat di atas (perangkat diputar ke kiri), −90° = sisi kiri di atas. Rebah, terbalik, atau di antara
+// dua posisi: tidak diputuskan (null).
+function raPos(e) {
+  if (!e || typeof e.beta !== 'number' || typeof e.gamma !== 'number') return null;
+  const b = (e.beta * Math.PI) / 180, g = (e.gamma * Math.PI) / 180;
+  const ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b);
+  if (Math.hypot(ux, uy) < 0.5) return null;
+  const th = (Math.atan2(ux, uy) * 180) / Math.PI;
+  return Math.abs(th) <= 28 ? 0 : th >= 62 && th <= 118 ? 90 : th <= -62 && th >= -118 ? 270 : null;
+}
+// Pendengar sensor: memanggil cb(posisi) sekali tiap posisi baru sudah bertahan RA_WAIT.
+function raWatch(cb) {
+  let last = null, cand = null, t = 0;
+  return (e) => {
+    const p = raPos(e);
+    if (p === null || p === last) { cand = null; return; }
+    const now = Date.now();
+    if (cand !== p) { cand = p; t = now; return; }
+    if (now - t < RA_WAIT) return;
+    last = p;
+    cand = null;
+    cb(p);
+  };
+}
+function raStart(gesture) {
+  if (!ROT_IN || !state.settings.rotAuto || raOn) return;
+  const D = window.DeviceOrientationEvent;
+  if (!D) return;
+  const add = () => {
+    if (raOn) return;
+    raOn = true;
+    raH = raWatch(raSet);
+    window.addEventListener('deviceorientation', raH);
+  };
+  if (typeof D.requestPermission !== 'function') { add(); return; }
+  let p;
+  try { p = D.requestPermission(); } catch (e) { p = Promise.reject(e); }
+  // Tanpa ketukan izin belum bisa diminta: tunggu ketukan pertama di layar.
+  const later = () => { if (!gesture) raArm(); };
+  Promise.resolve(p).then((r) => { if (r === 'granted') add(); else later(); }).catch(later);
+}
+function raArm() {
+  const h = () => { document.removeEventListener('click', h, true); raStart(true); };
+  document.addEventListener('click', h, true);
+}
+function raStop() {
+  if (raH) window.removeEventListener('deviceorientation', raH);
+  raOn = false;
+  raH = raSnap = null;
+}
+// Sakelar di pengaturan (dipanggil dari ketukan pengguna, jadi izin sensor boleh diminta di sini).
+function raToggle(inp) {
+  const msg = $('#ra-msg');
+  const say = (t) => { if (msg) msg.textContent = t; };
+  // Sesudah dialog pengaturan ditutup, halaman dimuat ulang supaya bingkai mengikuti pengaturan baru.
+  const after = (fn) => { const d = $('#settings'); if (d && d.open) d.addEventListener('close', fn, { once: true }); else fn(); };
+  const reload = () => after(() => { if (ROT_IN) rotPost({ aqRot: 'reload' }); else location.reload(); });
+  if (!inp.checked) {
+    raStop();
+    say('Putar otomatis dimatikan.');
+    if (ROT_IN) reload();
+    return;
+  }
+  const fail = (t) => { state.settings.rotAuto = false; saveState(); inp.checked = false; say(t); };
+  const ok = () => { say('Putar otomatis menyala. Berlaku setelah pengaturan ini ditutup.'); reload(); };
+  const D = window.DeviceOrientationEvent;
+  if (!D) { fail('Sensor gerak tidak tersedia di perangkat atau browser ini.'); return; }
+  if (typeof D.requestPermission !== 'function') { ok(); return; }
+  let p;
+  try { p = D.requestPermission(); } catch (e) { p = Promise.reject(e); }
+  Promise.resolve(p).then((r) => {
+    if (r === 'granted') ok(); else fail('Izin sensor gerak tidak diberikan, jadi putar otomatis belum bisa dipakai.');
+  }).catch(() => fail('Izin sensor gerak belum bisa diminta. Coba nyalakan lagi.'));
+}
+if (ROT_IN) {
+  // Kunci putar perangkat dilepas/dipasang, atau perangkat memutar layarnya sendiri: hitung ulang.
+  const re = () => { if (raSnap !== null) raApply(raSnap); };
+  try { if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', re); } catch (e) { /* abaikan */ }
+  window.addEventListener('orientationchange', re);
+}
 
 /* ---------------- Mulai ---------------- */
 applySettings();
-if (ROT_SHELL) rotShell(); else route();
+if (ROT_SHELL) rotShell(); else { route(); raStart(false); }
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
