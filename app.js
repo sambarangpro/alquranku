@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v42'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v43'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -142,6 +142,26 @@ const HEAD_SURAH = Object.fromEntries((
 // (Halaman 62 & 502 sudah menulis juz baru; 121 & 201 masih juz lama.)
 const HEAD_JUZ = { 62: 4, 121: 6, 201: 10, 502: 26 };
 
+/* Qari murottal. Hafs: berkas per ayat dari everyayah.com (batas ayat pasti tepat). Syu'bah: berkas per surah
+   dari mp3quran.net; Ali al-Hudhaifi punya data waktu per ayat (read 305) yang sudah dicocokkan dengan jeda
+   bacaan di audionya, qari Syu'bah lain belum punya sehingga diputar per surah tanpa sorot ayat.
+   (Data waktu Hafs di mp3quran tidak dipakai: ada yang kurang ayat terakhir, label Al-Fatihah bergeser,
+   dan At-Taubah Al-Minshawi meleset ±8 detik mulai ayat 92.) */
+const QARI = {
+  'hudhaifi-h': { name: 'Ali al-Hudhaifi', riw: 'hafs', kind: 'ayat', base: 'https://everyayah.com/data/Hudhaify_128kbps/' },
+  afasy: { name: 'Mishary al-Afasy', riw: 'hafs', kind: 'ayat', base: 'https://everyayah.com/data/Alafasy_128kbps/' },
+  husary: { name: 'Mahmoud Khalil al-Husary', riw: 'hafs', kind: 'ayat', base: 'https://everyayah.com/data/Husary_128kbps/' },
+  minshawi: { name: 'Muhammad Siddiq al-Minshawi', riw: 'hafs', kind: 'ayat', base: 'https://everyayah.com/data/Minshawy_Murattal_128kbps/' },
+  'hudhaifi-s': { name: 'Ali al-Hudhaifi', riw: 'syubah', kind: 'surah', base: 'https://cdn.mp3quran.net/audio/ali-hudhaifi/r3/', read: 305 },
+  deeban: { name: 'Ahmad Deeban', riw: 'syubah', kind: 'surah', base: 'https://cdn.mp3quran.net/audio/ahmad-deeban/r2/' },
+  saber: { name: 'Saber Abdulhakam (mujawwad)', riw: 'syubah', kind: 'surah', base: 'https://cdn.mp3quran.net/audio/saber-abdulhakam/r7/' },
+};
+const MR_RATES = [0.75, 1, 1.25, 1.5];
+const MR_REPS = [1, 2, 3, 5, 10]; // ulang tiap ayat
+const MR_GAPS = [0, 2, 5, -1]; // jeda sesudah tiap ayat (detik); -1 = sepanjang ayat itu
+const MR_GAP_LBL = { 0: 'Tanpa jeda', 2: '2 detik', 5: '5 detik', '-1': 'Sepanjang ayat' };
+const MR_RTIMES = [1, 3, 5, 0]; // ulang rentang; 0 = terus-menerus
+
 /* ---------------- Penyimpanan ----------------
    Semua data pengguna ada di satu objek agar mudah
    disinkronkan ke server nanti. */
@@ -159,6 +179,13 @@ const DEFAULT_SETTINGS = {
   tajwid: true, // warna tajwid (teks Mushaf Madinah KFGQPC: halaman mushaf & per ayat riwayat bertanda)
   theme: 'auto',
   hfLevel: 'mudah', // tingkat hafalan: 'mudah' | 'sedang' | 'sulit'
+  // Murottal
+  mrHafs: 'hudhaifi-h', // qari riwayat Hafs (QARI)
+  mrSyubah: 'hudhaifi-s', // qari riwayat Syu'bah (QARI)
+  mrRate: 1, // kecepatan
+  mrRep: 1, // ulang tiap ayat
+  mrGap: 0, // jeda sesudah tiap ayat (MR_GAPS)
+  mrFollow: true, // sorot ayat yang dibaca & ikut pindah halaman
 };
 
 function loadState() {
@@ -170,6 +197,12 @@ function loadState() {
   if (!['mudah', 'sedang', 'sulit'].includes(settings.hfLevel)) settings.hfLevel = 'mudah';
   if (!SH_FRAMES[settings.shFrame]) settings.shFrame = 'pita';
   if (!['dua', 'satu'].includes(settings.pageSpread)) settings.pageSpread = 'dua';
+  if (!QARI[settings.mrHafs] || QARI[settings.mrHafs].riw !== 'hafs') settings.mrHafs = DEFAULT_SETTINGS.mrHafs;
+  if (!QARI[settings.mrSyubah] || QARI[settings.mrSyubah].riw !== 'syubah') settings.mrSyubah = DEFAULT_SETTINGS.mrSyubah;
+  if (!MR_RATES.includes(settings.mrRate)) settings.mrRate = 1;
+  if (!MR_REPS.includes(settings.mrRep)) settings.mrRep = 1;
+  if (!MR_GAPS.includes(settings.mrGap)) settings.mrGap = 0;
+  settings.mrFollow = settings.mrFollow !== false;
   return {
     settings,
     bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
@@ -226,6 +259,14 @@ const ICONS = {
   // Catatan ayat: kertas catatan berlipat di sudut.
   note: '<path d="M4 4h16v11l-5 5H4z"/><path d="M15 20v-5h5"/><path d="M8 9h8M8 13h5"/>',
   text: '<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>',
+  // Murottal
+  play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>',
+  pause: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/>',
+  'skip-prev': '<path d="M18.5 5.5v13L9 12z" fill="currentColor"/><path d="M5.5 5.5v13"/>',
+  'skip-next': '<path d="M5.5 5.5v13L15 12z" fill="currentColor"/><path d="M18.5 5.5v13"/>',
+  headphones: '<path d="M3.5 18v-5.5a8.5 8.5 0 0 1 17 0V18"/><path d="M20.5 19a2 2 0 0 1-2 2H17a1 1 0 0 1-1-1v-4.5a1 1 0 0 1 1-1h3.5zM3.5 19a2 2 0 0 0 2 2H7a1 1 0 0 0 1-1v-4.5a1 1 0 0 0-1-1H3.5z"/>',
+  repeat: '<path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/>',
+  download: '<path d="M12 3.5v11.5M7 10.5l5 5 5-5"/><path d="M4.5 20.5h15"/>',
 };
 const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -326,6 +367,7 @@ let lastReadTimer = null;
 
 function route() {
   const seq = ++routeSeq;
+  if (MR.followNav) MR.followNav = false; else if (MR.on) MR.userNavAt = Date.now();
   stopQuiz();
   if (bedaOpen) closeWordSheet();
   closeNavSheet();
@@ -890,6 +932,7 @@ function ayatHTML(n, a) {
         <div class="actions">
           <button class="icon-btn ${readHere ? 'on' : ''}" data-act="read-here" aria-pressed="${readHere}" aria-label="Tandai ayat ${no} sebagai bacaan terakhir" title="Tandai sebagai bacaan terakhir">${icon(readHere ? 'readmark-on' : 'readmark')}</button>
           <button class="icon-btn ${marked ? 'on' : ''}" data-act="mark" aria-label="Tandai ayat ${no}">${icon(marked ? 'bookmark-on' : 'bookmark')}</button>
+          <button class="icon-btn" data-act="mr-here" aria-label="Putar murottal dari ayat ${no}" title="Putar murottal dari ayat ini">${icon('play')}</button>
           <button class="icon-btn" data-act="copy" aria-label="Salin ayat ${no}">${icon('copy')}</button>
           <button class="icon-btn ${note ? 'on nt-on' : ''}" data-act="note-edit" aria-label="${note ? 'Ubah' : 'Buat'} catatan ayat ${no}" title="${note ? 'Ubah catatan' : 'Buat catatan'}">${icon('note')}</button>
         </div>
@@ -909,6 +952,7 @@ async function renderSurah(n, target, seq) {
     <header class="topbar">
       <a class="icon-btn" href="#/" aria-label="Kembali ke daftar surah">${icon('back')}</a>
       <div class="top-title"><h1 id="tt">Surah ${n}</h1><p id="ts"></p></div>
+      <button class="icon-btn" data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)">${icon('headphones')}</button>
       <button class="icon-btn" data-act="view-page" aria-label="Tampilan halaman mushaf 15 baris" title="Tampilan halaman mushaf (15 baris)">${icon('page')}</button>
       <button class="icon-btn ${markMode ? 'on' : ''}" data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'">${icon('pen')}</button>
       <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
@@ -1012,6 +1056,7 @@ async function renderSurah(n, target, seq) {
     }
   }
   watchReading(n, d);
+  mrMark();
 }
 
 // Simpan otomatis ayat yang sedang dibaca sebagai "terakhir dibaca".
@@ -1250,7 +1295,8 @@ async function renderPage(p, seq, hafal = false) {
       <div class="top-title"><h1 id="tt">${hafal ? 'Hafalan · ' : ''}Halaman ${pLbl}</h1><p id="ts"></p></div>
       ${hafal
         ? `<a class="icon-btn" href="#/hal/${p}" aria-label="Buka halaman ini (keluar dari hafalan)" title="Buka halaman (keluar hafalan)">${icon('page')}</a>`
-        : `<button class="icon-btn ${readPick ? 'on' : ''}" data-act="read-pick" aria-pressed="${readPick}" aria-label="Tandai bacaan terakhir" title="Tandai bacaan terakhir">${icon('readmark')}</button>
+        : `<button class="icon-btn" data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)">${icon('headphones')}</button>
+      <button class="icon-btn ${readPick ? 'on' : ''}" data-act="read-pick" aria-pressed="${readPick}" aria-label="Tandai bacaan terakhir" title="Tandai bacaan terakhir">${icon('readmark')}</button>
       <button class="icon-btn ${markMode ? 'on' : ''}" data-act="mark-mode" aria-pressed="${markMode}" aria-label="Mode tandai waqaf &amp; ibtida'" title="Tandai waqaf &amp; ibtida'">${icon('pen')}</button>
       <a class="icon-btn" href="#/hafalan/${p}" aria-label="Hafalan halaman ini" title="Hafalan halaman ini">${icon('target')}</a>
       <button class="icon-btn" data-act="view-ayat" aria-label="Tampilan per ayat dengan terjemahan" title="Tampilan per ayat (dengan terjemahan)">${icon('list')}</button>`}
@@ -1358,6 +1404,7 @@ async function renderPage(p, seq, hafal = false) {
   fitPage();
   if (!hafal) { showReadMark(); showNoteMarks(); }
   if (focusK) flashAyat(focusK);
+  mrMark();
   if (hafal) startQuiz({ p, inner, fontCls, level, words: ctx.quizWords, T });
 }
 
@@ -1786,7 +1833,7 @@ let touchX = null, touchY = null;
 document.addEventListener('touchstart', (e) => {
   // Mode hafalan: geser dimatikan agar tidak pindah halaman tanpa sengaja.
   // Menggeser deret nomor atau lembar di bawah tidak ikut memindah halaman.
-  if (!pageCur || pageCur.hafal || e.touches.length !== 1 || e.target.closest('#nav-sheet, #word-sheet, .dd-menu')) { touchX = null; return; }
+  if (!pageCur || pageCur.hafal || e.touches.length !== 1 || e.target.closest('#nav-sheet, #word-sheet, .dd-menu, #mr-bar')) { touchX = null; return; }
   touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
 }, { passive: true });
 document.addEventListener('touchend', (e) => {
@@ -2171,6 +2218,8 @@ function renderAyatMenu() {
       <p>${m.trans ? esc(m.trans) : 'Memuat terjemahan…'}</p></div>` : ''}
     ${m.tj ? tjAyatHTML(m.s, m.a) : ''}
     <div class="am-list">
+      ${it('am-play', 'play', 'Putar murottal dari ayat ini')}
+      ${it('am-rep', 'repeat', 'Ulang ayat ini (menghafal)')}
       ${it('am-note', 'note', note ? 'Ubah catatan' : 'Buat catatan')}
       ${it('am-read', rmOn ? 'readmark-on' : 'readmark', rmOn ? 'Hapus tanda bacaan terakhir' : 'Tandai bacaan terakhir', rmOn)}
       ${it('am-bm', bmOn ? 'bookmark-on' : 'bookmark', bmOn ? 'Hapus dari penanda' : 'Tambah ke penanda', bmOn)}
@@ -2741,6 +2790,10 @@ function openSettings() {
       <label class="field"><span>Tema</span>
         <select name="theme">${opt({ auto: 'Ikuti perangkat', light: 'Terang', dark: 'Gelap' }, s.theme)}</select></label>
 
+      <h3>Murottal</h3>
+      <p class="hint">Qari Hafs: ${esc(QARI[s.mrHafs].name)} · qari Syu'bah: ${esc(QARI[s.mrSyubah].name)}. Putar lewat tombol headphone di bilah alat, tombol putar di tiap ayat, atau tahan ayat di halaman mushaf → "Putar murottal dari ayat ini".</p>
+      <button type="button" class="btn" data-act="mr-panel">${icon('headphones')} Qari, kecepatan, ulang ayat &amp; simpan audio</button>
+
       <h3>Offline</h3>
       <p class="hint" id="off-status">Memeriksa…</p>
       <div class="progress" id="off-progress" hidden><div></div></div>
@@ -2768,6 +2821,7 @@ function openSettings() {
       saveState();
       applySettings();
       if (current || pageCur) route();
+      mrRiwChanged();
       return;
     }
     if (!t.name || !(t.name in DEFAULT_SETTINGS)) return;
@@ -2925,6 +2979,740 @@ async function importBackup(e) {
   e.target.value = '';
 }
 
+/* ---------------- Murottal ----------------
+   Bilah pemutar di bawah layar: putar dari ayat mana saja, sorot ayat yang sedang dibaca & ikut pindah
+   halaman, ulang tiap ayat / rentang ayat dengan jeda (menghafal), kecepatan, simpan audio per surah.
+   Hafs diputar per ayat (satu berkas per ayat); Syu'bah per surah, batas ayatnya dari data waktu.
+   Satu elemen audio memutar; elemen kedua hanya memuat lebih dulu berkas ayat berikutnya (tidak pernah
+   diputar, jadi aman dari batasan putar otomatis di iPhone/iPad). */
+const MR_CACHE = 'alquranku-audio';
+const MR_IDX_KEY = 'alquranku:audio'; // { "qari|surah": { b: byte, t } } — audio surah yang disimpan offline
+const pad3 = (n) => String(n).padStart(3, '0');
+const mrIdx = () => { try { return JSON.parse(localStorage.getItem(MR_IDX_KEY) || '{}') || {}; } catch (e) { return {}; } };
+const mrIdxSave = (o) => { try { localStorage.setItem(MR_IDX_KEY, JSON.stringify(o)); } catch (e) { /* abaikan */ } };
+const mrKey = (qid, s) => `${qid}|${s}`;
+const mrInner = () => (innerIsSyubah(state.settings.riwayah) ? 'syubah' : 'hafs');
+const mrQid = (inner) => (inner === 'syubah' ? state.settings.mrSyubah : state.settings.mrHafs);
+const mrAyahURL = (q, s, a) => `${q.base}${pad3(s)}${pad3(a)}.mp3`;
+const mrSurahURL = (q, s) => `${q.base}${pad3(s)}.mp3`;
+const mrTimingURL = (q, s) => `https://www.mp3quran.net/api/v3/ayat_timing?surah=${s}&read=${q.read}`;
+const mrTimed = (q) => !!q && (q.kind === 'ayat' || !!q.read);
+const mrMB = (b) => (b / 1048576).toFixed(1).replace('.', ',');
+const mrX = (v) => `${String(v).replace('.', ',')}×`;
+let mrNames = null;
+const mrLatin = (s) => (mrNames && mrNames[s - 1] ? mrNames[s - 1].namaLatin : `Surah ${s}`);
+
+const MR = {
+  on: false, playing: false, loading: false, waiting: false, ended: false,
+  qid: '', q: null, inner: 'hafs', s: 0, segs: [], i: 0, done: -1, repN: 0,
+  range: null, rtimes: 3, prefill: null, pending: null, gapTimer: 0, raf: 0, token: 0,
+  el: null, pre: null, blobs: new Map(), offline: false, shownK: '', metaT: '',
+  followNav: false, userNavAt: 0, dl: null, start: null, failAt: 0,
+};
+
+// Data waktu per ayat (mp3quran) → [{ a, t0, t1 }] milidetik. Cache-first agar bisa dipakai offline.
+async function mrTiming(q, s) {
+  const url = mrTimingURL(q, s);
+  let j = null;
+  try { const hit = await (await caches.open(MR_CACHE)).match(url); if (hit) j = await hit.json(); } catch (e) { /* abaikan */ }
+  if (!j) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    j = await res.clone().json();
+    try { await (await caches.open(MR_CACHE)).put(url, res); } catch (e) { /* abaikan */ }
+  }
+  if (!Array.isArray(j)) throw new Error('Data waktu tidak valid');
+  return j.filter((x) => x.ayah >= 1).sort((x, y) => x.ayah - y.ayah)
+    .map((x) => ({ a: x.ayah, t0: x.start_time, t1: x.end_time }));
+}
+
+// Urutan potongan satu surah: { a, src, t0, t1 }. a = 0: basmalah/pembuka sebelum ayat 1;
+// a = -1: seluruh surah (qari tanpa data waktu per ayat). t1 = null: diputar sampai berkas habis.
+async function mrSegs(q, s) {
+  const n = SURAH_AYAT[s - 1];
+  if (q.kind === 'ayat') {
+    // Berkas per ayat tidak memuat basmalah: diputar dulu (basmalah = Al-Fatihah ayat 1), kecuali di
+    // Al-Fatihah sendiri dan At-Taubah.
+    const segs = s !== 1 && s !== 9 ? [{ a: 0, src: mrAyahURL(q, 1, 1), t0: 0, t1: null }] : [];
+    for (let a = 1; a <= n; a++) segs.push({ a, src: mrAyahURL(q, s, a), t0: 0, t1: null });
+    return segs;
+  }
+  const src = mrSurahURL(q, s);
+  if (q.read) {
+    try {
+      const t = await mrTiming(q, s);
+      if (t.length === n && t.every((x, i) => x.a === i + 1 && x.t1 > x.t0)) {
+        const segs = t[0].t0 > 300 ? [{ a: 0, src, t0: 0, t1: t[0].t0 }] : [];
+        t.forEach((x, i) => segs.push({ a: x.a, src, t0: i === 0 && !segs.length ? 0 : x.t0, t1: i === n - 1 ? null : t[i + 1].t0 }));
+        return segs;
+      }
+    } catch (e) { /* tanpa data waktu: diputar per surah */ }
+  }
+  return [{ a: -1, src, t0: 0, t1: null }];
+}
+
+function mrInit() {
+  if (MR.el) return;
+  const el = new Audio();
+  MR.el = el;
+  MR.pre = new Audio();
+  MR.pre.preload = 'auto';
+  el.preload = 'auto';
+  el.addEventListener('ended', () => { if (MR.on && !MR.waiting && !MR.loading) mrSegDone(); });
+  el.addEventListener('timeupdate', mrTick);
+  el.addEventListener('playing', () => { if (MR.on) { MR.playing = true; MR.ended = false; mrShow(); mrLoop(); } });
+  el.addEventListener('pause', () => {
+    if (MR.on && !el.ended && !MR.waiting && !MR.loading && MR.playing) { MR.playing = false; mrShow(); }
+  });
+  el.addEventListener('error', () => { if (MR.on && el.getAttribute('src')) mrFail(); });
+  if ('mediaSession' in navigator) {
+    const h = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* tidak didukung */ } };
+    h('play', () => mrToggle(true));
+    h('pause', () => mrToggle(false));
+    h('previoustrack', () => mrStep(-1));
+    h('nexttrack', () => mrStep(1));
+    h('stop', () => mrClose());
+  }
+}
+
+// Mulai memutar surah s dari ayat a. opt: { inner, keepRange, hold (dimuat tanpa langsung diputar), quiet }
+async function mrStart(s, a = 1, opt = {}) {
+  mrInit();
+  const tok = ++MR.token;
+  clearTimeout(MR.gapTimer);
+  MR.pending = null;
+  MR.waiting = false;
+  MR.el.pause();
+  const inner = opt.inner || mrInner();
+  const qid = mrQid(inner);
+  const q = QARI[qid];
+  if (!mrNames) getJSON('/surat').then((l) => { mrNames = l; mrShow(); mrPanelRender(); }).catch(() => {});
+  if (MR.s !== s || MR.qid !== qid) mrFreeBlobs();
+  if (!opt.keepRange) MR.range = null;
+  Object.assign(MR, { on: true, loading: true, playing: !opt.hold, ended: false, qid, q, inner, s, segs: [], i: 0, done: -1, repN: 0, start: [s, a, opt] });
+  MR.offline = !!mrIdx()[mrKey(qid, s)];
+  mrShow();
+  const segs = await mrSegs(q, s).catch(() => null);
+  if (tok !== MR.token) return;
+  if (!segs) { mrFail(); return; }
+  MR.segs = segs;
+  let i = 0;
+  if (segs[0].a === -1) {
+    if (a > 1 && !opt.quiet) toast(`${q.name} belum punya data waktu per ayat — diputar dari awal surah`, 3500);
+  } else if (a > 1) i = Math.max(0, segs.findIndex((x) => x.a === a));
+  await mrLoadSeg(i, !!opt.hold);
+}
+
+async function mrSrc(url) {
+  if (MR.blobs.has(url)) return MR.blobs.get(url);
+  if (MR.offline || !navigator.onLine) {
+    try {
+      const hit = await (await caches.open(MR_CACHE)).match(url);
+      if (hit) {
+        const u = URL.createObjectURL(await hit.blob());
+        MR.blobs.set(url, u);
+        return u;
+      }
+    } catch (e) { /* abaikan */ }
+  }
+  return url;
+}
+function mrFreeBlobs() {
+  MR.blobs.forEach((u) => URL.revokeObjectURL(u));
+  MR.blobs.clear();
+}
+
+async function mrLoadSeg(i, hold = false) {
+  const tok = MR.token;
+  const seg = MR.segs[i];
+  if (!seg) return;
+  clearTimeout(MR.gapTimer);
+  Object.assign(MR, { pending: null, waiting: false, ended: false, i, done: -1, loading: true, playing: !hold });
+  const el = MR.el;
+  if (el.dataset.u !== seg.src || el.error) {
+    const src = await mrSrc(seg.src);
+    if (tok !== MR.token) return;
+    el.src = src;
+    el.dataset.u = seg.src;
+  }
+  el.defaultPlaybackRate = state.settings.mrRate;
+  el.playbackRate = state.settings.mrRate;
+  try { el.currentTime = seg.t0 / 1000; } catch (e) { /* abaikan */ }
+  mrShow();
+  if (!hold) {
+    try { await el.play(); } catch (e) {
+      if (tok !== MR.token) return;
+      if (e.name === 'NotAllowedError') MR.playing = false;
+      else if (e.name !== 'AbortError') { MR.loading = false; mrFail(); return; }
+    }
+  }
+  if (tok !== MR.token) return;
+  MR.loading = false;
+  mrShow();
+  mrPreload();
+}
+
+// Berkas ayat berikutnya dimuat lebih dulu (elemen kedua, tidak diputar) agar jeda antarayat singkat.
+async function mrPreload() {
+  const seg = MR.segs[MR.i];
+  const nx = MR.segs[MR.i + 1];
+  if (!seg || !nx || nx.src === seg.src || MR.pre.dataset.u === nx.src) return;
+  const tok = MR.token;
+  const src = await mrSrc(nx.src);
+  if (tok !== MR.token) return;
+  MR.pre.src = src;
+  MR.pre.dataset.u = nx.src;
+  MR.pre.load();
+}
+
+function mrTick() {
+  mrProg();
+  if (!MR.on || MR.waiting || MR.loading) return;
+  const seg = MR.segs[MR.i];
+  if (seg && seg.t1 != null && MR.done !== MR.i && MR.el.currentTime * 1000 >= seg.t1 - 40) {
+    MR.done = MR.i;
+    mrSegDone();
+  }
+}
+function mrLoop() {
+  cancelAnimationFrame(MR.raf);
+  const step = () => {
+    if (!MR.on || !MR.playing) return;
+    mrTick();
+    MR.raf = requestAnimationFrame(step);
+  };
+  MR.raf = requestAnimationFrame(step);
+}
+function mrProg() {
+  const bar = $('#mr-prog');
+  const seg = MR.segs[MR.i];
+  const el = MR.el;
+  if (!bar || !seg || !el) return;
+  const t = el.currentTime * 1000;
+  const t1 = seg.t1 != null ? seg.t1 : el.duration * 1000;
+  const f = t1 > seg.t0 ? (t - seg.t0) / (t1 - seg.t0) : 0;
+  bar.style.width = `${Math.max(0, Math.min(1, f || 0)) * 100}%`;
+}
+
+function mrGapMs(seg) {
+  const g = +state.settings.mrGap;
+  if (!g) return 0;
+  if (g > 0) return g * 1000;
+  // Sepanjang ayat: jeda selama ayat itu dibaca (untuk menirukan).
+  const len = (seg.t1 != null ? seg.t1 : MR.el.duration * 1000) - seg.t0;
+  return Math.max(1500, Math.min(90000, (len || 0) / state.settings.mrRate));
+}
+
+// Satu potongan (ayat) selesai: ulang ayat, ulang rentang, jeda, lalu ayat/surah berikutnya.
+function mrSegDone() {
+  const seg = MR.segs[MR.i];
+  if (!seg) return;
+  let next = MR.i + 1;
+  let jump = false;
+  if (seg.a >= 1) {
+    if (MR.repN + 1 < state.settings.mrRep) {
+      MR.repN++;
+      next = MR.i;
+      jump = true;
+    } else {
+      MR.repN = 0;
+      const r = MR.range;
+      if (r && seg.a >= r.a2) {
+        r.n++;
+        if (r.times && r.n >= r.times) { mrEnd(`Pengulangan ayat ${r.a1 === r.a2 ? r.a1 : `${r.a1}–${r.a2}`} selesai`); return; }
+        next = Math.max(0, MR.segs.findIndex((x) => x.a === r.a1));
+        jump = true;
+      }
+    }
+  }
+  const gap = seg.a >= 1 ? mrGapMs(seg) : 0;
+  if (next >= MR.segs.length) {
+    if (MR.s >= 114) { mrEnd("Murottal selesai — akhir Al-Qur'an"); return; }
+    const s = MR.s + 1;
+    const go = () => mrStart(s, 1, { inner: MR.inner, quiet: true });
+    if (gap) mrWait(gap, go); else go();
+    return;
+  }
+  // Berkas per surah tanpa jeda/ulang: audio dibiarkan mengalir, hanya penanda ayat yang pindah.
+  if (!jump && !gap && seg.t1 != null && MR.segs[next].src === seg.src) {
+    MR.i = next;
+    MR.done = -1;
+    mrShow();
+    return;
+  }
+  if (gap) mrWait(gap, () => mrLoadSeg(next)); else mrLoadSeg(next);
+}
+function mrWait(ms, fn) {
+  MR.waiting = true;
+  MR.pending = fn;
+  MR.el.pause();
+  mrShow();
+  clearTimeout(MR.gapTimer);
+  MR.gapTimer = setTimeout(() => {
+    if (MR.pending !== fn) return;
+    MR.pending = null;
+    MR.waiting = false;
+    fn();
+  }, ms);
+}
+function mrEnd(msg) {
+  clearTimeout(MR.gapTimer);
+  Object.assign(MR, { pending: null, waiting: false, playing: false, ended: true, loading: false });
+  if (MR.el) MR.el.pause();
+  mrShow();
+  if (msg) toast(msg, 3000);
+}
+function mrFail() {
+  if (MR.el) MR.el.dataset.u = ''; // diputar lagi: berkas dimuat ulang
+  mrEnd(null);
+  if (Date.now() - MR.failAt < 2000) return;
+  MR.failAt = Date.now();
+  toast(navigator.onLine
+    ? 'Audio belum bisa diputar. Periksa koneksi internet lalu coba lagi.'
+    : 'Sedang offline. Simpan audio surah ini (di pengaturan murottal) saat online agar bisa diputar tanpa internet.', 4500);
+}
+
+function mrToggle(force) {
+  if (!MR.on) return;
+  const play = force === undefined ? !MR.playing : force;
+  const el = MR.el;
+  if (!play) {
+    if (MR.waiting) { clearTimeout(MR.gapTimer); MR.waiting = false; } // MR.pending tetap: dilanjutkan saat diputar
+    MR.playing = false;
+    if (el) el.pause();
+    mrShow();
+    return;
+  }
+  if (!MR.segs.length) { if (MR.start) mrStart(...MR.start); return; }
+  if (MR.pending) { const f = MR.pending; MR.pending = null; f(); return; }
+  if (MR.ended) {
+    if (MR.range) { MR.range.n = 0; mrLoadSeg(Math.max(0, MR.segs.findIndex((x) => x.a === MR.range.a1))); return; }
+    mrLoadSeg(MR.i);
+    return;
+  }
+  MR.playing = true;
+  mrShow();
+  el.play().catch(() => { MR.playing = false; mrShow(); });
+}
+function mrGoAyah(a) {
+  const i = MR.segs.findIndex((x) => x.a === a);
+  if (i < 0) return;
+  MR.repN = 0;
+  mrLoadSeg(i);
+}
+// Ayat sebelumnya / berikutnya (pindah surah bila perlu). Tanpa data waktu: surah sebelumnya / berikutnya.
+function mrStep(d) {
+  if (!MR.on) return;
+  const seg = MR.segs[MR.i];
+  const opt = { inner: MR.inner };
+  if (!seg || seg.a === -1) {
+    const s = MR.s + d;
+    if (s >= 1 && s <= 114) mrStart(s, 1, opt);
+    return;
+  }
+  if (d < 0) {
+    if (seg.a > 1) mrGoAyah(seg.a - 1);
+    else if (MR.s > 1) mrStart(MR.s - 1, SURAH_AYAT[MR.s - 2], opt);
+  } else if (seg.a < SURAH_AYAT[MR.s - 1]) mrGoAyah(seg.a + 1);
+  else if (MR.s < 114) mrStart(MR.s + 1, 1, opt);
+}
+function mrClose() {
+  MR.token++;
+  clearTimeout(MR.gapTimer);
+  cancelAnimationFrame(MR.raf);
+  [MR.el, MR.pre].forEach((el) => {
+    if (!el) return;
+    el.pause();
+    el.removeAttribute('src');
+    el.dataset.u = '';
+    try { el.load(); } catch (e) { /* abaikan */ }
+  });
+  Object.assign(MR, { on: false, playing: false, loading: false, waiting: false, ended: false, pending: null, range: null, segs: [], s: 0, shownK: '', metaT: '' });
+  mrFreeBlobs();
+  mrMark();
+  const bar = $('#mr-bar');
+  if (bar) bar.hidden = true;
+  document.body.classList.remove('mr-on');
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+  if (pageCur) fitPage();
+}
+// Riwayat tampilan diganti saat murottal aktif: lanjut di ayat yang sama dengan qari riwayat itu.
+function mrRiwChanged() {
+  if (!MR.on || mrInner() === MR.inner) return;
+  const seg = MR.segs[MR.i];
+  mrStart(MR.s, seg && seg.a > 0 ? seg.a : 1, { inner: mrInner(), hold: !MR.playing });
+}
+
+function mrBar() {
+  let bar = $('#mr-bar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'mr-bar';
+  bar.className = 'mr-bar';
+  bar.setAttribute('role', 'region');
+  bar.setAttribute('aria-label', 'Pemutar murottal');
+  bar.innerHTML = `
+    <div class="mr-prog" aria-hidden="true"><div id="mr-prog"></div></div>
+    <button type="button" class="icon-btn" data-act="mr-prev" id="mr-prev">${icon('skip-prev')}</button>
+    <button type="button" class="icon-btn mr-play" data-act="mr-toggle" id="mr-play"></button>
+    <button type="button" class="icon-btn" data-act="mr-next" id="mr-next">${icon('skip-next')}</button>
+    <button type="button" class="mr-info" data-act="mr-panel" title="Qari, kecepatan, ulang ayat, simpan offline"><b id="mr-t"></b><small id="mr-s"></small></button>
+    <button type="button" class="icon-btn" data-act="mr-panel" id="mr-set" aria-label="Pengaturan murottal: qari, kecepatan, ulang ayat, simpan offline" title="Qari, kecepatan, ulang ayat, simpan offline">${icon('settings')}</button>
+    <button type="button" class="icon-btn" data-act="mr-close" aria-label="Tutup pemutar murottal" title="Tutup pemutar">${icon('close')}</button>`;
+  document.body.appendChild(bar);
+  return bar;
+}
+function mrShow() {
+  if (!MR.on) return;
+  const bar = mrBar();
+  bar.hidden = false;
+  if (!document.body.classList.contains('mr-on')) {
+    document.body.classList.add('mr-on');
+    if (pageCur) fitPage();
+  }
+  const seg = MR.segs[MR.i];
+  const q = MR.q;
+  const nm = mrLatin(MR.s);
+  let t = nm;
+  if (!seg) t = `Memuat ${nm}…`;
+  else if (seg.a > 0) t = `${nm} · Ayat ${seg.a}`;
+  else if (seg.a === 0) t = `${nm} · ${q.kind === 'ayat' ? 'Basmalah' : 'Pembuka'}`;
+  else t = `${nm} · seluruh surah`;
+  const bits = [q ? q.name : '', RIWAYAH_SHORT[MR.inner] || ''];
+  if (state.settings.mrRate !== 1) bits.push(mrX(state.settings.mrRate));
+  if (state.settings.mrRep > 1 && mrTimed(q)) bits.push(`ulang ${state.settings.mrRep}×`);
+  if (MR.range) {
+    const r = MR.range;
+    bits.push(`ulang ayat ${r.a1 === r.a2 ? r.a1 : `${r.a1}–${r.a2}`}${r.times ? ` (${Math.min(r.n + 1, r.times)}/${r.times})` : ' terus'}`);
+  }
+  if (MR.waiting) bits.unshift('Jeda…');
+  $('#mr-t', bar).textContent = t;
+  $('#mr-s', bar).textContent = bits.filter(Boolean).join(' · ');
+  const pl = $('#mr-play', bar);
+  const playing = MR.playing;
+  if (pl.dataset.st !== String(playing)) {
+    pl.dataset.st = String(playing);
+    pl.innerHTML = icon(playing ? 'pause' : 'play');
+  }
+  pl.setAttribute('aria-label', playing ? 'Jeda' : 'Putar');
+  pl.title = playing ? 'Jeda' : 'Putar';
+  const unit = seg && seg.a === -1 ? 'Surah' : 'Ayat';
+  $('#mr-prev', bar).setAttribute('aria-label', `${unit} sebelumnya`);
+  $('#mr-prev', bar).title = `${unit} sebelumnya`;
+  $('#mr-next', bar).setAttribute('aria-label', `${unit} berikutnya`);
+  $('#mr-next', bar).title = `${unit} berikutnya`;
+  bar.classList.toggle('busy', MR.loading && MR.playing);
+  $('#mr-set', bar).classList.toggle('on', state.settings.mrRep > 1 || !!MR.range || +state.settings.mrGap !== 0);
+  // Ayat yang sedang dibaca: disorot, dan halaman/daftar ayat mengikutinya.
+  const k = seg ? `${MR.s}:${seg.a}` : '';
+  if (k !== MR.shownK) {
+    MR.shownK = k;
+    mrMark();
+    if (seg) mrFollow(seg);
+  }
+  if ('mediaSession' in navigator) {
+    try {
+      if (MR.metaT !== t && window.MediaMetadata) {
+        MR.metaT = t;
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: t, artist: `${q.name} · riwayat ${RIWAYAH_SHORT[MR.inner]}`, album: "Al-Qur'anku",
+          artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }],
+        });
+      }
+      navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+    } catch (e) { /* abaikan */ }
+  }
+}
+function mrMark() {
+  $$('.mr-cur').forEach((x) => x.classList.remove('mr-cur'));
+  if (!MR.on || !state.settings.mrFollow) return;
+  const seg = MR.segs[MR.i];
+  if (!seg || seg.a < 1) return;
+  if (current) {
+    const el = current.n === MR.s ? $('#a' + seg.a) : null;
+    if (el) el.classList.add('mr-cur');
+  } else if (pageCur && !pageCur.hafal) $$(`.frame .pw[data-k="${MR.s}:${seg.a}"]`).forEach((x) => x.classList.add('mr-cur'));
+}
+// Ikut pindah ke halaman/ayat yang dibaca (kecuali pengguna baru saja pindah halaman sendiri, atau sedang
+// membuka menu/lembar).
+function mrFollow(seg) {
+  if (!state.settings.mrFollow || $('dialog[open]') || navOpen || bedaOpen || amFor || markMode || readPick || quiz) return;
+  if (Date.now() - MR.userNavAt < 15000) return;
+  const a = Math.max(1, seg.a);
+  // (pageCur bisa tersisa dari halaman mushaf sebelumnya; tampilan per ayat ditandai oleh current.)
+  if (current) {
+    if (current.n !== MR.s) {
+      MR.followNav = true;
+      location.hash = `#/surah/${MR.s}`;
+      return;
+    }
+    const el = seg.a >= 1 ? $('#a' + seg.a) : null;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 70 || r.bottom > window.innerHeight - 90) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    return;
+  }
+  if (pageCur && !pageCur.hafal && $('.mpage')) {
+    const L = layoutMem[pageCur.inner];
+    const p = L && L.where.get(`${MR.s}:${a}`);
+    if (p && !pageCur.ps.includes(p)) {
+      MR.followNav = true;
+      location.hash = `#/hal/${p}`;
+    }
+  }
+}
+
+/* Panel murottal: qari, kecepatan, sorot & ikut halaman, ulang (menghafal), simpan offline. */
+function mrCtxSurah() {
+  if (MR.prefill) return MR.prefill.s;
+  if (MR.on) return MR.s;
+  if (current) return current.n;
+  if (pageCur && !pageCur.hafal) return pageCur.first[0];
+  return 1;
+}
+function mrPanel() {
+  let dlg = $('#mr-dlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'mr-dlg';
+    dlg.setAttribute('aria-label', 'Murottal');
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', () => { MR.prefill = null; });
+    dlg.addEventListener('change', mrPanelChange);
+    // Nomor ayat rentang yang sedang diketik tetap ada saat panel digambar ulang.
+    dlg.addEventListener('input', (e) => {
+      if (e.target.id !== 'mr-a1' && e.target.id !== 'mr-a2') return;
+      MR.prefill = { s: mrCtxSurah(), a1: parseInt($('#mr-a1').value, 10) || 1, a2: parseInt($('#mr-a2').value, 10) || 1 };
+    });
+  }
+  if (!mrNames) getJSON('/surat').then((l) => { mrNames = l; mrPanelRender(); mrShow(); }).catch(() => {});
+  mrPanelRender();
+  if (!dlg.open) dlg.showModal();
+}
+function mrPanelRender() {
+  const dlg = $('#mr-dlg');
+  if (!dlg) return;
+  const st = state.settings;
+  const s = mrCtxSurah();
+  const n = SURAH_AYAT[s - 1];
+  const inner = MR.on && !MR.prefill ? MR.inner : mrInner();
+  const qid = mrQid(inner);
+  const q = QARI[qid];
+  const timed = mrTimed(q);
+  const seg = MR.on && MR.s === s ? MR.segs[MR.i] : null;
+  const r = MR.range && MR.s === s ? MR.range : null;
+  const pf = MR.prefill;
+  const lr = state.lastRead;
+  const curA = seg && seg.a > 0 ? seg.a
+    : current ? (lr && lr.surah === s ? lr.ayat : 1)
+      : pageCur && pageCur.first[0] === s ? pageCur.first[1] : 1;
+  const a1 = r ? r.a1 : pf ? pf.a1 : curA;
+  const a2 = r ? r.a2 : pf ? pf.a2 : Math.min(n, a1 + 4);
+  const seg2 = (vals, cur, act, fmt, off = false) => `<div class="seg mr-seg" role="group">${vals.map((v) => `
+      <button type="button" class="${v === cur ? 'active' : ''}" aria-pressed="${v === cur}" data-act="${act}" data-v="${v}"${off ? ' disabled' : ''}>${fmt(v)}</button>`).join('')}</div>`;
+  const qopt = (riw, cur) => Object.entries(QARI).filter(([, x]) => x.riw === riw)
+    .map(([k, x]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(x.name)}${mrTimed(x) ? '' : ' — tanpa sorot ayat'}</option>`).join('');
+  const idx = mrIdx();
+  const saved = idx[mrKey(qid, s)];
+  const all = Object.entries(idx);
+  const total = all.reduce((t, [, v]) => t + (v.b || 0), 0);
+  const dlHere = MR.dl && MR.dl.qid === qid && MR.dl.s === s;
+  dlg.innerHTML = `
+    <div class="sheet mr-sheet">
+      <div class="sheet-head">
+        <h2>${icon('headphones')} Murottal</h2>
+        <button type="button" class="icon-btn" data-act="mr-pclose" aria-label="Tutup">${icon('close')}</button>
+      </div>
+      <label class="field"><span>Qari riwayat Hafs</span><select name="mrHafs">${qopt('hafs', st.mrHafs)}</select></label>
+      <label class="field"><span>Qari riwayat Syu'bah</span><select name="mrSyubah">${qopt('syubah', st.mrSyubah)}</select></label>
+      <p class="hint">Yang diputar mengikuti riwayat yang sedang tampil (sekarang ${RIW_NAME[inner]}: ${esc(q.name)}).</p>
+      <div class="field"><span>Kecepatan</span>${seg2(MR_RATES, st.mrRate, 'mr-rate', mrX)}</div>
+      <label class="switch"><input type="checkbox" name="mrFollow"${st.mrFollow ? ' checked' : ''}><span>Sorot ayat yang dibaca &amp; ikut pindah halaman</span></label>
+
+      <h3>Ulang (menghafal)</h3>
+      ${timed ? '' : `<p class="hint">${esc(q.name)} belum punya data waktu per ayat, jadi ayat tidak bisa diulang satu per satu. Untuk menghafal riwayat Syu'bah, pilih Ali al-Hudhaifi.</p>`}
+      <div class="field"><span>Ulang tiap ayat</span>${seg2(MR_REPS, st.mrRep, 'mr-rep', (v) => (v === 1 ? 'Tidak' : `${v}×`), !timed)}</div>
+      <div class="field"><span>Jeda sesudah tiap ayat (untuk menirukan)</span>${seg2(MR_GAPS, +st.mrGap, 'mr-gap', (v) => MR_GAP_LBL[v], !timed)}</div>
+      <div class="field"><span>Ulang rentang ayat · ${esc(mrLatin(s))}</span>
+        <div class="mr-range">Ayat <input type="number" id="mr-a1" min="1" max="${n}" value="${a1}" inputmode="numeric" aria-label="Dari ayat"${timed ? '' : ' disabled'}>
+          sampai <input type="number" id="mr-a2" min="1" max="${n}" value="${a2}" inputmode="numeric" aria-label="Sampai ayat"${timed ? '' : ' disabled'}></div>
+        ${seg2(MR_RTIMES, r ? r.times : MR.rtimes, 'mr-rtimes', (v) => (v ? `${v}×` : 'Terus-menerus'), !timed)}
+        <div class="row-btns">
+          <button type="button" class="btn primary" data-act="mr-range-go"${timed ? '' : ' disabled'}>${icon('repeat')} ${r ? 'Mulai ulang dari awal rentang' : 'Putar &amp; ulang rentang ini'}</button>
+          ${r ? '<button type="button" class="btn" data-act="mr-range-off">Hentikan pengulangan</button>' : ''}
+        </div>
+      </div>
+
+      <h3>Simpan offline</h3>
+      <p class="hint" id="mr-dl-st">${saved
+        ? `Audio ${esc(mrLatin(s))} (${esc(q.name)}) sudah tersimpan di perangkat · ${mrMB(saved.b)} MB ✓`
+        : `Simpan audio ${esc(mrLatin(s))} (${esc(q.name)}) agar bisa diputar tanpa internet.`}</p>
+      <div class="progress" id="mr-dl-bar"${dlHere ? '' : ' hidden'}><div></div></div>
+      <div class="row-btns">${saved
+        ? `<button type="button" class="btn" data-act="mr-del" data-k="${esc(mrKey(qid, s))}">${icon('trash')} Hapus audio surah ini</button>`
+        : `<button type="button" class="btn" data-act="mr-dl" data-q="${esc(qid)}" data-s="${s}"${MR.dl ? ' disabled' : ''}>${icon('download')} Simpan audio surah ini</button>`}</div>
+      ${all.length ? `<details class="info mr-saved"><summary>Audio tersimpan: ${all.length} surah · ${mrMB(total)} MB</summary>
+        ${all.map(([k, v]) => {
+          const [qq, ss] = k.split('|');
+          const x = QARI[qq];
+          return `<div class="mr-sv"><span>${esc(mrLatin(+ss))} · ${esc(x ? x.name : qq)} (${x ? RIWAYAH_SHORT[x.riw] : ''}) · ${mrMB(v.b || 0)} MB</span>
+            <button type="button" class="icon-btn" data-act="mr-del" data-k="${esc(k)}" aria-label="Hapus audio ${esc(mrLatin(+ss))}">${icon('trash')}</button></div>`;
+        }).join('')}
+        <button type="button" class="btn ghost" data-act="mr-del-all">Hapus semua audio tersimpan</button></details>` : ''}
+      <p class="source">Audio Hafs per ayat: <a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a>.
+        Audio Syu'bah &amp; data waktu ayatnya: <a href="https://mp3quran.net" target="_blank" rel="noopener">mp3quran.net</a>.</p>
+    </div>`;
+}
+function mrPanelChange(e) {
+  const t = e.target;
+  const st = state.settings;
+  if (t.name === 'mrHafs' || t.name === 'mrSyubah') {
+    if (!QARI[t.value]) return;
+    st[t.name] = t.value;
+    saveState();
+    if (MR.on && QARI[t.value].riw === MR.inner) {
+      const seg = MR.segs[MR.i];
+      if (!mrTimed(QARI[t.value])) MR.range = null;
+      mrStart(MR.s, seg && seg.a > 0 ? seg.a : 1, { inner: MR.inner, keepRange: true, hold: !MR.playing });
+    }
+    mrPanelRender();
+  } else if (t.name === 'mrFollow') {
+    st.mrFollow = t.checked;
+    saveState();
+    MR.shownK = '';
+    mrMark();
+    if (MR.on) mrShow();
+  }
+}
+function mrRangeGo() {
+  const s = mrCtxSurah();
+  const n = SURAH_AYAT[s - 1];
+  let a1 = parseInt(($('#mr-a1') || {}).value, 10);
+  let a2 = parseInt(($('#mr-a2') || {}).value, 10);
+  if (!(a1 >= 1 && a1 <= n) || !(a2 >= 1 && a2 <= n)) { toast(`Isi nomor ayat 1–${n}`); return; }
+  if (a2 < a1) [a1, a2] = [a2, a1];
+  const inner = MR.on && !MR.prefill ? MR.inner : mrInner();
+  MR.range = { a1, a2, times: MR.rtimes, n: 0 };
+  MR.prefill = null;
+  const dlg = $('#mr-dlg');
+  if (dlg && dlg.open) dlg.close();
+  if (MR.on && MR.s === s && MR.inner === inner && MR.segs.length) { mrGoAyah(a1); mrShow(); } else mrStart(s, a1, { inner, keepRange: true });
+}
+
+// Simpan audio satu surah (qari qid) ke perangkat.
+async function mrDownload(qid, s) {
+  const q = QARI[qid];
+  if (MR.dl || !q || !('caches' in window)) return;
+  const n = SURAH_AYAT[s - 1];
+  const urls = q.kind === 'ayat'
+    ? [...(s !== 1 && s !== 9 ? [mrAyahURL(q, 1, 1)] : []), ...Array.from({ length: n }, (_, i) => mrAyahURL(q, s, i + 1))]
+    : [mrSurahURL(q, s)];
+  MR.dl = { qid, s };
+  mrPanelRender();
+  const prog = (f, txt) => {
+    if (!MR.dl || MR.dl.qid !== qid || MR.dl.s !== s) return;
+    const b = $('#mr-dl-bar');
+    if (b) { b.hidden = false; b.firstElementChild.style.width = `${Math.round(f * 100)}%`; }
+    const el = $('#mr-dl-st');
+    if (el) el.textContent = txt;
+  };
+  try {
+    const c = await caches.open(MR_CACHE);
+    if (q.read) { try { await mrTiming(q, s); } catch (e) { /* diputar tanpa sorot ayat */ } }
+    let bytes = 0;
+    if (q.kind === 'ayat') {
+      const queue = [...urls];
+      let done = 0;
+      const worker = async () => {
+        while (queue.length) {
+          const u = queue.shift();
+          const hit = await c.match(u);
+          let b;
+          if (hit) b = await hit.blob();
+          else {
+            const res = await fetch(u);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            b = await res.blob();
+            await c.put(u, new Response(b, { headers: { 'Content-Type': 'audio/mpeg' } }));
+          }
+          bytes += b.size;
+          done++;
+          prog(done / urls.length, `Menyimpan… ${done}/${urls.length} berkas (${mrMB(bytes)} MB)`);
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+    } else {
+      const res = await fetch(urls[0]);
+      if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+      const total = +res.headers.get('content-length') || 0;
+      const rd = res.body.getReader();
+      const parts = [];
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        parts.push(value);
+        bytes += value.length;
+        prog(total ? bytes / total : 0, `Menyimpan… ${mrMB(bytes)}${total ? ` / ${mrMB(total)}` : ''} MB`);
+      }
+      const b = new Blob(parts, { type: 'audio/mpeg' });
+      await c.put(urls[0], new Response(b, { headers: { 'Content-Type': 'audio/mpeg' } }));
+      bytes = b.size;
+    }
+    const idx = mrIdx();
+    idx[mrKey(qid, s)] = { b: bytes, t: Date.now() };
+    mrIdxSave(idx);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    if (MR.on && MR.qid === qid && MR.s === s) MR.offline = true;
+    toast(`Audio ${mrLatin(s)} (${q.name}) tersimpan untuk offline`);
+  } catch (e) {
+    toast(e && e.name === 'QuotaExceededError'
+      ? 'Ruang penyimpanan perangkat tidak cukup.'
+      : 'Gagal menyimpan audio. Periksa koneksi internet lalu coba lagi.', 4000);
+  }
+  MR.dl = null;
+  mrPanelRender();
+}
+async function mrDelete(key) {
+  const [qid, ss] = String(key).split('|');
+  const s = +ss;
+  const q = QARI[qid];
+  const idx = mrIdx();
+  delete idx[key];
+  mrIdxSave(idx);
+  if (q && s && 'caches' in window) {
+    const c = await caches.open(MR_CACHE);
+    // Basmalah (= Al-Fatihah ayat 1) dipakai bersama semua surah qari ini: dihapus bila tak ada lagi yang tersimpan.
+    const shared = Object.keys(idx).some((k) => k.startsWith(qid + '|'));
+    const bsm = mrAyahURL(q, 1, 1);
+    const urls = q.kind === 'ayat'
+      ? [...Array.from({ length: SURAH_AYAT[s - 1] }, (_, i) => mrAyahURL(q, s, i + 1)), bsm].filter((u) => !(shared && u === bsm))
+      : [mrSurahURL(q, s)];
+    await Promise.all(urls.map((u) => c.delete(u)));
+  }
+  if (MR.qid === qid && MR.s === s) MR.offline = false;
+  toast('Audio dihapus dari perangkat');
+  mrPanelRender();
+}
+async function mrDeleteAll() {
+  if (!window.confirm('Hapus semua audio murottal yang tersimpan di perangkat ini?')) return;
+  mrIdxSave({});
+  try { await caches.delete(MR_CACHE); } catch (e) { /* abaikan */ }
+  MR.offline = false;
+  toast('Semua audio tersimpan dihapus');
+  mrPanelRender();
+}
+// Tombol headphone di bilah alat: mulai dari ayat pertama halaman (atau ayat yang sedang dibaca di tampilan
+// per ayat); bila murottal sudah aktif, buka panelnya.
+function mrOpen() {
+  if (MR.on) { mrPanel(); return; }
+  if (current) {
+    const lr = state.lastRead;
+    mrStart(current.n, lr && lr.surah === current.n ? lr.ayat : 1);
+  } else if (pageCur && !pageCur.hafal) mrStart(pageCur.first[0], pageCur.first[1]);
+}
+
 /* ---------------- Aksi (delegasi klik) ---------------- */
 document.addEventListener('click', (e) => {
   // Deret halaman/ayat terbuka: ketuk di luarnya hanya menutup deret.
@@ -2994,6 +3782,7 @@ document.addEventListener('click', (e) => {
       const lr = state.lastRead;
       const hash = current && lr && lr.surah === current.n && lr.ayat > 1 ? `#/surah/${current.n}/${lr.ayat}` : null;
       if (hash && location.hash !== hash) location.hash = hash; else route();
+      mrRiwChanged();
       break;
     }
     case 'mark': {
@@ -3112,6 +3901,36 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'download-all': downloadAll(btn); break;
+    // Murottal
+    case 'mr-open': mrOpen(); break;
+    case 'mr-here': if (current && no) mrStart(current.n, no); break;
+    case 'am-play': if (amFor) { const m = amFor; closeWordSheet(); mrStart(m.s, m.a); } break;
+    case 'am-rep': if (amFor) { const m = amFor; closeWordSheet(); MR.prefill = { s: m.s, a1: m.a, a2: m.a }; mrPanel(); } break;
+    case 'mr-toggle': mrToggle(); break;
+    case 'mr-prev': mrStep(-1); break;
+    case 'mr-next': mrStep(1); break;
+    case 'mr-close': mrClose(); break;
+    case 'mr-panel': { const sd = $('#settings'); if (sd && sd.open) sd.close(); mrPanel(); break; }
+    case 'mr-pclose': { const d = $('#mr-dlg'); if (d) d.close(); break; }
+    case 'mr-rate': case 'mr-rep': case 'mr-gap': case 'mr-rtimes': {
+      const v = act === 'mr-rate' ? parseFloat(btn.dataset.v) : parseInt(btn.dataset.v, 10);
+      const ok = { 'mr-rate': MR_RATES, 'mr-rep': MR_REPS, 'mr-gap': MR_GAPS, 'mr-rtimes': MR_RTIMES }[act];
+      if (!ok.includes(v)) break;
+      $$('button', btn.parentElement).forEach((b) => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn); });
+      if (act === 'mr-rate') {
+        state.settings.mrRate = v;
+        [MR.el, MR.pre].forEach((el) => { if (el) { el.defaultPlaybackRate = v; el.playbackRate = v; } });
+      } else if (act === 'mr-rep') { state.settings.mrRep = v; MR.repN = 0; } else if (act === 'mr-gap') state.settings.mrGap = v;
+      else { MR.rtimes = v; if (MR.range) MR.range.times = v; }
+      saveState();
+      mrShow();
+      break;
+    }
+    case 'mr-range-go': mrRangeGo(); break;
+    case 'mr-range-off': MR.range = null; mrPanelRender(); mrShow(); break;
+    case 'mr-dl': mrDownload(btn.dataset.q, +btn.dataset.s); break;
+    case 'mr-del': mrDelete(btn.dataset.k); break;
+    case 'mr-del-all': mrDeleteAll(); break;
     case 'export': exportBackup(); break;
     default: break;
   }

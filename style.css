@@ -1005,6 +1005,70 @@ body.quiz-on { padding-bottom: 210px; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* ---------- Murottal ---------- */
+/* Bilah pemutar di bawah layar (halaman mushaf memendek sendiri lewat padding body, lihat fitPage). */
+.mr-bar {
+  position: fixed; z-index: 20; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom));
+  max-width: 640px; margin: 0 auto; display: flex; align-items: center; gap: 2px;
+  padding: 9px 6px 6px; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
+}
+.mr-bar[hidden] { display: none; }
+.mr-prog { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent-soft); }
+.mr-prog > div { height: 100%; width: 0; background: var(--accent); }
+.mr-bar.busy .mr-prog > div { width: 100% !important; opacity: .35; animation: mr-busy 1s ease-in-out infinite alternate; }
+@keyframes mr-busy { from { opacity: .15; } to { opacity: .55; } }
+.mr-bar .icon-btn { width: 38px; height: 38px; }
+.mr-bar .mr-play { width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: #fff; }
+.mr-bar .mr-play:hover { background: var(--accent); filter: brightness(1.1); }
+:root[data-theme="dark"] .mr-bar .mr-play { color: #0e1411; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .mr-bar .mr-play { color: #0e1411; } }
+.mr-info {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  padding: 0 6px; border: 0; background: none; color: var(--text); cursor: pointer; text-align: left;
+}
+.mr-info b, .mr-info small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-info b { font-size: 13.5px; }
+.mr-info small { font-size: 11.5px; color: var(--muted); }
+body.mr-on { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+body.mr-on .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
+/* Bersama bilah mode tandai: pemutar di atasnya. */
+body.mr-on.has-bar .mr-bar { bottom: calc(80px + env(safe-area-inset-bottom)); }
+body.mr-on.has-bar { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+body.mr-on.has-bar .toast { bottom: calc(160px + env(safe-area-inset-bottom)); }
+@media (max-width: 380px) { .mr-bar .icon-btn { width: 34px; } .mr-bar .mr-play { width: 40px; height: 40px; } }
+/* Ayat yang sedang dibaca: latar emas lembut (warna huruf, tajwid & tanda beda riwayat tidak berubah). */
+.frame .pw.mr-cur {
+  background: color-mix(in srgb, var(--gold) 20%, transparent);
+  box-shadow: 0 0 0 .07em color-mix(in srgb, var(--gold) 20%, transparent);
+}
+.ayat.mr-cur { background: var(--play-bg); border-color: var(--gold); }
+/* Panel murottal */
+dialog#mr-dlg {
+  border: 0; padding: 0;
+  width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px);
+  border-radius: 20px; background: var(--surface); color: var(--text);
+  box-shadow: var(--shadow); overflow: auto;
+}
+dialog#mr-dlg::backdrop { background: rgba(0, 0, 0, .45); }
+@media (max-width: 600px) {
+  dialog#mr-dlg { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 88%; border-radius: 20px 20px 0 0; }
+}
+.mr-sheet .sheet-head h2 { display: flex; align-items: center; gap: 8px; }
+.mr-seg { display: flex; flex-wrap: wrap; margin: 0; }
+.seg button:disabled { opacity: .45; cursor: default; }
+.mr-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 400; }
+.mr-range input {
+  width: 78px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+}
+.mr-range input:disabled { opacity: .5; }
+.mr-sheet .row-btns { margin-top: 4px; }
+.mr-saved { margin-top: 12px; }
+.mr-saved summary { text-align: left; }
+.mr-sv { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.mr-sv span { flex: 1; }
+.mr-sv .icon-btn { width: 34px; height: 34px; color: var(--muted); }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   /* Tanpa gerak: cahaya tanda tetap menyala diam supaya kata bertanda tetap menonjol. */

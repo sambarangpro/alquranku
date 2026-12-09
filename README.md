@@ -178,6 +178,25 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   bila kata waqaf muncul lebih dari sekali. Letak kata dicari dengan mencocokkan huruf dasar ke teks yang
   tampil (Hafs equran.id, Hafs KFGQPC, atau Syu'bah), dengan cadangan tanpa alif untuk beda ejaan.
   Ibtida' = kemunculan terdekat di atau sebelum kata waqaf.
+- **Murottal**: tombol headphone di bilah alat (mulai dari ayat pertama halaman / ayat terakhir dibaca),
+  tombol putar di tiap ayat (tampilan per ayat), atau tahan ayat di halaman mushaf → "Putar murottal dari
+  ayat ini". Bilah pemutar di bawah layar (sebelumnya/putar/berikutnya, panel, tutup); kontrol juga muncul
+  di layar kunci HP (Media Session). Qari mengikuti riwayat yang sedang tampil, dan saat saklar riwayat
+  diganti bacaan pindah ke riwayat itu di ayat yang sama.
+  - **Hafs** (per ayat): Ali al-Hudhaifi (bawaan), Mishary al-Afasy, Mahmoud Khalil al-Husary, Muhammad
+    Siddiq al-Minshawi. Basmalah diputar sebelum ayat 1 (kecuali Al-Fatihah dan At-Taubah).
+  - **Syu'bah** (per surah): Ali al-Hudhaifi (bawaan, dengan data waktu per ayat), Ahmad Deeban, dan Saber
+    Abdulhakam (mujawwad). Dua qari terakhir belum punya data waktu, jadi diputar seluruh surah tanpa sorot
+    dan tanpa ulang ayat.
+  - **Sorot ayat & ikut halaman**: ayat yang dibaca berlatar emas lembut (warna huruf, tajwid, dan tanda
+    beda riwayat tetap); halaman/gulir ikut pindah, kecuali 15 detik setelah pengguna pindah halaman sendiri.
+  - **Menghafal**: ulang tiap ayat (1/2/3/5/10×), jeda sesudah tiap ayat (tanpa, 2 detik, 5 detik, atau
+    sepanjang ayat itu untuk menirukan), dan ulang rentang ayat (1/3/5× atau terus-menerus). Dari menu ayat
+    "Ulang ayat ini (menghafal)" panel langsung terisi ayat itu.
+  - **Kecepatan** 0,75× / 1× / 1,25× / 1,5×.
+  - **Simpan offline per surah** (panel murottal): disimpan di cache `alquranku-audio`, daftar di
+    `localStorage['alquranku:audio']`; bisa dihapus per surah atau semua. Surah yang tersimpan diputar dari
+    perangkat tanpa internet.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
 - Simpan semua surah ke perangkat untuk dibaca offline
 - Ekspor/impor cadangan penanda, catatan ayat, dan tanda waqaf/ibtida' (JSON)
@@ -217,6 +236,12 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   aturan yang sama dari teks Shouba v0.8; 198 kata yang hasilnya berbeda dengan Hafs dikumpulkan untuk dicek
   guru (berkas lokal, tidak diunggah).
 - **Tanda perbedaan Hafs** (`beda-hafs.json`): kebalikan `beda-syubah.json`, untuk mode Syu'bah + Hafs.
+- **Audio murottal**: Hafs dari [everyayah.com](https://everyayah.com) (satu berkas per ayat, 128 kbps), Syu'bah
+  dari [mp3quran.net](https://mp3quran.net) (satu berkas per surah). Batas ayat Syu'bah Ali al-Hudhaifi dari API
+  `ayat_timing` mp3quran (read 305), dicocokkan dengan jeda bacaan di audionya (surah 18, 36, 67) dan lengkap
+  untuk 114 surah. Data waktu Hafs dari mp3quran tidak dipakai karena tidak tepat (ada yang tanpa ayat terakhir,
+  label Al-Fatihah bergeser, At-Taubah Al-Minshawi meleset ±8 detik mulai ayat 92); karena itu Hafs memakai
+  berkas per ayat.
 - **Juz & hizb** (`JUZ_START`, `HIZB_START` di `app.js`): 30 juz, 60 hizb (1 juz = 2 hizb). Awal hizb dari
   metadata [Tanzil](https://tanzil.net/docs/quran_metadata) (CC BY 3.0), lalu dicocokkan dengan tanda ۞
   (awal rub'/seperempat hizb) di teks resmi KFGQPC Hafs & Syu'bah: 199 tanda ۞ cocok dengan daftar rub'
@@ -256,6 +281,5 @@ Copyright © 2026 Sambarang Production — untuk aplikasi ini (kode dan tampilan
 Teks Al-Qur'an, teks Latin, terjemahan, dan font tetap milik sumbernya masing-masing (lihat *Sumber data*).
 
 ## Rencana berikutnya
-- Audio murattal per ayat (data sudah tersedia di equran.id)
 - Sinkronisasi antar perangkat. Semua data pengguna sudah disimpan di satu objek
   (`localStorage['alquranku:v1']`, dengan `updatedAt`) supaya mudah dikirim ke server nanti.
