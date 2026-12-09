@@ -11,7 +11,7 @@
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v46'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v47'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -284,6 +284,13 @@ const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-
 const stripTags = (html) => new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '';
 
 const ICONS = {
+  home: '<path d="M3 11l9-7.5 9 7.5"/><path d="M5.5 9.5V20h5v-6h3v6h5V9.5"/>',
+  cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.2V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.8"/><path d="M22 9v5.5"/>',
+  more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  chart: '<path d="M3 20h18M6 16.5V11M11 16.5V5M16 16.5v-8M20 16.5V13"/>',
+  archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
   settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
@@ -434,6 +441,9 @@ function route() {
   if (readObserver) { readObserver.disconnect(); readObserver = null; }
   clearTimeout(lastReadTimer);
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const tbk = tbFor(parts);
+  navNote(parts, tbk);
+  tbSet(tbk);
   // Memilih ayat bacaan terakhir tetap aktif saat berpindah antar halaman mushaf saja.
   if (readPick && parts[0] !== 'hal') setReadPick(false);
   if (parts[0] === 'surah') {
@@ -466,8 +476,10 @@ function route() {
   }
   if (parts[0] === 'waktu') return renderWaktu(seq);
   if (parts[0] === 'rekap') return renderRekap(seq);
-  const tab = ['juz', 'penanda', 'hafalan'].includes(parts[0]) ? parts[0] : 'surah';
-  renderHome(tab, seq);
+  if (tbk === 'baca') return renderBacaan(NAV.b, seq);
+  if (tbk === 'belajar') return renderBelajar(seq);
+  if (tbk === 'lainnya') return renderLainnya();
+  renderBeranda();
 }
 window.addEventListener('hashchange', route);
 
@@ -475,64 +487,179 @@ function errorBox(msg) {
   return `<div class="empty"><p>${esc(msg)}</p><button class="btn" data-act="retry">Coba lagi</button></div>`;
 }
 
-/* ---------------- Beranda ---------------- */
-async function renderHome(tab, seq) {
-  document.title = "Al-Qur'anku";
-  const lr = state.lastRead;
-  const rm = state.readMark;
-  const tabs = { surah: 'Surah', juz: 'Juz', hafalan: 'Hafalan', penanda: 'Penanda' };
-  // Bacaan terakhir yang ditandai sendiri didahulukan; tanpa tanda, posisi terakhir dibuka (otomatis).
-  // Membuka #/surah/s/a: di tampilan halaman, ayatnya menyala sekali.
-  const cont = rm ? `
-        <a class="continue" href="#/surah/${rm.surah}/${rm.ayat}">
-          <span class="continue-label">${icon('readmark-on')} Bacaan terakhir</span>
-          <strong>${esc(rm.namaLatin)} · Ayat ${rm.ayat}</strong>
-          <span>${rm.page ? `Halaman ${rm.page}` : ''}</span>
-          ${icon('chev-right')}
-        </a>` : lr ? `
-        <a class="continue" href="${lr.page && state.settings.view === 'halaman' ? `#/hal/${lr.page}` : `#/surah/${lr.surah}/${lr.ayat}`}">
-          <span class="continue-label">Lanjutkan membaca</span>
-          <strong>${esc(lr.namaLatin)}</strong>
-          <span>${lr.page && state.settings.view === 'halaman' ? `Halaman ${lr.page}` : `Ayat ${lr.ayat}`}</span>
-          ${icon('chev-right')}
-        </a>` : '';
-  app.innerHTML = `
+/* ---------------- Menu utama: Bacaan · Beranda · Belajar · Lainnya ----------------
+   Menu bawah tampil di halaman utama serta halaman jadwal & rekap; disembunyikan saat membaca, menghafal
+   dan tes (layar penuh untuk bacaan). Di layar lebar menu pindah menjadi lajur di sisi kiri. */
+const TB_TABS = [['baca', 'Bacaan', 'book'], ['beranda', 'Beranda', 'home'], ['belajar', 'Belajar', 'cap'], ['lainnya', 'Lainnya', 'more']];
+const BACA_TABS = { surah: 'Surah', juz: 'Juz', halaman: 'Halaman', penanda: 'Penanda' };
+// Menu asal (tujuan tombol kembali) & pilihan terakhir di Bacaan; bertahan selama tab browser terbuka.
+const NAV = (() => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem('alquranku:nav'));
+    if (v && typeof v.m === 'string' && /^#\/[a-z/]*$/.test(v.m) && BACA_TABS[v.b]) return v;
+  } catch (e) { /* abaikan */ }
+  return { m: '#/', b: 'surah' };
+})();
+function navSave() { try { sessionStorage.setItem('alquranku:nav', JSON.stringify(NAV)); } catch (e) { /* abaikan */ } }
+const navBack = () => NAV.m;
+const bacaHref = (k) => (k === 'surah' ? '#/baca' : `#/baca/${k}`);
+const tbOf = (hash) => { const p = hash.replace(/^#\/?/, '').split('/')[0]; return ['baca', 'belajar', 'lainnya'].includes(p) ? p : 'beranda'; };
+// Menu yang aktif untuk alamat ini; null = layar penuh (menu disembunyikan).
+function tbFor(parts) {
+  const [p0, p1] = parts;
+  const num = (hi) => { const v = parseInt(p1, 10); return v >= 1 && v <= hi; };
+  if (p0 === 'surah' && num(114)) return null;
+  if ((p0 === 'hal' || p0 === 'tajwid' || p0 === 'hafalan') && num(604)) return null;
+  if (p0 === 'baca' || p0 === 'juz' || p0 === 'penanda') return 'baca'; // #/juz & #/penanda: alamat lama
+  if (p0 === 'belajar' || p0 === 'hafalan') return 'belajar'; // #/hafalan: alamat lama
+  if (p0 === 'lainnya') return 'lainnya';
+  if (p0 === 'waktu' || p0 === 'rekap') return tbOf(NAV.m); // halaman turunan: menu asalnya tetap menyala
+  return 'beranda';
+}
+// Catat menu utama yang sedang dibuka (untuk tombol kembali & tombol Bacaan di menu bawah).
+function navNote(parts, tbk) {
+  if (!tbk || parts[0] === 'waktu' || parts[0] === 'rekap') return;
+  if (tbk === 'baca') {
+    NAV.b = parts[0] === 'baca' ? (BACA_TABS[parts[1]] ? parts[1] : 'surah') : BACA_TABS[parts[0]] ? parts[0] : 'surah';
+    NAV.m = bacaHref(NAV.b);
+  } else NAV.m = tbk === 'beranda' ? '#/' : `#/${tbk}`;
+  navSave();
+}
+function tbSet(k) {
+  let bar = $('#tabbar');
+  if (!bar) {
+    bar = document.createElement('nav');
+    bar.id = 'tabbar';
+    bar.className = 'tabbar';
+    bar.setAttribute('aria-label', 'Menu utama');
+    document.body.insertBefore(bar, $('#toast'));
+  }
+  bar.innerHTML = TB_TABS.map(([key, label, ic]) => {
+    const href = key === 'baca' ? bacaHref(NAV.b) : key === 'beranda' ? '#/' : `#/${key}`;
+    return `<a href="${href}" class="${key === k ? 'on' : ''}"${key === k ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></a>`;
+  }).join('');
+  bar.hidden = !k;
+  document.body.classList.toggle('tb-on', !!k);
+}
+
+function mainTop(title, sub, extra = '', logo = false) {
+  return `
     <header class="topbar">
-      <div class="brand">
-        <span class="logo">${icon('book')}</span>
-        <div><h1>Al-Qur'anku</h1><p>Al-Qur'an &amp; terjemahan Kemenag</p></div>
-      </div>
-      <button class="icon-btn" data-act="settings" aria-label="Pengaturan">${icon('settings')}</button>
-    </header>
-    <main class="wrap">
+      <div class="brand">${logo ? `<span class="logo">${icon('book')}</span>` : ''}
+        <div><h1>${title}</h1><p>${sub}</p></div>
+      </div>${extra}
+    </header>`;
+}
+const appFoot = () => `
+      <footer class="app-foot">
+        <p>${COPYRIGHT}</p>
+        <p>Teks &amp; terjemahan: equran.id · Riwayat Syu'bah &amp; Mushaf Madinah: KFGQPC</p>
+      </footer>`;
+const aboutHTML = () => `
+      <p class="source">Teks Hafs, Latin &amp; terjemahan Kemenag RI:
+        <a href="https://equran.id" target="_blank" rel="noopener">equran.id</a>.
+        Teks Mushaf Madinah Hafs &amp; Syu'bah: KFGQPC Uthmanic Hafs v0.18 &amp; Shouba v0.8 (Mujamma' Malik Fahd).</p>
+      <p class="copyright">Al-Qur'anku ${APP_VERSION}<br>${COPYRIGHT}</p>`;
+
+// Kartu lanjut membaca. Bacaan terakhir yang ditandai sendiri didahulukan; tanpa tanda, posisi terakhir
+// dibuka (otomatis). Membuka #/surah/s/a: di tampilan halaman, ayatnya menyala sekali.
+function contHTML(sm) {
+  const lr = state.lastRead, rm = state.readMark;
+  const cls = `continue${sm ? ' sm' : ''}`;
+  if (rm) return `
+      <a class="${cls}" href="#/surah/${rm.surah}/${rm.ayat}">
+        <span class="continue-label">${icon('readmark-on')} Bacaan terakhir</span>
+        <strong>${esc(rm.namaLatin)} · Ayat ${rm.ayat}</strong>
+        <span>${rm.page ? `Halaman ${rm.page}` : ''}</span>
+        ${icon('chev-right')}
+      </a>`;
+  if (lr) {
+    const pg = lr.page && state.settings.view === 'halaman';
+    return `
+      <a class="${cls}" href="${pg ? `#/hal/${lr.page}` : `#/surah/${lr.surah}/${lr.ayat}`}">
+        <span class="continue-label">Lanjutkan membaca</span>
+        <strong>${esc(lr.namaLatin)}</strong>
+        <span>${pg ? `Halaman ${lr.page}` : `Ayat ${lr.ayat}`}</span>
+        ${icon('chev-right')}
+      </a>`;
+  }
+  return sm ? '' : `
+      <a class="${cls}" href="#/baca">
+        <span class="continue-label">Mulai membaca</span>
+        <strong>Daftar surah</strong>
+        <span>Pilih surah, juz, atau halaman</span>
+        ${icon('chev-right')}
+      </a>`;
+}
+
+// Pengingat puasa: hari ini (sampai Maghrib) dan besok, dari tanda hari di kalender Hijriah.
+function pzHTML() {
+  if (!hasFalak()) return '';
+  const n = wsNow();
+  const at = (dn) => {
+    const [y, m, d] = Falak.ymdOfDayNum(dn);
+    const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    return { dow, tags: hjTags(Falak.hijri(y, m, d, hjAdj), dow) };
+  };
+  const j = wsJadwal(n.dn);
+  const lewat = !!j && j.maghrib !== null && n.min >= j.maghrib;
+  const t = at(n.dn), b = at(n.dn + 1);
+  const out = [];
+  if (t.tags.length && !lewat) out.push(['Hari ini', t.tags]);
+  if (b.tags.length) out.push([`Besok (${HARI[b.dow]})`, b.tags]);
+  if (!out.length) return '';
+  return `
+      <a class="pz-card" href="#/waktu">${icon('moon')}
+        <span>${out.map(([w, tags]) => `<span><b>${w}:</b> ${tags.map((x) => esc(x[1])).join(' · ')}</span>`).join('')}</span>
+        ${icon('chev-right')}
+      </a>`;
+}
+
+/* ---------------- Beranda ---------------- */
+function renderBeranda() {
+  document.title = "Al-Qur'anku";
+  app.innerHTML = `${mainTop("Al-Qur'anku", "Assalamu'alaikum", '', true)}
+    <main class="wrap home">
       ${wsCardHTML()}
+      <div id="pz-box">${pzHTML()}</div>
+      ${contHTML()}
       ${rkCardHTML()}
-      ${cont}
-      <nav class="tabs">
-        ${Object.entries(tabs).map(([k, label]) => `
-          <a href="#/${k === 'surah' ? '' : k}" class="${k === tab ? 'active' : ''}">${label}${
-            k === 'penanda' && penandaCount() ? ` <span class="count">${penandaCount()}</span>` : ''}</a>`).join('')}
+      ${appFoot()}
+    </main>`;
+  window.scrollTo(0, 0);
+  if ($('#ws-card')) wsStart();
+}
+
+/* ---------------- Bacaan ---------------- */
+async function renderBacaan(tab, seq) {
+  document.title = "Bacaan — Al-Qur'anku";
+  const pc = penandaCount();
+  const v = state.settings.view;
+  app.innerHTML = `${mainTop('Bacaan', 'Al-Qur&#39;an &amp; terjemahan Kemenag', `
+      <button class="icon-btn" data-act="settings" aria-label="Pengaturan bacaan" title="Pengaturan bacaan">${icon('settings')}</button>`)}
+    <main class="wrap">
+      ${contHTML(true)}
+      <nav class="tabs" aria-label="Pilihan bacaan">
+        ${Object.entries(BACA_TABS).map(([k, label]) => `
+          <a href="${bacaHref(k)}" class="${k === tab ? 'active' : ''}"${k === tab ? ' aria-current="page"' : ''}>${label}${
+            k === 'penanda' && pc ? ` <span class="count">${pc}</span>` : ''}</a>`).join('')}
       </nav>
       ${tab === 'surah' || tab === 'juz' ? `
       <div class="seg view-seg" role="group" aria-label="Cara baca">
-        <button type="button" class="${state.settings.view === 'ayat' ? 'active' : ''}" data-act="view-set" data-v="ayat" aria-pressed="${state.settings.view === 'ayat'}" title="Per ayat, dengan terjemahan">${icon('list')} Per ayat</button>
-        <button type="button" class="${state.settings.view === 'halaman' ? 'active' : ''}" data-act="view-set" data-v="halaman" aria-pressed="${state.settings.view === 'halaman'}" title="Per halaman Mushaf Madinah 15 baris">${icon('page')} Per halaman</button>
+        <button type="button" class="${v === 'ayat' ? 'active' : ''}" data-act="view-set" data-v="ayat" aria-pressed="${v === 'ayat'}" title="Per ayat, dengan terjemahan">${icon('list')} Per ayat</button>
+        <button type="button" class="${v === 'halaman' ? 'active' : ''}" data-act="view-set" data-v="halaman" aria-pressed="${v === 'halaman'}" title="Per halaman Mushaf Madinah 15 baris">${icon('page')} Per halaman</button>
       </div>` : ''}
       ${tab === 'surah' ? `
         <label class="search">${icon('search')}
           <input id="q" type="search" placeholder="Cari surah, ketik 2:255 atau hal 50" autocomplete="off" enterkeyhint="go" aria-label="Cari surah">
         </label>` : ''}
       <div id="list" class="list"><div class="loading">Memuat…</div></div>
-      <footer class="app-foot">
-        <p>${COPYRIGHT}</p>
-        <p>Teks &amp; terjemahan: equran.id · Riwayat Syu'bah &amp; Mushaf Madinah: KFGQPC</p>
-      </footer>
+      ${appFoot()}
     </main>`;
   window.scrollTo(0, 0);
-  if ($('#ws-card')) wsStart();
 
   if (tab === 'penanda') return renderBookmarks();
-  if (tab === 'hafalan') return renderHafalanHome(seq);
+  if (tab === 'halaman') return renderHalTab();
 
   let list;
   try { list = await getJSON('/surat'); }
@@ -558,6 +685,75 @@ async function renderHome(tab, seq) {
     const first = $('#list a.row');
     if (first) location.hash = first.getAttribute('href');
   });
+}
+
+// Pilihan "Halaman": 604 halaman Mushaf Madinah per juz. Hijau = sudah dibaca di putaran khatam ini.
+function renderHalTab() {
+  const box = $('#list');
+  box.classList.remove('list');
+  const kh = new Set(state.rekap.kh.p);
+  const lp = state.lastRead && state.lastRead.page;
+  box.innerHTML = `
+    <div class="hl-go">
+      <label>Buka halaman <input id="hl-page" type="number" min="1" max="604" inputmode="numeric" placeholder="1–604" aria-label="Nomor halaman"></label>
+      <button type="button" class="btn primary" data-act="hl-go">${icon('page')} Buka</button>
+    </div>
+    <p class="hint hl-key"><span class="hl-p rd">1</span> sudah dibaca di putaran khatam ini${lp ? ` · <span class="hl-p cur">${lp}</span> terakhir dibuka` : ''}</p>
+    ${RK_JUZ_PAGES.map((s, i) => {
+      const e = (RK_JUZ_PAGES[i + 1] || 605) - 1;
+      let c = '';
+      for (let p = s; p <= e; p++) c += `<a href="#/hal/${p}" class="hl-p${kh.has(p) ? ' rd' : ''}${p === lp ? ' cur' : ''}">${p}</a>`;
+      return `<section class="hl-juz"><h3>Juz ${i + 1}</h3><div class="hl-grid">${c}</div></section>`;
+    }).join('')}`;
+  $('#hl-page').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act="hl-go"]').click(); });
+}
+
+/* ---------------- Belajar ---------------- */
+function renderBelajar(seq) {
+  document.title = "Belajar — Al-Qur'anku";
+  app.innerHTML = `${mainTop('Belajar', 'Hafalan &amp; tajwid')}
+    <main class="wrap"><div id="list"></div>${appFoot()}</main>`;
+  window.scrollTo(0, 0);
+  return renderHafalanHome(seq);
+}
+
+/* ---------------- Lainnya ---------------- */
+function lnRow(attrs, ic, title, sub) {
+  const tag = attrs.startsWith('href') ? 'a' : 'button';
+  return `
+        <${tag} class="row"${tag === 'button' ? ' type="button"' : ''} ${attrs}>
+          <span class="badge"><span>${icon(ic)}</span></span>
+          <span class="row-main"><strong>${title}</strong><small>${sub}</small></span>
+          ${icon('chev-right')}
+        </${tag}>`;
+}
+function renderLainnya() {
+  document.title = "Lainnya — Al-Qur'anku";
+  const tot = rkTot(rkDay(rkTodayDn()));
+  const kh = Math.floor((state.rekap.kh.p.length / 604) * 100);
+  const L = state.settings.lokasi;
+  app.innerHTML = `${mainTop('Lainnya', 'Rekap, pengaturan &amp; data')}
+    <main class="wrap ln-page">
+      <div class="list">
+        <div class="list-label">Kemajuan</div>
+        ${lnRow('href="#/rekap"', 'chart', 'Rekap membaca', `Hari ini ${rkDur(tot)} · khatam ${kh}%`)}
+        ${hasFalak() ? lnRow('href="#/waktu"', 'calendar', 'Jadwal shalat &amp; kalender Hijriah', L ? esc(L.nama) : 'Lokasi belum diatur') : ''}
+      </div>
+      <div class="list">
+        <div class="list-label">Pengaturan</div>
+        ${lnRow('data-act="set-open" data-g="tampilan"', 'text', 'Tampilan &amp; huruf', 'Ukuran teks, huruf Arab, cara baca, tema')}
+        ${lnRow('data-act="set-open" data-g="riwayat"', 'book', 'Riwayat &amp; tanda bacaan', 'Hafs atau Syu&#39;bah, tanda beda riwayat, waqaf panduan, warna tajwid')}
+        ${lnRow('data-act="mr-panel"', 'headphones', 'Murottal', 'Qari, kecepatan, ulang ayat &amp; simpan audio')}
+        ${hasFalak() ? lnRow('data-act="set-open" data-g="jadwal"', 'pin', 'Jadwal shalat &amp; lokasi', 'Lokasi &amp; metode hitung') : ''}
+        ${lnRow('data-act="set-open" data-g="offline"', 'download', 'Simpan offline', 'Baca tanpa internet')}
+      </div>
+      <div class="list">
+        <div class="list-label">Data</div>
+        ${lnRow('data-act="set-open" data-g="data"', 'archive', 'Cadangan', 'Ekspor &amp; impor penanda, catatan, hafalan, nilai tes &amp; rekap')}
+      </div>
+      <div class="ln-about">${aboutHTML()}</div>
+    </main>`;
+  window.scrollTo(0, 0);
 }
 
 function parseRef(q, list) {
@@ -1049,7 +1245,7 @@ function ayatHTML(n, a) {
 async function renderSurah(n, target, seq) {
   app.innerHTML = `
     <header class="topbar">
-      <a class="icon-btn" href="#/" aria-label="Kembali ke daftar surah">${icon('back')}</a>
+      <a class="icon-btn" href="${navBack()}" aria-label="Kembali">${icon('back')}</a>
       <div class="top-title"><h1 id="tt">Surah ${n}</h1><p id="ts"></p></div>
       <button class="icon-btn" data-act="mr-open" aria-label="Murottal (putar bacaan)" title="Murottal (putar bacaan)">${icon('headphones')}</button>
       <button class="icon-btn" data-act="view-page" aria-label="Tampilan halaman mushaf 15 baris" title="Tampilan halaman mushaf (15 baris)">${icon('page')}</button>
@@ -1391,7 +1587,7 @@ async function renderPage(p, seq, hafal = false) {
   // Mode baca: bilah alat disembunyikan agar fokus membaca; muncul saat halaman diketuk.
   app.innerHTML = `
     <header class="topbar${hafal ? '' : ' auto-hide'}">
-      <a class="icon-btn" href="${hafal ? '#/hafalan' : '#/'}" aria-label="Kembali">${icon('back')}</a>
+      <a class="icon-btn" href="${hafal ? '#/belajar' : navBack()}" aria-label="Kembali">${icon('back')}</a>
       <div class="top-title"><h1 id="tt">${hafal ? 'Hafalan · ' : ''}Halaman ${pLbl}</h1><p id="ts"></p></div>
       ${hafal
         ? `<a class="icon-btn" href="#/hal/${p}" aria-label="Buka halaman ini (keluar dari hafalan)" title="Buka halaman (keluar hafalan)">${icon('page')}</a>`
@@ -2315,7 +2511,7 @@ async function renderTajwidTes(p, seq) {
   document.title = `Tes tajwid · Halaman ${p} — Al-Qur'anku`;
   app.innerHTML = `
     <header class="topbar">
-      <a class="icon-btn" href="#/hafalan" aria-label="Kembali">${icon('back')}</a>
+      <a class="icon-btn" href="#/belajar" aria-label="Kembali">${icon('back')}</a>
       <div class="top-title"><h1>Tes tajwid · Halaman ${p}</h1><p id="ts">Riwayat Hafs</p></div>
     </header>
     <main class="wrap tq-wrap" id="tq"><div class="loading">Menyiapkan soal…</div></main>`;
@@ -2334,7 +2530,7 @@ async function renderTajwidTes(p, seq) {
   }).catch(() => {});
   if (!items.length) {
     $('#tq').innerHTML = `<div class="empty"><p>Tidak ada soal untuk materi yang dipilih di halaman ini. Pilih materi lain atau halaman lain.</p>
-      <a class="btn" href="#/hafalan">Kembali</a></div>`;
+      <a class="btn" href="#/belajar">Kembali</a></div>`;
     return;
   }
   state.lastTajwid = p;
@@ -2548,7 +2744,7 @@ function renderWaktu(seq) {
   wsSel = null;
   app.innerHTML = `
     <header class="topbar">
-      <a class="icon-btn" href="#/" aria-label="Kembali">${icon('back')}</a>
+      <a class="icon-btn" href="${navBack()}" aria-label="Kembali">${icon('back')}</a>
       <div class="top-title"><h1>Jadwal Shalat &amp; Kalender</h1><p>${L ? esc(L.nama) : 'Lokasi belum diatur'}</p></div>
       <button class="icon-btn" data-act="ws-loc" aria-label="Ganti lokasi">${icon('pin')}</button>
     </header>
@@ -2700,7 +2896,13 @@ function wsTick() {
 function wsRefresh() {
   wsJCache.clear();
   const card = $('#ws-card');
-  if (card) { card.outerHTML = wsCardHTML(); wsStart(); return; }
+  if (card) {
+    card.outerHTML = wsCardHTML();
+    const pz = $('#pz-box');
+    if (pz) pz.innerHTML = pzHTML();
+    wsStart();
+    return;
+  }
   const page = $('#ws-page');
   if (page) {
     const I = wsInfo();
@@ -3036,7 +3238,7 @@ function renderRekap(seq) {
   rkView.sel = null;
   app.innerHTML = `
     <header class="topbar">
-      <a class="icon-btn" href="#/" aria-label="Kembali">${icon('back')}</a>
+      <a class="icon-btn" href="${navBack()}" aria-label="Kembali">${icon('back')}</a>
       <div class="top-title"><h1>Rekap Membaca</h1><p>Waktu bersama Al-Qur'an</p></div>
     </header>
     <main class="wrap rk-page">
@@ -3989,24 +4191,36 @@ async function copyText(text) {
 }
 
 /* ---------------- Pengaturan ---------------- */
-function openSettings() {
+// Pengaturan dibuka per kelompok (dari menu Lainnya); dari halaman baca: tampilan + riwayat sekaligus.
+const SET_GROUPS = {
+  baca: ['Pengaturan bacaan', ['tampilan', 'riwayat']],
+  tampilan: ['Tampilan & huruf', ['tampilan']],
+  riwayat: ['Riwayat & tanda bacaan', ['riwayat']],
+  jadwal: ['Jadwal shalat & lokasi', ['jadwal']],
+  offline: ['Simpan offline', ['offline']],
+  data: ['Cadangan data', ['data']],
+};
+function openSettings(g) {
+  if (!SET_GROUPS[g]) g = 'baca';
+  const [title, groups] = SET_GROUPS[g];
+  const has = (k) => groups.includes(k);
   const s = state.settings;
   let dlg = $('#settings');
   if (!dlg) {
     dlg = document.createElement('dialog');
     dlg.id = 'settings';
-    dlg.setAttribute('aria-label', 'Pengaturan');
     document.body.appendChild(dlg);
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   }
+  dlg.setAttribute('aria-label', title);
   const opt = (obj, val) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === val ? 'selected' : ''}>${esc(v)}</option>`).join('');
   dlg.innerHTML = `
     <form method="dialog" class="sheet" id="settings-form">
       <div class="sheet-head">
-        <h2>Pengaturan</h2>
+        <h2>${esc(title)}</h2>
         <button class="icon-btn" value="close" aria-label="Tutup">${icon('close')}</button>
       </div>
-
+      ${has('tampilan') ? `
       <div class="preview" lang="ar" dir="rtl">${BISMILLAH}</div>
       <label class="field"><span>Ukuran teks Arab <b id="v-arabSize">${s.arabSize}</b></span>
         <input type="range" name="arabSize" min="22" max="60" step="1" value="${s.arabSize}"></label>
@@ -4016,9 +4230,6 @@ function openSettings() {
         <select name="view">${opt({ ayat: 'Per ayat (dengan terjemahan)', halaman: 'Per halaman mushaf (15 baris)' }, s.view)}</select></label>
       <label class="field"><span>Halaman mushaf di layar lebar mendatar (komputer, tablet dimiringkan)</span>
         <select name="pageSpread">${opt({ dua: '2 halaman berdampingan', satu: '1 halaman' }, s.pageSpread)}</select></label>
-      <label class="field"><span>Riwayat bacaan</span>
-        <select name="riwBase">${opt({ hafs: "Hafs 'an 'Ashim", syubah: "Syu'bah 'an 'Ashim" }, innerIsSyubah(s.riwayah) ? 'syubah' : 'hafs')}</select></label>
-      <label class="switch"><input type="checkbox" name="tandaBeda" ${hasMarks(s.riwayah) ? 'checked' : ''}><span>Tandai kata yang berbeda dengan riwayat lain (merah menyala)</span></label>
       <label class="field"><span>Huruf Arab (riwayat Hafs)</span>
         <select name="arabFont">${opt(Object.fromEntries(Object.entries(ARAB_FONTS).map(([k, v]) => [k, v.label])), s.arabFont)}</select></label>
       <label class="field"><span>Bingkai nama surah (halaman mushaf)</span>
@@ -4026,14 +4237,19 @@ function openSettings() {
       <div class="sh-prev" aria-hidden="true">${shHTML(3, 'آل عمران')}</div>
       <label class="switch"><input type="checkbox" name="showLatin" ${s.showLatin ? 'checked' : ''}><span>Tampilkan teks Latin</span></label>
       <label class="switch"><input type="checkbox" name="showTrans" ${s.showTrans ? 'checked' : ''}><span>Tampilkan terjemahan</span></label>
+      <label class="field"><span>Tema</span>
+        <select name="theme">${opt({ auto: 'Ikuti perangkat', light: 'Terang', dark: 'Gelap' }, s.theme)}</select></label>` : ''}
+
+      ${has('riwayat') ? `${has('tampilan') ? '<h3>Riwayat &amp; tanda bacaan</h3>' : ''}
+      <label class="field"><span>Riwayat bacaan</span>
+        <select name="riwBase">${opt({ hafs: "Hafs 'an 'Ashim", syubah: "Syu'bah 'an 'Ashim" }, innerIsSyubah(s.riwayah) ? 'syubah' : 'hafs')}</select></label>
+      <label class="switch"><input type="checkbox" name="tandaBeda" ${hasMarks(s.riwayah) ? 'checked' : ''}><span>Tandai kata yang berbeda dengan riwayat lain (merah menyala)</span></label>
       <label class="switch"><input type="checkbox" name="showPanduan" ${s.showPanduan ? 'checked' : ''}><span>Tampilkan waqaf &amp; ibtida' panduan</span></label>
       <label class="switch"><input type="checkbox" name="tajwid" ${s.tajwid ? 'checked' : ''}><span>Tampilkan warna tajwid</span></label>
       <div class="tj-legend" id="tj-legend"${s.tajwid ? '' : ' hidden'}>${tjLegendHTML()}
-        <p class="hint" style="margin:4px 0 0">Tampil di halaman mushaf, dan di tampilan per ayat bila teksnya Mushaf Madinah (tanda beda riwayat menyala, atau riwayat Syu'bah). Daftar hukum tajwid satu ayat: tahan ayat di halaman mushaf, lalu pilih "Tajwid ayat ini".</p></div>
-      <label class="field"><span>Tema</span>
-        <select name="theme">${opt({ auto: 'Ikuti perangkat', light: 'Terang', dark: 'Gelap' }, s.theme)}</select></label>
+        <p class="hint" style="margin:4px 0 0">Tampil di halaman mushaf, dan di tampilan per ayat bila teksnya Mushaf Madinah (tanda beda riwayat menyala, atau riwayat Syu'bah). Daftar hukum tajwid satu ayat: tahan ayat di halaman mushaf, lalu pilih "Tajwid ayat ini".</p></div>` : ''}
 
-      ${hasFalak() ? `<h3>Jadwal shalat</h3>
+      ${has('jadwal') && hasFalak() ? `
       <p class="hint">Lokasi: ${s.lokasi ? `<b>${esc(s.lokasi.nama)}</b>` : 'belum diatur'}. Disimpan di perangkat ini saja.</p>
       <div class="row-btns">
         <button type="button" class="btn" data-act="ws-loc">${icon('pin')} ${s.lokasi ? 'Ganti lokasi' : 'Atur lokasi'}</button>
@@ -4042,27 +4258,20 @@ function openSettings() {
       <label class="field"><span>Metode hitung jadwal shalat</span>
         <select name="wsMetode">${opt(Object.fromEntries(Object.entries(Falak.METODE).map(([k, v]) => [k, v.label])), s.wsMetode)}</select></label>` : ''}
 
-      <h3>Murottal</h3>
-      <p class="hint">Qari Hafs: ${esc(QARI[s.mrHafs].name)} · qari Syu'bah: ${esc(QARI[s.mrSyubah].name)}. Putar lewat tombol headphone di bilah alat, tombol putar di tiap ayat, atau tahan ayat di halaman mushaf → "Putar murottal dari ayat ini".</p>
-      <button type="button" class="btn" data-act="mr-panel">${icon('headphones')} Qari, kecepatan, ulang ayat &amp; simpan audio</button>
-
-      <h3>Offline</h3>
+      ${has('offline') ? `
       <p class="hint" id="off-status">Memeriksa…</p>
       <div class="progress" id="off-progress" hidden><div></div></div>
       <button type="button" class="btn" data-act="download-all">Simpan semua surah ke perangkat</button>
-      <p class="hint">Setelah tersimpan, teks Arab, Latin &amp; terjemahan bisa dibaca tanpa internet.</p>
+      <p class="hint">Setelah tersimpan, teks Arab, Latin &amp; terjemahan bisa dibaca tanpa internet.</p>` : ''}
 
-      <h3>Data saya</h3>
-      <p class="hint">Penanda, catatan ayat &amp; posisi terakhir dibaca tersimpan di perangkat ini. Buat cadangan untuk dipindah ke perangkat lain.</p>
+      ${has('data') ? `
+      <p class="hint">Penanda, catatan ayat, tanda waqaf &amp; ibtida', nilai hafalan &amp; tes tajwid, rekap membaca, posisi terakhir dibaca, dan pengaturan tersimpan di perangkat ini. Buat cadangan untuk dipindah ke perangkat lain.</p>
       <div class="row-btns">
         <button type="button" class="btn" data-act="export">Ekspor cadangan</button>
         <label class="btn">Impor cadangan<input type="file" id="import-file" accept="application/json,.json" hidden></label>
-      </div>
+      </div>` : ''}
 
-      <p class="source">Teks Hafs, Latin &amp; terjemahan Kemenag RI:
-        <a href="https://equran.id" target="_blank" rel="noopener">equran.id</a>.
-        Teks Mushaf Madinah Hafs &amp; Syu'bah: KFGQPC Uthmanic Hafs v0.18 &amp; Shouba v0.8 (Mujamma' Malik Fahd).</p>
-      <p class="copyright">Al-Qur'anku ${APP_VERSION}<br>${COPYRIGHT}</p>
+      ${g === 'baca' ? '<p class="hint set-more">Murottal, jadwal shalat, simpan offline &amp; cadangan ada di menu <b>Lainnya</b>.</p>' : ''}
     </form>`;
 
   const form = $('#settings-form', dlg);
@@ -4088,12 +4297,14 @@ function openSettings() {
     if (t.name === 'shFrame') centerShNames();
     if (t.name === 'wsMetode') wsRefresh();
     if (t.name === 'view' && (current || pageCur)) { dlg.close(); switchView(t.value); }
+    else if (t.name === 'view' && $('.view-seg')) route(); // daftar Bacaan: tombol cara baca ikut berubah
   });
-  $('#import-file', dlg).addEventListener('change', importBackup);
+  const imp = $('#import-file', dlg);
+  if (imp) imp.addEventListener('change', importBackup);
 
   dlg.showModal();
-  loadShFont().then(() => centerShNames(dlg));
-  refreshOfflineStatus();
+  if (has('tampilan')) loadShFont().then(() => centerShNames(dlg));
+  if (has('offline')) refreshOfflineStatus();
 }
 
 async function offlineCount() {
@@ -5033,6 +5244,13 @@ document.addEventListener('click', (e) => {
 
   switch (act) {
     case 'settings': openSettings(); break;
+    case 'set-open': openSettings(btn.dataset.g); break;
+    case 'hl-go': {
+      const v = parseInt(($('#hl-page') || {}).value, 10);
+      if (v >= 1 && v <= 604) location.hash = `#/hal/${v}`;
+      else toast('Isi nomor halaman 1–604');
+      break;
+    }
     case 'retry': route(); break;
     case 'riw-sw': {
       const base = btn.dataset.v === 'syubah' ? 'syubah' : 'hafs';

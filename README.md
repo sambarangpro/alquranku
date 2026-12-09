@@ -3,6 +3,18 @@
 Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offline.
 
 ## Fitur
+- **Empat menu utama** (bilah bawah di HP, lajur kiri di layar ≥ 900px; disembunyikan saat membaca,
+  menghafal, dan tes):
+  - **Bacaan** (`#/baca`, `#/baca/juz`, `#/baca/halaman`, `#/baca/penanda`): lanjut membaca, daftar surah
+    & juz, 604 halaman per juz (hijau = sudah dibaca di putaran khatam ini), penanda & catatan ayat, cara baca
+    per ayat / per halaman.
+  - **Beranda** (`#/`): jadwal shalat, pengingat puasa hari ini (sampai Maghrib) & besok, lanjut membaca,
+    rekap hari ini.
+  - **Belajar** (`#/belajar`): hafalan per halaman dan tes hukum tajwid beserta kemajuannya.
+  - **Lainnya** (`#/lainnya`): rekap membaca, jadwal & kalender, pengaturan per kelompok (tampilan & huruf,
+    riwayat & tanda bacaan, murottal, jadwal & lokasi, simpan offline), cadangan, tentang & sumber data.
+  - Alamat lama tetap jalan: `#/juz` dan `#/penanda` → Bacaan, `#/hafalan` → Belajar. Tombol kembali di
+    halaman baca, jadwal, dan rekap menuju menu asalnya.
 - Daftar 114 surah dan 30 juz, pencarian surah (mis. `yasin`, `baqara`), lompat ke ayat (`2:255`)
 - Teks Arab, teks Latin, terjemahan Kemenag RI (Latin/terjemahan bisa disembunyikan)
 - **Riwayat**: saklar dua pilihan, **Hafs** / **Syu'bah**, di halaman surah dan di bilah atas halaman
@@ -150,7 +162,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   dalam kata itu. **Bacaan gharib** baru yang bertanda khusus di teks mushaf:
   saktah (ۜ), shad bertanda sin kecil, imalah (titik/belah ketupat di bawah huruf), isymam dan tashil
   (belah ketupat di atas huruf), nun kecil (21:88), naql (49:11); daftar lengkapnya menunggu guru.
-- **Hafalan per halaman** (tab Hafalan di beranda, atau ikon target di halaman mushaf): semua kata
+- **Hafalan per halaman** (menu Belajar, atau ikon target di halaman mushaf): semua kata
   disembunyikan, hanya nomor ayat yang tampil. Lengkapi ayat kata demi kata dengan memilih dari 4 pilihan
   (tombol 1–4 di keyboard, H = bantuan). Tingkat:
   - **Mudah**: pengecoh berupa kata lain
@@ -164,7 +176,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
     dinormalkan (urutan harakat, ي/ى di akhir kata) atau gambar hurufnya di huruf mushaf yang dipakai sama
     persis (dibandingkan di canvas). Penukaran ى → ي di akhir kata tidak dipakai lagi, karena di huruf mushaf
     Madinah ya' akhir ditulis tanpa titik sehingga keduanya tampil sama.
-- **Tes hukum tajwid** (tab Hafalan → "Tes hukum tajwid"): pilih materi (nun sukun & tanwin, mim sukun,
+- **Tes hukum tajwid** (menu Belajar → "Tes hukum tajwid"): pilih materi (nun sukun & tanwin, mim sukun,
   ghunnah, qalqalah, mad, hamzah washal/lam syamsiyah/huruf tidak dibaca, bacaan gharib) dan halaman.
   10 soal per putaran dari ayat-ayat di halaman itu (`#/tajwid/hal`), bergiliran antar hukum supaya
   beragam. Satu huruf ditandai (latar emas), pilih nama hukumnya dari 4 pilihan (tombol 1–4, Enter =
@@ -214,7 +226,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Simpan offline per surah** (panel murottal): disimpan di cache `alquranku-audio`, daftar di
     `localStorage['alquranku:audio']`; bisa dihapus per surah atau semua. Surah yang tersimpan diputar dari
     perangkat tanpa internet.
-- **Jadwal shalat & kalender Islam** (kartu di atas beranda → `#/waktu`). Semua dihitung di perangkat
+- **Jadwal shalat & kalender Islam** (kartu di Beranda, atau Lainnya → `#/waktu`). Semua dihitung di perangkat
   (`falak.js`), tanpa internet. Lokasi hanya disimpan di perangkat (`settings.lokasi`).
   - **Kartu beranda**: tanggal Masehi & Hijriah, waktu shalat berikutnya dengan hitung mundur, dan 5 waktu
     shalat hari ini. Tanggal Hijriah berganti saat Maghrib.
@@ -234,7 +246,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - **Awal bulan**: kriteria MABIMS saat matahari terbenam (tinggi hilal ≥ 3°, elongasi ≥ 6,4°), diperiksa
     di 12 titik ujung barat & selatan Indonesia. Bila hasil rukyat/sidang isbat berbeda, awal tiap bulan bisa
     digeser −1/+1 hari (`settings.hjAdj`).
-- **Rekap membaca** (kartu di beranda → `#/rekap`). Disimpan hanya di perangkat (`state.rekap`).
+- **Rekap membaca** (kartu di Beranda, atau Lainnya → `#/rekap`). Disimpan hanya di perangkat (`state.rekap`).
   - Waktu dicatat per hari dan per jenis:
     - membaca: halaman mushaf atau tampilan per ayat;
     - mendengar: murottal yang sedang berbunyi;
