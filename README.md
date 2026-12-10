@@ -371,6 +371,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **Peta masjid baru (v73)**: peta vektor MapLibre GL JS 5.24.1 (`maplibre-gl.js/.css`, lisensi BSD-3 di
+  `maplibre-LICENSE.txt`, dimuat saat peta tampil) dengan gaya OpenFreeMap (gratis, tanpa kunci; gelap/terang).
+  Saat kompas menyala peta ikut berputar (`mjFollow`, pengaturan `mjPutar`; tombol panah utara). Garis kiblat =
+  lintasan lingkaran besar ke Ka'bah. Data masjid: Overpass di ovp.dresel.systems/api-as (Asia) + overpass.private.coffee
+  (bersamaan), maps.vk.com bila keduanya belum menjawab dalam 3 detik; CSV ringkas; overpass-api.de tidak dipakai karena
+  aturannya. Photon hanya cadangan terakhir dengan saringan nama.
+  Tombol "Cari masjid di Google Maps".
 - **Penyaring kompas (v72)**: laporan user: di HP Android arah kompas kadang benar lalu melompat saat HP digeser sedikit.
   Kini median 5 bacaan terakhir + penghalus berbasis waktu (τ 0,3 dtk; 0,12 dtk untuk putaran > 30°), dan bila
   `deviceorientationabsolute` ada, aliran `deviceorientation` diabaikan. Rincian sensor menampilkan jumlah bacaan per jenis,

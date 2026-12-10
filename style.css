@@ -2229,15 +2229,14 @@ dialog.sel-pop::backdrop { background: transparent; }
 .mj-lk { text-decoration: underline; }
 .mj-map {
   position: relative; height: 240px; overflow: hidden; background: color-mix(in srgb, var(--line) 55%, var(--bg));
-  border-bottom: 1px solid var(--line); user-select: none; -webkit-user-select: none; cursor: grab; transition: height .2s;
+  border-bottom: 1px solid var(--line); user-select: none; -webkit-user-select: none; transition: height .2s;
 }
-/* v68: satu jari tetap menggulir halaman; cubitan dua jari ditangani peta (bukan perbesaran halaman). */
-.mj-map { touch-action: pan-x pan-y; }
-.mj-map.big { height: min(68vh, 520px); touch-action: none; }
-.mj-tiles, .mj-marks { will-change: transform; }
-.mj-qb { position: absolute; width: 2400px; height: 0; border-top: 2.5px dashed var(--accent); transform-origin: 0 0; pointer-events: none; opacity: .9; }
+.mj-map.big { height: min(68vh, 520px); }
+.mj-map .mj-gl { position: absolute; inset: 0; }
+.mj-load { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--muted); font-size: 13px; z-index: 1; pointer-events: none; }
+.mj-load[hidden] { display: none; }
 .mj-qbl {
-  position: absolute; transform: translate(-50%, -50%); padding: 2px 8px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+  z-index: 1; padding: 2px 8px; border-radius: 999px; pointer-events: none; white-space: nowrap;
   background: var(--surface); color: var(--accent); border: 1.5px solid var(--accent); font-size: 11px; font-weight: 700; line-height: 1.3;
 }
 .mj-busy {
@@ -2246,15 +2245,8 @@ dialog.sel-pop::backdrop { background: transparent; }
 }
 .mj-busy[hidden] { display: none; }
 .mj-part { font-size: 13px; border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent); }
-.mj-map.drag { cursor: grabbing; }
-.mj-tiles, .mj-marks { position: absolute; inset: 0; }
-.mj-tiles img { position: absolute; left: 0; top: 0; width: 256px; height: 256px; max-width: none; pointer-events: none; }
-:root[data-theme="dark"] .mj-tiles { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.9); }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="auto"] .mj-tiles { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.9); }
-}
 .mj-m {
-  position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px; padding: 0; border-radius: 50%;
+  position: relative; width: 24px; height: 24px; padding: 0; border-radius: 50%;
   border: 2px solid var(--surface); background: var(--accent); color: var(--on-accent);
   font: 700 11.5px/1 Inter, system-ui, sans-serif; display: grid; place-items: center; cursor: pointer;
   box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
@@ -2262,11 +2254,13 @@ dialog.sel-pop::backdrop { background: transparent; }
 .mj-m.dot { width: 12px; height: 12px; opacity: .85; }
 .mj-m.sel { width: 30px; height: 30px; z-index: 2; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent), 0 1px 4px rgba(0, 0, 0, .35); }
 .mj-me {
-  position: absolute; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 50%; z-index: 1; pointer-events: none;
+  width: 16px; height: 16px; border-radius: 50%; z-index: 2; pointer-events: none;
   background: var(--text); border: 3px solid var(--surface); box-shadow: 0 0 0 7px color-mix(in srgb, var(--text) 16%, transparent), 0 1px 4px rgba(0, 0, 0, .35);
 }
+.mj-mk { display: grid; place-items: center; }
+.mj-mk.sel { z-index: 3; }
 .mj-tip {
-  position: absolute; transform: translate(-50%, calc(-100% - 20px)); max-width: 210px; padding: 5px 9px; border-radius: 9px; z-index: 3;
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, calc(-100% - 20px)); max-width: 210px; padding: 5px 9px; border-radius: 9px; z-index: 3;
   background: var(--surface); color: var(--text); border: 1px solid var(--line); font-size: 12px; font-weight: 600;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); pointer-events: none;
 }
@@ -2277,10 +2271,12 @@ dialog.sel-pop::backdrop { background: transparent; }
 }
 .mj-ctl button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .mj-ctl .ic { width: 18px; height: 18px; }
-.mj-attr {
-  position: absolute; right: 0; bottom: 0; z-index: 4; padding: 2px 7px; font-size: 10.5px; color: var(--muted);
-  background: color-mix(in srgb, var(--surface) 85%, transparent); border-top-left-radius: 8px;
+.mj-ns { transition: transform .12s linear; }
+.mj-gm {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none;
 }
+.mj-gm .ic { width: 17px; height: 17px; }
 .mj-msg { margin: 0; padding: 14px 16px; color: var(--muted); font-size: 14px; }
 .mj-msg p { margin: 0 0 10px; }
 .mj-it { display: flex; align-items: stretch; border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent); }
@@ -2299,7 +2295,7 @@ dialog.sel-pop::backdrop { background: transparent; }
 .mj-all { display: block; width: 100%; padding: 11px 14px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: none; color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .mj-foot { padding: 10px 14px 12px; }
 .mj-foot .hint { margin: 0; font-size: 12px; }
-.mj-foot .ic { width: 13px; height: 13px; vertical-align: -2px; }
+.mj-foot .hint .ic { width: 13px; height: 13px; vertical-align: -2px; }
 
 /* ---------- v64: cari di terjemahan ayat (daftar surah) ---------- */
 .ts-h {
