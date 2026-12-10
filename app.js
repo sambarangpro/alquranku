@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v68'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v69'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -5420,6 +5420,74 @@ const QB_ARAH = ['utara', 'timur laut', 'timur', 'tenggara', 'selatan', 'barat d
 const qbArah = (deg) => QB_ARAH[Math.round(deg / 45) % 8];
 const qbNum = (n, d = 0) => n.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
+/* Deklinasi magnet (v69): World Magnetic Model 2025 (NOAA/NCEI & BGS), berlaku 2025.0–2030.0.
+   Koefisien resmi WMM.COF (WMM-2025, 13 Nov 2024): g, h (nT) dan perubahan per tahun, n = 1..12, m = 0..n.
+   Hasil hitung dicocokkan dengan WMM2025_TestValues.txt. Sesudah 2030 tabel ini perlu diganti (WMM2030). */
+const WMM_EPOCH = 2025;
+const WMM_COF = [-29351.8,0,12,0,-1410.8,4545.4,9.7,-21.5,-2556.6,0,-11.6,0,2951.1,-3133.6,-5.2,-27.7,1649.3,-815.1,-8,-12.1,1361,0,-1.3,0,-2404.1,-56.6,-4.2,4,1243.8,237.5,0.4,-0.3,453.6,-549.5,-15.6,-4.1,895,0,-1.6,0,799.5,278.6,-2.4,-1.1,55.7,-133.9,-6,4.1,-281.1,212,5.6,1.6,12.1,-375.6,-7,-4.4,-233.2,0,0.6,0,368.9,45.4,1.4,-0.5,187.2,220.2,0,2.2,-138.7,-122.9,0.6,0.4,-142,43,2.2,1.7,20.9,106.1,0.9,1.9,64.4,0,-0.2,0,63.8,-18.4,-0.4,0.3,76.9,16.8,0.9,-1.6,-115.7,48.8,1.2,-0.4,-40.9,-59.8,-0.9,0.9,14.9,10.9,0.3,0.7,-60.7,72.7,0.9,0.9,79.5,0,0,0,-77,-48.9,-0.1,0.6,-8.8,-14.4,-0.1,0.5,59.3,-1,0.5,-0.8,15.8,23.4,-0.1,0,2.5,-7.4,-0.8,-1,-11.1,-25.1,-0.8,0.6,14.2,-2.3,0.8,-0.2,23.2,0,-0.1,0,10.8,7.1,0.2,-0.2,-17.5,-12.6,0,0.5,2,11.4,0.5,-0.4,-21.7,-9.7,-0.1,0.4,16.9,12.7,0.3,-0.5,15,0.7,0.2,-0.6,-16.8,-5.2,0,0.3,0.9,3.9,0.2,0.2,4.6,0,0,0,7.8,-24.8,-0.1,-0.3,3,12.2,0.1,0.3,-0.2,8.3,0.3,-0.3,-2.5,-3.3,-0.3,0.3,-13.1,-5.2,0,0.2,2.4,7.2,0.3,-0.1,8.6,-0.6,-0.1,-0.2,-8.7,0.8,0.1,0.4,-12.9,10,-0.1,0.1,-1.3,0,0.1,0,-6.4,3.3,0,0,0.2,0,0.1,0,2,2.4,0.1,-0.2,-1,5.3,0,0.1,-0.6,-9.1,-0.3,-0.1,-0.9,0.4,0,0.1,1.5,-4.2,-0.1,0,0.9,-3.8,-0.1,-0.1,-2.7,0.9,0,0.2,-3.9,-9.1,0,0,2.9,0,0,0,-1.5,0,0,0,-2.5,2.9,0,0.1,2.4,-0.6,0,0,-0.6,0.2,0,0.1,-0.1,0.5,-0.1,0,-0.6,-0.3,0,0,-0.1,-1.2,0,0.1,1.1,-1.7,-0.1,0,-1,-2.9,-0.1,0,-0.2,-1.8,-0.1,0,2.6,-2.3,-0.1,0,-2,0,0,0,-0.2,-1.3,0,0,0.3,0.7,0,0,1.2,1,0,-0.1,-1.3,-1.4,0,0.1,0.6,0,0,0,0.6,0.6,0.1,0,0.5,-0.1,0,0,-0.1,0.8,0,0,-0.4,0.1,0,0,-0.2,-1,-0.1,0,-1.3,0.1,0,0,-0.7,0.2,-0.1,-0.1];
+// Medan magnet bumi di (lat, lon geodetik WGS84; derajat), tahun desimal, ketinggian km di atas elipsoid.
+// Mengembalikan { x: utara, y: timur, z: bawah (nT), d: deklinasi (derajat, + = utara magnet di timur utara sejati) }.
+function wmmField(lat, lon, year, altKm = 0) {
+  const rad = Math.PI / 180;
+  const A = 6378.137, F = 1 / 298.257223563, E2 = F * (2 - F), RE = 6371.2;
+  const t = Math.max(0, Math.min(5, year - WMM_EPOCH));
+  const phi = lat * rad, lam = lon * rad;
+  const sp = Math.sin(phi), cp = Math.cos(phi);
+  const rc = A / Math.sqrt(1 - E2 * sp * sp);
+  const pp = (rc + altKm) * cp, zz = (rc * (1 - E2) + altKm) * sp;
+  const r = Math.hypot(pp, zz);
+  const phiC = Math.asin(zz / r); // lintang geosentris
+  const ct = Math.sin(phiC), st = Math.max(1e-10, Math.cos(phiC)); // cos & sin kolatitud
+  const N = 12;
+  // Fungsi Legendre terasosiasi semi-ternormalisasi Schmidt P[n][m](cos θ) dan turunannya terhadap θ.
+  const P = [], dP = [];
+  for (let n = 0; n <= N; n++) { P.push(new Array(n + 1).fill(0)); dP.push(new Array(n + 1).fill(0)); }
+  P[0][0] = 1;
+  for (let n = 1; n <= N; n++) {
+    const k = n === 1 ? 1 : Math.sqrt(1 - 1 / (2 * n));
+    P[n][n] = k * st * P[n - 1][n - 1];
+    dP[n][n] = k * (st * dP[n - 1][n - 1] + ct * P[n - 1][n - 1]);
+    for (let m = 0; m < n; m++) {
+      const q = Math.sqrt(n * n - m * m);
+      const p2 = n >= 2 && m <= n - 2 ? P[n - 2][m] : 0, d2 = n >= 2 && m <= n - 2 ? dP[n - 2][m] : 0;
+      const kk = Math.sqrt((n - 1) * (n - 1) - m * m);
+      P[n][m] = ((2 * n - 1) * ct * P[n - 1][m] - kk * p2) / q;
+      dP[n][m] = ((2 * n - 1) * (ct * dP[n - 1][m] - st * P[n - 1][m]) - kk * d2) / q;
+    }
+  }
+  let bt = 0, bl = 0, br = 0, i = 0;
+  const ar = RE / r;
+  let pw = ar * ar; // (a/r)^(n+2)
+  for (let n = 1; n <= N; n++) {
+    pw *= ar;
+    for (let m = 0; m <= n; m++, i += 4) {
+      const g = WMM_COF[i] + t * WMM_COF[i + 2], h = WMM_COF[i + 1] + t * WMM_COF[i + 3];
+      const cm = Math.cos(m * lam), sm = Math.sin(m * lam);
+      const gh = g * cm + h * sm;
+      bt -= pw * gh * dP[n][m];
+      bl += pw * m * (g * sm - h * cm) * P[n][m];
+      br += pw * (n + 1) * gh * P[n][m];
+    }
+  }
+  bl /= st;
+  // Geosentris (utara = −Bθ, timur = Bλ, bawah = −Br) → geodetik.
+  const xs = -bt, zs = -br, psi = phiC - phi;
+  const x = xs * Math.cos(psi) - zs * Math.sin(psi), z = xs * Math.sin(psi) + zs * Math.cos(psi);
+  return { x, y: bl, z, d: Math.atan2(bl, x) / rad };
+}
+// Deklinasi magnet di lokasi L hari ini (derajat; + = utara magnet di timur utara sejati). Kompas HP — iPhone/iPad
+// (WebKit memakai magneticHeading) maupun Android (vektor rotasi) — menunjuk utara MAGNET, sedangkan arah kiblat
+// dihitung dari utara sejati: arah sejati = arah magnet + deklinasi.
+let qbDcl = null;
+function qbDecl(L) {
+  const now = new Date(), y = now.getFullYear();
+  const k = `${L.lat.toFixed(2)},${L.lon.toFixed(2)},${y},${now.getMonth()}`;
+  if (!qbDcl || qbDcl.k !== k) {
+    const a = Date.UTC(y, 0, 1), b = Date.UTC(y + 1, 0, 1);
+    qbDcl = { k, d: wmmField(L.lat, L.lon, y + (now.getTime() - a) / (b - a), (+L.elev || 0) / 1000).d };
+  }
+  return qbDcl.d;
+}
 let qbLive = false; // kompas diaktifkan pengguna pada sesi ini
 let qbRot = 0; // sudut putar mawar kompas (kumulatif, supaya tidak berputar balik saat melewati 359° → 0°)
 let qbGot = false, qbWait = 0, qbOk = false, qbTxt = '';
@@ -5456,11 +5524,15 @@ function qbHTML() {
   }
   const b = qbBearing(L.lat, L.lon), km = qbDist(L.lat, L.lon, KAABAH.lat, KAABAH.lon);
   const sensor = 'DeviceOrientationEvent' in window;
+  const dk = qbDecl(L), mb = (((b - dk) % 360) + 360) % 360;
+  const dkTxt = Math.abs(dk) < 0.05 ? 'utara magnet di sini hampir sama dengan utara sejati'
+    : `utara magnet di sini ${qbNum(Math.abs(dk), 1)}° di sebelah ${dk > 0 ? 'timur' : 'barat'} utara sejati`;
   return `<h2 class="bl-h">Arah kiblat</h2>
     <section class="qb-card${qbLive ? ' live' : ''}" id="qb-card" aria-label="Arah kiblat">
       <div class="qb-dial" role="img" aria-label="Kompas: kiblat ${qbNum(b, 1)} derajat dari utara, ke arah ${qbArah(b)}">${qbDialSVG(b)}</div>
       <div class="qb-info">
-        <p class="qb-deg"><b>${qbNum(b, 1)}°</b><span>dari utara, searah jarum jam<br>(ke arah ${qbArah(b)})</span></p>
+        <p class="qb-deg"><b>${qbNum(b, 1)}°</b><span>dari utara sejati, searah jarum jam<br>(ke arah ${qbArah(b)})</span></p>
+        <p class="qb-mag">Dengan kompas biasa: <b>${qbNum(mb, 1)}°</b> — ${dkTxt}. Kompas di aplikasi ini sudah dikoreksi.</p>
         <p class="qb-km">${icon('pin')}<span>${esc(L.nama)} · ± ${qbNum(Math.round(km))} km ke Ka'bah</span></p>
         <p class="qb-st" id="qb-st" aria-live="polite">${sensor ? QB_IDLE : QB_STATIC}</p>
         ${sensor ? `<button type="button" class="btn${qbLive ? '' : ' primary'}" data-act="qb-on" id="qb-btn">${icon('compass')}<span>${qbLive ? 'Matikan kompas' : 'Aktifkan kompas'}</span></button>` : ''}
@@ -5509,7 +5581,8 @@ function qbOnOri(e) {
   if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) raw = e.webkitCompassHeading;
   else if ((e.absolute === true || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') raw = 360 - e.alpha;
   if (raw === null) return;
-  raw = (((raw + qbScreenAngle()) % 360) + 360) % 360;
+  const L0 = state.settings.lokasi;
+  raw = (((raw + qbScreenAngle() + (L0 ? qbDecl(L0) : 0)) % 360) + 360) % 360; // utara magnet → utara sejati (v69)
   qbGot = true;
   // Penghalusan (v68): bacaan sensor bergetar beberapa derajat; putaran besar tetap diikuti cepat.
   if (qbH === null) qbH = raw;

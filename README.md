@@ -371,6 +371,10 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **Koreksi utara magnet (v69)**: `wmmField` menghitung deklinasi magnet dari World Magnetic Model 2025
+  (koefisien resmi NOAA `WMM.COF`, tertanam di `WMM_COF`; cocok dengan 100 nilai uji NOAA). Kompas HP menunjuk
+  utara magnet, jadi arah sejati = arah sensor + deklinasi (`qbDecl`). Kartu kiblat juga menampilkan angka untuk
+  kompas biasa. Model berlaku sampai 2030.0; sesudah itu ganti koefisiennya (WMM2030).
 - **Kompas & peta masjid (v68)**: arah kompas dihaluskan (`qbH`), peringatan saat HP terlalu tegak atau sensor
   kurang tepat, sudut layar dari `scrAngle()` (window.orientation didahulukan). Peta: garis kiblat dari lokasi
   pengguna (`.mj-qb`), cubit dua jari (`mjBind`, pratinjau skala CSS lalu `mjZoomAt`), roda/trackpad, ketuk dua

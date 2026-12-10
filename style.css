@@ -2184,6 +2184,8 @@ dialog.sel-pop::backdrop { background: transparent; }
 .qb-dial .cd { font: 700 15px/1 Inter, system-ui, sans-serif; fill: var(--muted); text-anchor: middle; }
 .qb-dial .cd.n { fill: var(--text); }
 #qb-rose { transform-origin: 110px 110px; transition: transform .18s linear; }
+.qb-mag { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.qb-mag b { color: var(--text); }
 .qb-q line { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
 .qb-q circle { fill: var(--accent); }
 .qb-q rect { fill: var(--on-accent); }
