@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v71'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v72'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -5537,7 +5537,7 @@ function qbHTML() {
         <p class="qb-st" id="qb-st" aria-live="polite">${sensor ? QB_IDLE : QB_STATIC}</p>
         ${sensor ? `<button type="button" class="btn${qbLive ? '' : ' primary'}" data-act="qb-on" id="qb-btn">${icon('compass')}<span>${qbLive ? 'Matikan kompas' : 'Aktifkan kompas'}</span></button>` : ''}
         <p class="hint qb-note">Rebahkan perangkat (layar menghadap ke atas), jauh dari logam, magnet, dan perangkat lain (tablet, laptop, pengeras suara). <b>Lepas dulu sarung/cover bermagnet dan keyboard tempel.</b> Bila arahnya aneh — misalnya sehabis berada di dekat magnet — gerakkan perangkat membentuk angka 8 beberapa kali sampai arahnya stabil. Untuk memastikan, cocokkan dengan <b>garis kiblat di peta</b> di bawah, yang dihitung dari lokasi Anda dan tidak terpengaruh magnet.</p>
-        <p class="qb-dxw"><button type="button" class="qb-dx-btn" data-act="qb-dx" aria-expanded="${qbDxOn}">Rincian sensor</button></p>
+        <p class="qb-dxw"><button type="button" class="qb-dx-btn" data-act="qb-dx" aria-expanded="${qbDxOn}">Rincian sensor</button><button type="button" class="qb-dx-btn" data-act="qb-dx-copy"${qbDxOn ? '' : ' hidden'}>Salin</button></p>
         <pre class="qb-dx" id="qb-dx"${qbDxOn ? '' : ' hidden'}>${qbDxOn ? esc(qbDxText()) : ''}</pre>
       </div>
     </section>`;
@@ -5587,7 +5587,44 @@ function scrFeed(e) {
   scrGuess = scrLand() ? (ux > 0 ? 90 : 270) : (uy >= 0 ? 0 : 180);
 }
 // Rincian sensor (v70): angka mentah untuk mencari penyebab kompas yang salah arah di perangkat tertentu.
-let qbDxOn = false, qbDx = null, qbDxT = 0;
+let qbDxOn = false, qbDx = null, qbDxT = 0, qbDxHold = 0;
+// Penyaring arah (v72): sensor kompas sebagian HP Android melompat puluhan derajat sesaat saat HP digeser.
+// Median 5 bacaan terakhir membuang lonjakan sesaat; penghalus berbasis waktu menenangkan getaran.
+let qbBuf = [], qbT = 0, qbAbs = false, qbSt = null;
+const qbNorm = (v) => (((v % 360) + 360) % 360);
+const qbDiff = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
+function qbStat(e, raw) {
+  const s = qbSt;
+  if (!s) return;
+  const now = Date.now();
+  s.n[e.type] = (s.n[e.type] || 0) + 1;
+  if (raw !== null) {
+    if (s.last !== null && Math.abs(qbDiff(raw, s.last)) > 30) s.jump++;
+    s.last = raw;
+    s.win.push([now, raw]);
+    while (s.win.length && now - s.win[0][0] > 1000) s.win.shift();
+  }
+  const a = scrAngle();
+  if (a !== s.scr) { s.scr = a; s.scrCh++; }
+}
+function qbSpread() {
+  const w = qbSt ? qbSt.win : [];
+  if (w.length < 2) return null;
+  let x = 0, y = 0;
+  for (const [, v] of w) { x += Math.cos(v * qbRad); y += Math.sin(v * qbRad); }
+  const m = Math.atan2(y, x) / qbRad;
+  return Math.max(...w.map(([, v]) => Math.abs(qbDiff(v, m))));
+}
+function qbDxSel() {
+  const el = $('#qb-dx');
+  if (!el) return;
+  qbDxHold = Date.now() + 15000;
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+}
 function qbDxText() {
   const f = (v, d = 1) => (typeof v === 'number' && !Number.isNaN(v) ? v.toFixed(d) : String(v));
   let so = 'tidak ada';
@@ -5603,11 +5640,13 @@ function qbDxText() {
     x ? `Sensor (${x.type}): arah ${f(x.wh)} · ketepatan ${f(x.acc)} · alpha ${f(x.a)} · beta ${f(x.b)} · gamma ${f(x.g)} · absolute ${x.abs}`
       : 'Sensor: belum ada bacaan (tekan Aktifkan kompas)',
     x && qbH !== null ? `Atas layar menghadap: ${f(qbH)}° dari utara sejati · kiblat: ${L ? f(qbBearing(L.lat, L.lon)) : '-'}°` : '',
+    qbSt ? `Bacaan sejak aktif (${Math.round((Date.now() - qbSt.t0) / 1000)} dtk): ${Object.entries(qbSt.n).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}` : '',
+    qbSt && qbSt.last !== null ? `Goyangan 1 detik terakhir: ±${f(qbSpread(), 0)}° · lompatan > 30°: ${qbSt.jump} kali · sudut layar berubah: ${qbSt.scrCh} kali` : '',
   ].filter(Boolean).join('\n');
 }
 function qbDxDraw() {
   const el = $('#qb-dx');
-  if (el && qbDxOn) el.textContent = qbDxText();
+  if (el && qbDxOn && Date.now() > qbDxHold) el.textContent = qbDxText();
 }
 // Sudut layar terhadap posisi tegak perangkat, ditambah putaran tombol "Putar" (aplikasi di dalam bingkai).
 function qbScreenAngle() {
@@ -5617,20 +5656,34 @@ function qbOnOri(e) {
   const rose = $('#qb-rose');
   if (!rose) { qbStop(false); return; } // sudah meninggalkan beranda: hentikan sensor, tetap ingat pilihan
   let raw = null;
-  if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) raw = e.webkitCompassHeading;
+  const wch = typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading);
+  if (wch) raw = e.webkitCompassHeading;
   else if ((e.absolute === true || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') raw = 360 - e.alpha;
+  // Android/Chrome (v72): bila aliran deviceorientationabsolute ada, aliran lain diabaikan supaya tidak bercampur.
+  if (raw !== null && e.type === 'deviceorientationabsolute') qbAbs = true;
+  else if (qbAbs && !wch) raw = null;
   scrFeed(e);
+  qbStat(e, raw);
   if (raw !== null || !qbGot) qbDx = { type: e.type, wh: e.webkitCompassHeading, acc: e.webkitCompassAccuracy, a: e.alpha, b: e.beta, g: e.gamma, abs: e.absolute };
   if (qbDxOn && Date.now() - qbDxT > 400) { qbDxT = Date.now(); qbDxDraw(); }
   if (raw === null) return;
   const L0 = state.settings.lokasi;
   raw = (((raw + qbScreenAngle() + (L0 ? qbDecl(L0) : 0)) % 360) + 360) % 360; // utara magnet → utara sejati (v69)
   qbGot = true;
-  // Penghalusan (v68): bacaan sensor bergetar beberapa derajat; putaran besar tetap diikuti cepat.
-  if (qbH === null) qbH = raw;
+  // Penyaring (v72): median 5 bacaan terakhir (lonjakan sesaat dibuang), lalu penghalus berbasis waktu
+  // (getaran ditenangkan; putaran besar yang memang terjadi tetap diikuti dalam sepersekian detik).
+  qbBuf.push(raw);
+  if (qbBuf.length > 5) qbBuf.shift();
+  const un = qbBuf.map((v) => raw + qbDiff(v, raw)).sort((p, q) => p - q);
+  const med = qbNorm(un[un.length >> 1]);
+  const now = performance.now();
+  const dt = qbT ? Math.min(0.5, Math.max(0, (now - qbT) / 1000)) : 0;
+  qbT = now;
+  if (qbH === null) qbH = med;
   else {
-    const d = ((((raw - qbH) % 360) + 540) % 360) - 180;
-    qbH = (((qbH + d * (Math.abs(d) > 25 ? 0.6 : 0.2)) % 360) + 360) % 360;
+    const d = qbDiff(med, qbH);
+    const k = dt > 0 ? 1 - Math.exp(-dt / (Math.abs(d) > 30 ? 0.12 : 0.3)) : 0.2;
+    qbH = qbNorm(qbH + d * k);
   }
   const h = qbH;
   qbRot += ((((-h - qbRot) % 360) + 540) % 360) - 180;
@@ -5665,6 +5718,8 @@ function qbOnOri(e) {
 }
 function qbStart() {
   qbGot = false; qbOk = false; qbTxt = ''; qbH = null;
+  qbBuf = []; qbT = 0; qbAbs = false;
+  qbSt = { t0: Date.now(), n: {}, jump: 0, last: null, win: [], scr: scrAngle(), scrCh: 0 };
   window.addEventListener('deviceorientationabsolute', qbOnOri);
   window.addEventListener('deviceorientation', qbOnOri);
   clearTimeout(qbWait);
@@ -8979,7 +9034,21 @@ document.addEventListener('click', (e) => {
       const dx = $('#qb-dx');
       if (dx) dx.hidden = !qbDxOn;
       btn.setAttribute('aria-expanded', String(qbDxOn));
+      const cp = $('[data-act="qb-dx-copy"]');
+      if (cp) cp.hidden = !qbDxOn;
+      qbDxHold = 0;
       qbDxDraw();
+      break;
+    }
+    case 'qb-dx-copy': {
+      const t = qbDxText();
+      const done = (ok) => {
+        btn.textContent = ok ? 'Tersalin' : 'Teks sudah ditandai — salin dari menu';
+        setTimeout(() => { btn.textContent = 'Salin'; }, 2500);
+      };
+      try {
+        navigator.clipboard.writeText(t).then(() => done(true), () => { qbDxSel(); done(false); });
+      } catch (er) { qbDxSel(); done(false); }
       break;
     }
     case 'mj-on': state.settings.mjOn = true; saveState(); kbRedraw(); break;
