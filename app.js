@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v69'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v70'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -5492,7 +5492,7 @@ let qbLive = false; // kompas diaktifkan pengguna pada sesi ini
 let qbRot = 0; // sudut putar mawar kompas (kumulatif, supaya tidak berputar balik saat melewati 359° → 0°)
 let qbGot = false, qbWait = 0, qbOk = false, qbTxt = '';
 let qbH = null; // arah HP yang sudah dihaluskan (derajat dari utara)
-const QB_IDLE = 'Aktifkan kompas, lalu putar HP sampai tanda Ka\'bah berada tepat di atas.';
+const QB_IDLE = 'Aktifkan kompas, lalu putar perangkat sampai tanda Ka\'bah berada tepat di atas.';
 const QB_STATIC = 'Tanda Ka\'bah menunjukkan arah kiblat bila sisi atas kompas (U) menghadap utara.';
 function qbDialSVG(b) {
   let ticks = '';
@@ -5536,7 +5536,9 @@ function qbHTML() {
         <p class="qb-km">${icon('pin')}<span>${esc(L.nama)} · ± ${qbNum(Math.round(km))} km ke Ka'bah</span></p>
         <p class="qb-st" id="qb-st" aria-live="polite">${sensor ? QB_IDLE : QB_STATIC}</p>
         ${sensor ? `<button type="button" class="btn${qbLive ? '' : ' primary'}" data-act="qb-on" id="qb-btn">${icon('compass')}<span>${qbLive ? 'Matikan kompas' : 'Aktifkan kompas'}</span></button>` : ''}
-        <p class="hint qb-note">Rebahkan HP (layar menghadap ke atas), jauh dari logam, magnet, dan sarung HP bermagnet. Sensor kompas HP bisa meleset — untuk memastikan, cocokkan dengan <b>garis kiblat di peta</b> di bawah, yang dihitung dari lokasi Anda dan tidak terpengaruh magnet.</p>
+        <p class="hint qb-note">Rebahkan perangkat (layar menghadap ke atas), jauh dari logam dan magnet — <b>lepas dulu sarung/cover bermagnet dan keyboard tempel</b>, karena magnetnya membelokkan kompas. Sensor kompas bisa meleset — untuk memastikan, cocokkan dengan <b>garis kiblat di peta</b> di bawah, yang dihitung dari lokasi Anda dan tidak terpengaruh magnet.</p>
+        <p class="qb-dxw"><button type="button" class="qb-dx-btn" data-act="qb-dx" aria-expanded="${qbDxOn}">Rincian sensor</button></p>
+        <pre class="qb-dx" id="qb-dx"${qbDxOn ? '' : ' hidden'}>${qbDxOn ? esc(qbDxText()) : ''}</pre>
       </div>
     </section>`;
 }
@@ -5563,12 +5565,49 @@ function qbUI() {
 // Sudut putar layar oleh perangkat (0/90/180/270; 90 = perangkat diputar ke kiri). window.orientation didahulukan
 // (iPhone/iPad memakainya sejak lama), lalu screen.orientation.angle.
 function scrAngle() {
-  let a = 0;
   try {
-    if (typeof window.orientation === 'number') a = window.orientation;
-    else if (screen.orientation && typeof screen.orientation.angle === 'number') a = screen.orientation.angle;
+    if (typeof window.orientation === 'number') return ((window.orientation % 360) + 360) % 360;
+    if (screen.orientation && typeof screen.orientation.angle === 'number') return ((screen.orientation.angle % 360) + 360) % 360;
   } catch (e) { /* abaikan */ }
-  return ((a % 360) + 360) % 360;
+  // Perangkat yang tidak memberi tahu sudut layarnya (v70): layar mendatar/tegak dari ukuran tampilan, sisi mana
+  // yang di atas dari sensor gerak (scrFeed).
+  const land = scrLand();
+  if (scrGuess !== null && (scrGuess % 180 === 90) === land) return scrGuess;
+  return land ? 90 : 0;
+}
+let scrGuess = null;
+function scrLand() {
+  try { return (ROT_IN ? window.parent : window).matchMedia('(orientation: landscape)').matches; } catch (e) { return false; }
+}
+function scrFeed(e) {
+  if (!e || typeof e.beta !== 'number' || typeof e.gamma !== 'number') return;
+  const b = (e.beta * Math.PI) / 180, g = (e.gamma * Math.PI) / 180;
+  const ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b);
+  if (Math.hypot(ux, uy) < 0.2) return; // rebah: pertahankan perkiraan terakhir
+  scrGuess = scrLand() ? (ux > 0 ? 90 : 270) : (uy >= 0 ? 0 : 180);
+}
+// Rincian sensor (v70): angka mentah untuk mencari penyebab kompas yang salah arah di perangkat tertentu.
+let qbDxOn = false, qbDx = null, qbDxT = 0;
+function qbDxText() {
+  const f = (v, d = 1) => (typeof v === 'number' && !Number.isNaN(v) ? v.toFixed(d) : String(v));
+  let so = 'tidak ada';
+  try { if (screen.orientation) so = `${screen.orientation.type} ${screen.orientation.angle}`; } catch (e) { /* abaikan */ }
+  const ua = navigator.userAgent || '';
+  const os = `${(ua.match(/iPad|iPhone|Android [\d.]+|Macintosh|Windows/) || ['?'])[0]} ${(ua.match(/Version\/[\d.]+|Chrome\/\d+/) || [''])[0]}`.trim();
+  const L = state.settings.lokasi, x = qbDx;
+  return [
+    `Aplikasi ${APP_VERSION} · ${os} · titik sentuh ${navigator.maxTouchPoints || 0}`,
+    `Bingkai putar: ${ROT_IN ? `ya, ${rotCur()}°` : 'tidak'} · tampilan ${window.innerWidth}×${window.innerHeight}`,
+    `window.orientation: ${typeof window.orientation === 'number' ? window.orientation : 'tidak ada'} · screen.orientation: ${so}`,
+    `Sudut layar dipakai: ${scrAngle()}° · koreksi magnet: ${L ? f(qbDecl(L), 2) : '-'}°`,
+    x ? `Sensor (${x.type}): arah ${f(x.wh)} · ketepatan ${f(x.acc)} · alpha ${f(x.a)} · beta ${f(x.b)} · gamma ${f(x.g)} · absolute ${x.abs}`
+      : 'Sensor: belum ada bacaan (tekan Aktifkan kompas)',
+    x && qbH !== null ? `Atas layar menghadap: ${f(qbH)}° dari utara sejati · kiblat: ${L ? f(qbBearing(L.lat, L.lon)) : '-'}°` : '',
+  ].filter(Boolean).join('\n');
+}
+function qbDxDraw() {
+  const el = $('#qb-dx');
+  if (el && qbDxOn) el.textContent = qbDxText();
 }
 // Sudut layar terhadap posisi tegak perangkat, ditambah putaran tombol "Putar" (aplikasi di dalam bingkai).
 function qbScreenAngle() {
@@ -5580,6 +5619,9 @@ function qbOnOri(e) {
   let raw = null;
   if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) raw = e.webkitCompassHeading;
   else if ((e.absolute === true || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') raw = 360 - e.alpha;
+  scrFeed(e);
+  qbDx = { type: e.type, wh: e.webkitCompassHeading, acc: e.webkitCompassAccuracy, a: e.alpha, b: e.beta, g: e.gamma, abs: e.absolute };
+  if (qbDxOn && Date.now() - qbDxT > 400) { qbDxT = Date.now(); qbDxDraw(); }
   if (raw === null) return;
   const L0 = state.settings.lokasi;
   raw = (((raw + qbScreenAngle() + (L0 ? qbDecl(L0) : 0)) % 360) + 360) % 360; // utara magnet → utara sejati (v69)
@@ -5612,10 +5654,10 @@ function qbOnOri(e) {
     if (card) card.classList.toggle('ok', ok);
     if (ok && navigator.vibrate) { try { navigator.vibrate(40); } catch (er) { /* abaikan */ } }
   }
-  if (steep) { qbMsg('Rebahkan HP (layar menghadap ke atas) supaya kompas tepat.'); return; }
+  if (steep) { qbMsg('Rebahkan perangkat (layar menghadap ke atas) supaya kompas tepat.'); return; }
   const near = Math.abs(diff) <= 4;
   if (bad) {
-    const kal = `Sensor kompas sedang kurang tepat${acc > 0 ? ` (± ${Math.round(acc)}°)` : ''}: gerakkan HP membentuk angka 8, jauhkan dari logam & magnet.`;
+    const kal = `Sensor kompas sedang kurang tepat${acc > 0 ? ` (± ${Math.round(acc)}°)` : ''}: gerakkan perangkat membentuk angka 8; jauhkan dari logam, magnet, dan sarung bermagnet.`;
     qbMsg(near ? kal : `Putar ke ${diff > 0 ? 'kanan' : 'kiri'} ${Math.round(Math.abs(diff))}°. ${kal}`);
     return;
   }
@@ -5647,7 +5689,7 @@ async function qbToggle() {
   if (DOE && typeof DOE.requestPermission === 'function') {
     let r = 'denied';
     try { r = await DOE.requestPermission(); } catch (e) { /* ditolak */ }
-    if (r !== 'granted') { qbMsg('Izin sensor gerak tidak diberikan, jadi kompas tidak bisa mengikuti arah HP. Pakai angka derajat di atas.'); return; }
+    if (r !== 'granted') { qbMsg('Izin sensor gerak tidak diberikan, jadi kompas tidak bisa mengikuti arah perangkat. Pakai angka derajat di atas.'); return; }
   }
   qbLive = true;
   qbStart();
@@ -8932,6 +8974,14 @@ document.addEventListener('click', (e) => {
     case 'ts-more': tsLimit += 40; tsRender(); break;
     // Arah kiblat & masjid terdekat (beranda)
     case 'qb-on': qbToggle(); break;
+    case 'qb-dx': {
+      qbDxOn = !qbDxOn;
+      const dx = $('#qb-dx');
+      if (dx) dx.hidden = !qbDxOn;
+      btn.setAttribute('aria-expanded', String(qbDxOn));
+      qbDxDraw();
+      break;
+    }
     case 'mj-on': state.settings.mjOn = true; saveState(); kbRedraw(); break;
     case 'mj-off': state.settings.mjOn = false; saveState(); kbRedraw(); break;
     case 'mj-sel': mjSel(+btn.dataset.i); break;
@@ -9303,6 +9353,7 @@ function raPos(e) {
 function raWatch(cb) {
   let last = null, cand = null, t = 0;
   return (e) => {
+    scrFeed(e);
     const p = raPos(e);
     if (p === null || p === last) { cand = null; return; }
     const now = Date.now();

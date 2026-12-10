@@ -2186,6 +2186,14 @@ dialog.sel-pop::backdrop { background: transparent; }
 #qb-rose { transform-origin: 110px 110px; transition: transform .18s linear; }
 .qb-mag { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .qb-mag b { color: var(--text); }
+.qb-dxw { margin: 0; }
+.qb-dx-btn { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent); cursor: pointer; }
+.qb-dx {
+  margin: 0; padding: 9px 11px; border-radius: 10px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text);
+  background: color-mix(in srgb, var(--line) 45%, var(--bg)); border: 1px solid var(--line);
+}
+.qb-dx[hidden] { display: none; }
 .qb-q line { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
 .qb-q circle { fill: var(--accent); }
 .qb-q rect { fill: var(--on-accent); }
