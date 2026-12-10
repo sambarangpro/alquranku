@@ -371,6 +371,8 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   - Kemajuan khatam: peta 604 halaman per juz. Bila semua halaman sudah terbaca, khatam tercatat dan
     putaran baru dimulai; putaran juga bisa dimulai ulang sendiri.
 - Ukuran huruf, pilihan huruf Arab, tema terang/gelap
+- **v71**: Rincian sensor di Android hanya menyimpan kejadian yang memberi arah (`deviceorientationabsolute`); catatan
+  kartu kiblat menyebut perangkat lain di dekatnya dan kalibrasi ulang angka 8.
 - **Rincian sensor kompas (v70)**: tombol kecil di kartu kiblat menampilkan angka mentah (`qbDxText`: sudut layar,
   bacaan sensor, koreksi) untuk mencari penyebab kompas salah arah di perangkat tertentu (laporan: iPad bersarung
   magnet). `scrAngle` kini punya cadangan (`scrFeed`) bila perangkat tidak memberi tahu sudut layarnya.

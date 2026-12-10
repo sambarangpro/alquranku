@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v70'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v71'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -5536,7 +5536,7 @@ function qbHTML() {
         <p class="qb-km">${icon('pin')}<span>${esc(L.nama)} · ± ${qbNum(Math.round(km))} km ke Ka'bah</span></p>
         <p class="qb-st" id="qb-st" aria-live="polite">${sensor ? QB_IDLE : QB_STATIC}</p>
         ${sensor ? `<button type="button" class="btn${qbLive ? '' : ' primary'}" data-act="qb-on" id="qb-btn">${icon('compass')}<span>${qbLive ? 'Matikan kompas' : 'Aktifkan kompas'}</span></button>` : ''}
-        <p class="hint qb-note">Rebahkan perangkat (layar menghadap ke atas), jauh dari logam dan magnet — <b>lepas dulu sarung/cover bermagnet dan keyboard tempel</b>, karena magnetnya membelokkan kompas. Sensor kompas bisa meleset — untuk memastikan, cocokkan dengan <b>garis kiblat di peta</b> di bawah, yang dihitung dari lokasi Anda dan tidak terpengaruh magnet.</p>
+        <p class="hint qb-note">Rebahkan perangkat (layar menghadap ke atas), jauh dari logam, magnet, dan perangkat lain (tablet, laptop, pengeras suara). <b>Lepas dulu sarung/cover bermagnet dan keyboard tempel.</b> Bila arahnya aneh — misalnya sehabis berada di dekat magnet — gerakkan perangkat membentuk angka 8 beberapa kali sampai arahnya stabil. Untuk memastikan, cocokkan dengan <b>garis kiblat di peta</b> di bawah, yang dihitung dari lokasi Anda dan tidak terpengaruh magnet.</p>
         <p class="qb-dxw"><button type="button" class="qb-dx-btn" data-act="qb-dx" aria-expanded="${qbDxOn}">Rincian sensor</button></p>
         <pre class="qb-dx" id="qb-dx"${qbDxOn ? '' : ' hidden'}>${qbDxOn ? esc(qbDxText()) : ''}</pre>
       </div>
@@ -5620,7 +5620,7 @@ function qbOnOri(e) {
   if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) raw = e.webkitCompassHeading;
   else if ((e.absolute === true || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') raw = 360 - e.alpha;
   scrFeed(e);
-  qbDx = { type: e.type, wh: e.webkitCompassHeading, acc: e.webkitCompassAccuracy, a: e.alpha, b: e.beta, g: e.gamma, abs: e.absolute };
+  if (raw !== null || !qbGot) qbDx = { type: e.type, wh: e.webkitCompassHeading, acc: e.webkitCompassAccuracy, a: e.alpha, b: e.beta, g: e.gamma, abs: e.absolute };
   if (qbDxOn && Date.now() - qbDxT > 400) { qbDxT = Date.now(); qbDxDraw(); }
   if (raw === null) return;
   const L0 = state.settings.lokasi;
