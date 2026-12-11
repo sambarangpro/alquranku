@@ -382,6 +382,9 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   perangkat yang sudah memasukkan PIN pengembang (yang disimpan di kode hanya sidik SHA-256-nya). Ini sekadar
   penyembunyi, bukan pengaman, karena situsnya statis dan kodenya terbuka. Isi uji coba saat ini: materi
   makhraj huruf bergambar (`makhraj.js`), menunggu pemeriksaan guru dan rekaman suara.
+  v75: gerak bibir diperbaiki. ب م rapat (aliran udara tertahan), و dimonyongkan (aliran keluar lewat celah),
+  ف bibir bawah naik ke ujung gigi seri atas; penanda makhraj bibir berupa lingkaran putus-putus supaya bibir
+  tetap terlihat, dan gambar kecil "Tampak depan" (mulut) untuk ف dan ب م و.
 - **Penyaring kompas (v72)**: laporan user: di HP Android arah kompas kadang benar lalu melompat saat HP digeser sedikit.
   Kini median 5 bacaan terakhir + penghalus berbasis waktu (τ 0,3 dtk; 0,12 dtk untuk putaran > 30°), dan bila
   `deviceorientationabsolute` ada, aliran `deviceorientation` diabaikan. Rincian sensor menampilkan jumlah bacaan per jenis,

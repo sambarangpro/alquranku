@@ -57,16 +57,16 @@ const MK_SHAPE = {
   // Bibir: 9 titik; garis tepi hanya titik 0–7 (sisi 8→0 tersembunyi di dalam jaringan).
   lipU: {
     rest: [[54, 116], [47.5, 124], [42.5, 133.5], [40.2, 141], [42, 147.6], [49, 151.4], [55, 151], [57.5, 145], [58, 132]],
-    close: [[54, 116], [48, 122], [43, 132], [40, 142], [42, 149.5], [49, 153.5], [55, 153.5], [57.5, 147], [58, 132]],
-    f: [[54, 116], [48, 122], [43, 131], [40, 139.5], [42, 146], [48, 149], [54, 149], [57, 144], [58, 132]],
-    w: [[54, 116], [47, 122], [40, 131], [36, 140], [36, 148], [41, 152.5], [48, 152], [55, 146], [58, 132]],
+    close: [[54, 116], [48, 122], [43, 132], [40, 141.5], [40.6, 149.6], [45, 153.5], [55, 153.6], [57.5, 147], [58, 132]],
+    f: [[54, 116], [48, 122], [43, 131], [40, 139], [41.5, 145], [47, 148], [54, 148.5], [57, 143], [58, 132]],
+    w: [[54, 116], [45, 123.5], [36, 133], [31.5, 141], [31.6, 147.6], [35, 151.4], [43, 151.6], [54, 147], [58, 132]],
   },
   lipL: {
     rest: [[53, 182], [44, 176], [40, 167], [42, 159], [48, 155.5], [55, 155], [59, 160], [61, 171], [61, 182]],
-    close: [[53, 182], [44, 176], [40, 166], [42, 157], [48, 153.5], [55, 153.5], [59, 157.5], [61, 169], [61, 182]],
+    close: [[53, 182], [44, 176], [40.4, 166.5], [41, 158], [45, 153.7], [55, 153.7], [59, 157.5], [61, 169], [61, 182]],
     open: [[53, 182], [44, 177], [40, 170], [42, 163], [48, 159.5], [55, 159], [59, 164], [61, 174], [61, 182]],
-    f: [[53, 182], [44, 176], [42, 166], [45, 159], [51, 156.6], [57.5, 156.4], [61.5, 159.5], [62, 170], [61, 182]],
-    w: [[53, 182], [42, 176], [36, 168], [36, 160], [41, 156], [48, 155.5], [55, 158], [59, 169], [61, 182]],
+    f: [[53, 182], [45, 177], [42.5, 168], [44.5, 160.5], [50, 156.8], [57, 155.8], [61.6, 157.2], [62, 168], [61, 182]],
+    w: [[53, 182], [42, 177], [34, 169], [31.6, 161.5], [34.6, 155.8], [42, 155.2], [53, 158], [59, 169], [61, 182]],
   },
   // Pita suara (dilihat dari samping): ujung lipatan depan & belakang.
   folds: { open: [219, 223], close: [221, 221] },
@@ -177,13 +177,20 @@ const MK_LIST = [
     a: 'syafatain', h: 'ف', nm: 'Bibir bawah & gigi seri atas',
     ket: 'Bagian dalam bibir bawah bertemu ujung gigi seri atas.',
     ex: 'أَفْ', exL: 'Latihan',
-    viz: { pt: [59, 156], flow: mkFlowTo(8), acts: [{ lipL: 'f', lipU: 'f' }] },
+    viz: { pt: [58.5, 156.5], ring: 9, front: true, flow: mkFlowTo(8), base: { lipL: 'open', front: 'open' }, acts: [{ lipL: 'f', lipU: 'f', front: 'f' }] },
   },
   {
     a: 'syafatain', h: 'ب م و', nm: 'Dua bibir', lt: 'Asy-Syafatain',
     ket: 'Kedua bibir. Ba dan mim: bibir dirapatkan. Wau yang bukan mad: bibir dimonyongkan, tidak dirapatkan.',
     ex: 'أَبْ · أَمْ · أَوْ', exL: 'Latihan',
-    viz: { pt: [47, 153], flow: mkFlowTo(9), acts: [{ lipL: 'close', lipU: 'close', say: 'ب م' }, { lipL: 'w', lipU: 'w', say: 'و' }] },
+    // ب م: udara tertahan di balik bibir yang rapat; و: udara keluar lewat celah bibir yang dimonyongkan.
+    viz: {
+      pt: [44, 153.5], ring: 12, front: true, flow: mkFlowTo(8), base: { lipL: 'open', front: 'open' },
+      acts: [
+        { lipL: 'close', lipU: 'close', front: 'close', say: 'ب م', flow: mkFlowTo(8) },
+        { lipL: 'w', lipU: 'w', front: 'round', say: 'و', flow: mkFlowTo(10) },
+      ],
+    },
   },
   {
     a: 'khaisyum', h: 'نّ مّ', nm: 'Pangkal hidung', lt: 'Al-Khaisyum',
@@ -286,6 +293,49 @@ function mkTopView() {
     </g>`;
 }
 
+/* Gambar kecil tampak depan (mulut) untuk makhraj bibir: terbuka (diam), rapat (ب م), monyong (و),
+   gigi seri atas di bibir bawah (ف). Bentuknya dari beberapa angka yang dihaluskan antar-pose. */
+const MK_FRONT = {
+  open: { a: 34, hu: 10.5, hl: 12.5, ow: 23, oh: 4.4, tf: 0.55 },
+  close: { a: 35, hu: 10.5, hl: 12, ow: 24, oh: 0, tf: 0 },
+  round: { a: 17, hu: 13, hl: 14, ow: 5.2, oh: 5, tf: 0.3 },
+  f: { a: 35, hu: 8.4, hl: 10, ow: 22, oh: 3.8, tf: 1 },
+};
+const MK_FR_C = [55, 47];
+function mkFrontDraw(q) {
+  const [cx, cy] = MK_FR_C, { a, hu, hl, ow, oh, tf } = q;
+  const set = (id, k, v) => { const el = document.getElementById(id); if (el) el.setAttribute(k, v); };
+  set('mk-frL', 'd', mkPath([[cx - a, cy], [cx - a * 0.62, cy - hu * 0.86], [cx - a * 0.2, cy - hu], [cx, cy - hu * 0.78], [cx + a * 0.2, cy - hu],
+    [cx + a * 0.62, cy - hu * 0.86], [cx + a, cy], [cx + a * 0.58, cy + hl * 0.86], [cx, cy + hl], [cx - a * 0.58, cy + hl * 0.86]]));
+  const o = Math.max(0.01, oh);
+  set('mk-frO', 'd', `M${(cx - ow).toFixed(2)} ${cy}A${ow.toFixed(2)} ${o.toFixed(2)} 0 0 1 ${(cx + ow).toFixed(2)} ${cy}A${ow.toFixed(2)} ${o.toFixed(2)} 0 0 1 ${(cx - ow).toFixed(2)} ${cy}Z`);
+  set('mk-frT', 'y', (cy - o).toFixed(2));
+  set('mk-frT', 'height', (2 * o * tf).toFixed(2));
+  set('mk-frS', 'd', `M${(cx - a + 3).toFixed(1)} ${cy}Q${cx} ${cy + 1.2} ${(cx + a - 3).toFixed(1)} ${cy}`);
+  const sm = document.getElementById('mk-frS');
+  if (sm) sm.style.opacity = Math.max(0, 1 - oh / 2.5).toFixed(2);
+  const pk = document.getElementById('mk-frP');
+  if (pk) pk.style.opacity = Math.min(1, Math.max(0, (30 - a) / 12)).toFixed(2); // kerut kecil saat bibir dimonyongkan
+}
+function mkFrontView() {
+  const [cx, cy] = MK_FR_C;
+  const pk = [-150, -125, -55, -30, 30, 55, 125, 150].map((d) => {
+    const t = (d * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+    return `M${(cx + 20 * c).toFixed(1)} ${(cy + 16 * s).toFixed(1)}L${(cx + 24.5 * c).toFixed(1)} ${(cy + 19.5 * s).toFixed(1)}`;
+  }).join('');
+  const teethLines = [-12, -6, 0, 6, 12].map((x) => `M${cx + x} ${cy - 8}L${cx + x} ${cy + 8}`).join('');
+  return `<g class="mk-top mk-front" id="mk-front" transform="translate(158 -8)" aria-hidden="true">
+      <rect class="mk-front-bg" width="110" height="80" rx="10"/>
+      <path class="mk-front-ph" d="M51 14Q52 22 52.5 30M59 14Q58 22 57.5 30"/>
+      <path class="mk-fr-lip" id="mk-frL"/>
+      <path class="mk-fr-in" id="mk-frO"/>
+      <g clip-path="url(#mk-frc)"><rect class="mk-fr-teeth" id="mk-frT" x="${cx - 26}" width="52"/><path class="mk-fr-tl" d="${teethLines}"/></g>
+      <path class="mk-fr-seam" id="mk-frS"/>
+      <path class="mk-fr-pk" id="mk-frP" d="${pk}"/>
+      <text class="mk-top-t" x="8" y="12.5">Tampak depan</text>
+    </g>`;
+}
+
 function mkSVG() {
   return `<svg class="mk-svg" viewBox="0 -12 320 352" role="img" aria-label="Gambar penampang samping mulut dan tenggorokan">
     <defs>
@@ -310,6 +360,7 @@ function mkSVG() {
       <radialGradient id="mk-gbl"><stop offset="0" style="stop-color:var(--mk-lip)" stop-opacity=".22"/><stop offset="1" style="stop-color:var(--mk-lip)" stop-opacity="0"/></radialGradient>
       <clipPath id="mk-airc"><path d="${MK_AIR}"/></clipPath>
       <clipPath id="mk-topc"><rect width="110" height="80" rx="10"/></clipPath>
+      <clipPath id="mk-frc"><use href="#mk-frO"/></clipPath>
     </defs>
     <g mask="url(#mk-mask)">
       <path class="mk-skin" d="${MK_SKIN}" fill="url(#mk-gs)"/>
@@ -341,9 +392,10 @@ function mkSVG() {
       <path class="mk-edge" d="${MK_PROF1}${MK_PROF2}"/>
       <path class="mk-ala" d="${MK_ALA}"/>
       <path class="mk-flow" id="mk-flow"/>
-      <g id="mk-pt" class="mk-pt"><circle r="18" fill="url(#mk-gl)"/><circle class="mk-ring" r="7"/><circle class="mk-dot" r="3.4"/></g>
+      <g id="mk-pt" class="mk-pt"><circle r="18" fill="url(#mk-gl)"/><circle class="mk-ring" r="7"/><circle class="mk-dot" r="3.4"/><circle class="mk-halo" id="mk-halo" r="12"/></g>
     </g>
     ${mkTopView()}
+    ${mkFrontView()}
   </svg>`;
 }
 
@@ -400,7 +452,12 @@ function mkFrame(now) {
   const acts = v.acts || [{}];
   const el = Math.max(0, now - mkA.t0) / MK_PERIOD; // stempel waktu bingkai bisa sedikit lebih awal dari t0
   const cyc = Math.floor(el), ph = el - cyc;
-  const act = acts[cyc % acts.length];
+  const ai = cyc % acts.length, act = acts[ai];
+  if (ai !== mkA.ai) { // aliran udara bisa berbeda per gerakan (mis. ب م tertahan, و keluar)
+    mkA.ai = ai;
+    const f = document.getElementById('mk-flow');
+    if (f) f.setAttribute('d', (act.flow || v.flow) ? mkPath(act.flow || v.flow, false) : '');
+  }
   const k = mkA.still ? 1 : mkPulse(ph);
   const goal = mkGoal(m, act, k);
   const dt = Math.min(64, now - (mkA.last || now));
@@ -418,10 +475,25 @@ function mkFrame(now) {
   if (pt) {
     pt.style.display = v.pt ? '' : 'none';
     if (v.pt) { pt.setAttribute('transform', `translate(${v.pt[0]} ${v.pt[1]})`); pt.style.opacity = lit; }
+    // makhraj bibir: lingkaran mengelilingi bibir (titik & nyala penuh akan menutupi gerak bibir)
+    pt.classList.toggle('ring', !!v.ring);
+    if (v.ring) document.getElementById('mk-halo')?.setAttribute('r', v.ring);
   }
   const hA = document.getElementById('mk-hlA'), hB = document.getElementById('mk-hlB');
   if (hA) hA.style.opacity = v.glow === 'A' ? 0.12 + 0.3 * k : 0;
   if (hB) hB.style.opacity = v.glow === 'B' ? 0.12 + 0.3 * k : 0;
+  const fv = document.getElementById('mk-front');
+  if (fv) {
+    fv.style.opacity = v.front ? 1 : 0;
+    if (v.front) {
+      const base = v.base || {}, A = MK_FRONT[base.front || 'open'], B = MK_FRONT[act.front || base.front || 'open'];
+      const goalF = {};
+      for (const key in A) goalF[key] = A[key] + (B[key] - A[key]) * k;
+      if (!mkA.fq) mkA.fq = goalF;
+      else for (const key in goalF) mkA.fq[key] += (goalF[key] - mkA.fq[key]) * s;
+      mkFrontDraw(mkA.fq);
+    }
+  }
   const tp = document.getElementById('mk-top');
   if (tp) tp.style.opacity = v.top ? 1 : 0;
   for (const [id, key] of [['mk-topD', 'D'], ['mk-topL', 'L']]) {
@@ -445,7 +517,7 @@ function mkSelect(i) {
   if (!m || m.soon) return;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!mkA) mkA = { disp: null };
-  Object.assign(mkA, { m, t0: performance.now(), still, say: undefined });
+  Object.assign(mkA, { m, t0: performance.now(), still, say: undefined, ai: undefined });
   const fl = document.getElementById('mk-flow');
   if (fl) fl.setAttribute('d', m.viz && m.viz.flow ? mkPath(m.viz.flow, false) : '');
   document.querySelectorAll('.mk-row').forEach((r) => {

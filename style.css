@@ -2487,6 +2487,10 @@ dialog.sel-pop::backdrop { background: transparent; }
 .mk-svg .mk-flow { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1.5 7; animation: mk-flow 0.9s linear infinite; }
 .mk-svg .mk-ring { fill: none; stroke: var(--accent); stroke-width: 1.6; transform-box: fill-box; transform-origin: center; animation: mk-ring 1.3s ease-out infinite; }
 .mk-svg .mk-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1.2; }
+.mk-svg .mk-halo { display: none; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 3 2.2; }
+.mk-svg .mk-pt.ring .mk-halo { display: inline; }
+.mk-svg .mk-pt.ring .mk-ring, .mk-svg .mk-pt.ring .mk-dot { display: none; }
+.mk-svg .mk-pt.ring > circle:first-child { opacity: .4; }
 /* Gambar kecil tampak atas (ض & ل): kartu di pojok kanan atas, muncul pelan. */
 .mk-svg .mk-top { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
 .mk-svg .mk-top-bg { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
@@ -2498,6 +2502,14 @@ dialog.sel-pop::backdrop { background: transparent; }
 .mk-svg .mk-tglow-u { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; opacity: .28; }
 .mk-svg .mk-tglow { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; }
 .mk-svg .mk-top-t { font-size: 9px; font-weight: 600; fill: var(--muted); }
+.mk-svg .mk-front-bg { fill: var(--mk-skin); stroke: var(--line); stroke-width: 1; }
+.mk-svg .mk-front-ph { fill: none; stroke: var(--mk-skin-e); stroke-width: .9; stroke-linecap: round; opacity: .45; }
+.mk-svg .mk-fr-lip { fill: var(--mk-lip); stroke: color-mix(in srgb, var(--mk-lip) 70%, var(--mk-tg-e)); stroke-width: 1; }
+.mk-svg .mk-fr-in { fill: color-mix(in srgb, var(--mk-tg-e) 55%, #2a0d14); }
+.mk-svg .mk-fr-teeth { fill: var(--mk-tooth); }
+.mk-svg .mk-fr-tl { fill: none; stroke: var(--mk-tooth-e); stroke-width: .6; }
+.mk-svg .mk-fr-seam { fill: none; stroke: color-mix(in srgb, var(--mk-tg-e) 70%, #3a1018); stroke-width: 1.2; stroke-linecap: round; }
+.mk-svg .mk-fr-pk { fill: none; stroke: var(--mk-tg-e); stroke-width: .9; stroke-linecap: round; opacity: 0; }
 @keyframes mk-flow { to { stroke-dashoffset: -17; } }
 @keyframes mk-ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mk-svg .mk-flow, .mk-svg .mk-ring { animation: none; } }
