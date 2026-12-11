@@ -1012,13 +1012,13 @@ button.note-box:hover { border-color: var(--nt-c); }
 .app-foot p { margin: 0; }
 
 /* ---------- Settings ---------- */
-dialog#settings, dialog#note-dlg, dialog#ws-dlg {
+dialog#settings, dialog#note-dlg, dialog#ws-dlg, dialog#dev-dlg {
   border: 0; padding: 0;
   width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px);
   border-radius: 20px; background: var(--surface); color: var(--text);
   box-shadow: var(--shadow); overflow: auto;
 }
-dialog#settings::backdrop, dialog#note-dlg::backdrop, dialog#ws-dlg::backdrop { background: rgba(0, 0, 0, .45); }
+dialog#settings::backdrop, dialog#note-dlg::backdrop, dialog#ws-dlg::backdrop, dialog#dev-dlg::backdrop { background: rgba(0, 0, 0, .45); }
 @media (max-width: 600px) {
   dialog#settings, dialog#ws-dlg { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 88%; border-radius: 20px 20px 0 0; }
 }
@@ -1031,6 +1031,13 @@ dialog#settings::backdrop, dialog#note-dlg::backdrop, dialog#ws-dlg::backdrop { 
   background: var(--bg); color: var(--text); font: inherit; font-size: 15px; line-height: 1.5;
 }
 .note-sheet textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dev-sheet input {
+  display: block; width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 22px; letter-spacing: .3em; text-align: center;
+}
+.dev-sheet input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dev-err { min-height: 1.3em; margin: 8px 0 0; color: #b4232a; font-size: 13px; text-align: center; }
+.copyright [data-act="dev-tap"] { -webkit-user-select: none; user-select: none; }
 .note-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .note-btns [data-act="note-del"] { margin-right: auto; color: #b4232a; }
 .note-btns .ic { width: 16px; height: 16px; }
@@ -2400,4 +2407,136 @@ dialog.sel-pop::backdrop { background: transparent; }
   .tl-wrap .tl-nav .btn.primary { flex: 1; }
   .tl-wrap .tl-note { grid-column: 2; text-align: left; font-size: 12px; line-height: 1.45; }
   .tl-wrap .tl-lbl { display: none; }
+}
+
+/* ---- Makhraj huruf (v74, contoh) ---- */
+.mk-page { display: flex; flex-direction: column; gap: 12px; }
+.mk-proto { margin: 0; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 600; text-align: center; }
+.mk-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.mk-tabs button {
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 99px;
+  padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s;
+}
+.mk-tabs button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.mk-body { display: flex; flex-direction: column; gap: 12px; }
+/* Gambar tetap terlihat (menempel di bawah bilah atas) saat daftar huruf digulir. */
+.mk-stage {
+  position: sticky; top: 68px; z-index: 2; margin: 0; padding: 8px 8px 0; overflow: hidden;
+  background: radial-gradient(120% 95% at 32% 38%, var(--surface) 58%, color-mix(in srgb, var(--accent-soft) 55%, var(--surface)));
+  border: 1px solid var(--line); border-radius: var(--r-card);
+  box-shadow: var(--shadow), 0 -12px 0 var(--bg), 0 10px 0 var(--bg); /* tutup daftar yang lewat di atas/bawah gambar */
+}
+.mk-svg {
+  display: block; width: 100%; max-height: 42vh; margin: 0 auto;
+  /* Warna alami gambar (bukan warna penanda): kulit, selaput lendir, lidah, tulang, tulang rawan, gigi. */
+  --mk-skin: #fde6dc; --mk-skin2: #f8d2c3; --mk-skin-e: #e2a493;
+  --mk-muc: #f6c0c0; --mk-muc-e: #dd8e92; --mk-wall: #f5c9c3;
+  --mk-tg1: #f7b3b7; --mk-tg2: #ec8f99; --mk-tg-e: #cf6c79;
+  --mk-lip: #ef9aa1;
+  --mk-bone: #faf1ec; --mk-bone-e: #dfc9c0; --mk-disc: #dfe8ee;
+  --mk-cart: #eef4f7; --mk-cart-e: #bfd0da;
+  --mk-tooth: #ffffff; --mk-tooth-e: #b6c1ca; --mk-root: #f6f2ea;
+  --mk-air: var(--surface);
+  --mk-shade: #c4707b;
+}
+:root[data-theme="dark"] .mk-svg {
+  --mk-skin: #6a5056; --mk-skin2: #543e45; --mk-skin-e: #a2818a;
+  --mk-muc: #8b5c66; --mk-muc-e: #bb838e; --mk-wall: #6b4d56;
+  --mk-tg1: #be7480; --mk-tg2: #9f5866; --mk-tg-e: #d7939e;
+  --mk-lip: #a9636f;
+  --mk-bone: #6f686c; --mk-bone-e: #918589; --mk-disc: #4b5b69;
+  --mk-cart: #78878f; --mk-cart-e: #9fb0b9;
+  --mk-tooth: #d9dee1; --mk-tooth-e: #9aa5ad; --mk-root: #a49b9b;
+  --mk-shade: #000000;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] .mk-svg {
+    --mk-skin: #6a5056; --mk-skin2: #543e45; --mk-skin-e: #a2818a;
+    --mk-muc: #8b5c66; --mk-muc-e: #bb838e; --mk-wall: #6b4d56;
+    --mk-tg1: #be7480; --mk-tg2: #9f5866; --mk-tg-e: #d7939e;
+    --mk-lip: #a9636f;
+    --mk-bone: #6f686c; --mk-bone-e: #918589; --mk-disc: #4b5b69;
+    --mk-cart: #78878f; --mk-cart-e: #9fb0b9;
+    --mk-tooth: #d9dee1; --mk-tooth-e: #9aa5ad; --mk-root: #a49b9b;
+    --mk-shade: #000000;
+  }
+}
+.mk-svg .mk-edge { fill: none; stroke: var(--mk-skin-e); stroke-width: 1.4; stroke-linecap: round; }
+.mk-svg .mk-ish path { fill: none; stroke: var(--mk-shade); opacity: .1; }
+.mk-svg .mk-ish path + path { opacity: .13; }
+.mk-svg .mk-gum { fill: var(--mk-muc); }
+.mk-svg .mk-glint { fill: #fff; opacity: .32; }
+.mk-svg .mk-marrow { fill: color-mix(in srgb, var(--mk-bone) 58%, var(--mk-bone-e)); opacity: .75; }
+.mk-svg .mk-ala { fill: none; stroke: var(--mk-skin-e); stroke-width: 1; stroke-linecap: round; opacity: .75; }
+.mk-svg .mk-wall { fill: var(--mk-wall); }
+.mk-svg .mk-bone > * { stroke: var(--mk-bone-e); stroke-width: .9; }
+.mk-svg .mk-disc rect { fill: var(--mk-disc); }
+.mk-svg .mk-cart, .mk-svg .mk-cart > * { fill: var(--mk-cart); stroke: var(--mk-cart-e); stroke-width: .9; }
+.mk-svg .mk-cart > * { stroke-width: .8; }
+.mk-svg .mk-air { fill: var(--mk-air); stroke: var(--mk-muc-e); stroke-width: 1.5; stroke-linejoin: round; }
+.mk-svg .mk-hl { fill: var(--accent); opacity: 0; }
+.mk-svg .mk-muc { stroke: var(--mk-muc-e); stroke-width: 1.1; stroke-linejoin: round; }
+.mk-svg #mk-vf1, .mk-svg #mk-vf2 { fill: var(--mk-muc); }
+.mk-svg .mk-tge { fill: none; stroke: var(--mk-tg-e); stroke-width: 1.4; stroke-linecap: round; }
+.mk-svg .mk-fib { fill: none; stroke: var(--mk-tg-e); stroke-width: .6; opacity: .13; }
+.mk-svg .mk-sheen { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linecap: round; opacity: .28; }
+.mk-svg .mk-lipe { fill: none; stroke: var(--mk-skin-e); stroke-width: 1.2; stroke-linecap: round; }
+.mk-svg .mk-tooth { stroke: var(--mk-tooth-e); stroke-width: .9; stroke-linejoin: round; }
+.mk-svg .mk-root { fill: var(--mk-root); stroke: var(--mk-tooth-e); stroke-width: .7; }
+.mk-svg .mk-line { fill: none; stroke: var(--mk-muc-e); stroke-width: .8; opacity: .7; }
+.mk-svg .mk-flow { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1.5 7; animation: mk-flow 0.9s linear infinite; }
+.mk-svg .mk-ring { fill: none; stroke: var(--accent); stroke-width: 1.6; transform-box: fill-box; transform-origin: center; animation: mk-ring 1.3s ease-out infinite; }
+.mk-svg .mk-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1.2; }
+/* Gambar kecil tampak atas (ض & ل): kartu di pojok kanan atas, muncul pelan. */
+.mk-svg .mk-top { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
+.mk-svg .mk-top-bg { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.mk-svg .mk-top-gum { fill: none; stroke: var(--mk-muc); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.mk-svg .mk-top .mk-tg { stroke: var(--mk-tg-e); stroke-width: 1; }
+.mk-svg .mk-top-mid { fill: none; stroke: var(--mk-tg-e); stroke-width: .8; opacity: .35; }
+.mk-svg .mk-top .mk-tooth rect { fill: var(--mk-tooth); stroke-width: .6; }
+.mk-svg .mk-tg-hl { opacity: 0; }
+.mk-svg .mk-tglow-u { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; opacity: .28; }
+.mk-svg .mk-tglow { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; }
+.mk-svg .mk-top-t { font-size: 9px; font-weight: 600; fill: var(--muted); }
+@keyframes mk-flow { to { stroke-dashoffset: -17; } }
+@keyframes mk-ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mk-svg .mk-flow, .mk-svg .mk-ring { animation: none; } }
+.mk-cap {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: baseline; justify-content: center; gap: 10px;
+  padding: 14px 8px 8px; text-align: center; background: linear-gradient(transparent, var(--surface) 55%);
+}
+.mk-cap b { font-family: var(--arab-font); font-size: 30px; line-height: 1.3; color: var(--accent); }
+.mk-cap span { font-size: 14px; font-weight: 600; color: var(--text); }
+.mk-list { display: flex; flex-direction: column; gap: 8px; }
+.mk-area-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 0 2px; }
+.mk-area-h b { font-size: 15px; }
+.mk-area-h span { font-family: var(--arab-font); font-size: 19px; color: var(--muted); }
+.mk-area-h small { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
+.mk-row {
+  display: flex; align-items: flex-start; gap: 4px; padding: 4px 6px 4px 4px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); transition: border-color .15s, background-color .15s;
+}
+.mk-row.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
+.mk-row.soon { align-items: center; opacity: .6; padding: 6px 12px; }
+.mk-pick {
+  flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px; padding: 8px; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: calc(var(--r-card) - 4px);
+}
+.mk-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mk-h { flex: none; min-width: 72px; padding: 0 4px; font-family: var(--arab-font); font-size: 25px; line-height: 1.6; color: var(--accent); text-align: center; }
+.mk-row.soon .mk-h { color: var(--muted); }
+.mk-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mk-tx b { font-size: 14.5px; line-height: 1.35; }
+.mk-tx small { font-size: 12px; color: var(--muted); }
+.mk-tx small span { font-family: var(--arab-font); font-size: 15px; }
+.mk-ket { font-size: 13px; line-height: 1.5; color: var(--text); }
+.mk-row:not(.on) .mk-ket, .mk-row:not(.on) .mk-ex { display: none; }
+.mk-ex { font-size: 12.5px; color: var(--muted); }
+.mk-ex em { font-style: normal; }
+.mk-ex span { font-family: var(--arab-font); font-size: 19px; color: var(--text); }
+.mk-play { flex: none; margin-top: 6px; }
+.mk-play:disabled { opacity: .35; cursor: default; }
+@media (min-width: 900px) {
+  .mk-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+  .mk-svg { max-height: 62vh; }
 }

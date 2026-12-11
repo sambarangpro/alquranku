@@ -378,6 +378,10 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   (bersamaan), maps.vk.com bila keduanya belum menjawab dalam 3 detik; CSV ringkas; overpass-api.de tidak dipakai karena
   aturannya. Photon hanya cadangan terakhir dengan saringan nama.
   Tombol "Cari masjid di Google Maps".
+- **Mode pengembang (v74)**: fitur yang masih uji coba disembunyikan dari pengguna biasa dan hanya terbuka di
+  perangkat yang sudah memasukkan PIN pengembang (yang disimpan di kode hanya sidik SHA-256-nya). Ini sekadar
+  penyembunyi, bukan pengaman, karena situsnya statis dan kodenya terbuka. Isi uji coba saat ini: materi
+  makhraj huruf bergambar (`makhraj.js`), menunggu pemeriksaan guru dan rekaman suara.
 - **Penyaring kompas (v72)**: laporan user: di HP Android arah kompas kadang benar lalu melompat saat HP digeser sedikit.
   Kini median 5 bacaan terakhir + penghalus berbasis waktu (τ 0,3 dtk; 0,12 dtk untuk putaran > 30°), dan bila
   `deviceorientationabsolute` ada, aliran `deviceorientation` diabaikan. Rincian sensor menampilkan jumlah bacaan per jenis,
@@ -581,6 +585,7 @@ Lalu buka http://localhost:5510
 - `tajwid.js`: mesin penanda tajwid (`Tajwid.analyze`, `Tajwid.list`), dipakai `app.js`
 - `falak.js`: hisab jadwal shalat & kalender Hijriah (`Falak.jadwal`, `Falak.hijri`, `Falak.monthInfo`)
 - `kota.js`: daftar kabupaten/kota untuk jadwal shalat (dimuat saat memilih lokasi)
+- `makhraj.js`: materi & gambar animasi makhraj huruf (uji coba, hanya di mode pengembang)
 - `sw.js`: service worker (mode offline)
 - Huruf: `hafs.woff2`, `shouba.woff2` (KFGQPC), `dk-madina.woff2` (DigitalKhatt, OFL 1.1), `surah-name-v1.woff2`
 - `manifest.webmanifest`, ikon `icon*.png`/`icon.svg`: supaya bisa dipasang sebagai aplikasi.

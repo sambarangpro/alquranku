@@ -37,7 +37,13 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v73'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v74'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+// Mode pengembang (v74): fitur uji coba (saat ini Makhraj huruf) hanya terbuka di perangkat yang sudah
+// memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
+// Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
+const DEV_KEY = 'alquranku:dev';
+const DEV_HASH = 'f35d03b8c02771555ea9866dc305906da23ddea51fd635e508d935f49605e376';
+const devOn = () => { try { return localStorage.getItem(DEV_KEY) === DEV_HASH; } catch (e) { return false; } };
 const COPYRIGHT = 'Copyright © 2026 Sambarang Production';
 // Disalin persis dari ayat 1 Al-Fatihah pada sumber data.
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -393,6 +399,8 @@ const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-
 const stripTags = (html) => new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '';
 
 const ICONS = {
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
+  head: '<path d="M8.6 21v-3.4H6.4a1.8 1.8 0 0 1-1.8-1.8v-2.6l-1.7-.7 1.8-3.2a7.4 7.4 0 0 1 14.2 2.6c0 2.6-1.3 4.6-3 5.9V21"/><circle cx="11.2" cy="10.4" r="1.5"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
@@ -729,7 +737,7 @@ const aboutHTML = () => `
       <p class="source">Teks Hafs, Latin &amp; terjemahan Kemenag RI:
         <a href="https://equran.id" target="_blank" rel="noopener">equran.id</a>.
         Teks Mushaf Madinah Hafs &amp; Syu'bah: KFGQPC Uthmanic Hafs v0.18 &amp; Shouba v0.8 (Mujamma' Malik Fahd).</p>
-      <p class="copyright">Al-Qur'anku ${APP_VERSION}<br>${COPYRIGHT}</p>`;
+      <p class="copyright"><span data-act="dev-tap">Al-Qur'anku ${APP_VERSION}</span><br>${COPYRIGHT}</p>`;
 
 // Kartu lanjut membaca. Bacaan terakhir yang ditandai sendiri didahulukan; tanpa tanda, posisi terakhir
 // dibuka (otomatis). Membuka #/surah/s/a: di tampilan halaman, ayatnya menyala sekali.
@@ -895,10 +903,15 @@ function renderHalTab() {
 /* ---------------- Belajar ---------------- */
 // Sub-halaman Belajar: #/belajar/hafalan (tes hafalan per halaman), #/belajar/tajwid (tes hukum tajwid),
 // #/belajar/menulis (latihan menulis; latihannya sendiri di #/menulis/h/N dan #/menulis/a/S/A).
-const blSub = (parts) => (parts[0] === 'hafalan' ? 'hafalan' : parts[0] === 'tahfidz' ? 'tahfidz' : parts[0] === 'menulis' ? 'menulis' : parts[0] === 'belajar' && ['hafalan', 'tajwid', 'tahfidz', 'menulis'].includes(parts[1]) ? parts[1] : '');
+const blSub = (parts) => (parts[0] === 'hafalan' ? 'hafalan' : parts[0] === 'tahfidz' ? 'tahfidz' : parts[0] === 'menulis' ? 'menulis' : parts[0] === 'belajar' && ['hafalan', 'tajwid', 'tahfidz', 'menulis', 'makhraj'].includes(parts[1]) ? parts[1] : '');
 function renderBelajar(sub, seq) {
   if (sub === 'tahfidz') return renderTahfidzHome(seq);
   if (sub === 'menulis') return renderTulisHome(seq);
+  if (sub === 'makhraj') { // makhraj.js; uji coba, hanya mode pengembang
+    if (devOn()) return renderMakhraj();
+    location.replace('#/belajar');
+    return;
+  }
   if (sub) {
     const hf = sub === 'hafalan';
     document.title = `${hf ? 'Tes hafalan' : 'Tes hukum tajwid'} — Al-Qur'anku`;
@@ -922,6 +935,7 @@ function renderBelajar(sub, seq) {
       </div>
       <h2 class="bl-h">Tajwid</h2>
       <div class="bl-grid">
+        ${devOn() ? blTile('href="#/belajar/makhraj"', 'head', 'Makhraj huruf', '<b class="bl-due">uji coba</b>') : ''}
         ${blTile('href="#/belajar/tajwid"', 'list', 'Tes tajwid', `${TQ_N} soal per halaman`)}
         ${gmTile('kilat')}
       </div>
@@ -1397,9 +1411,74 @@ function renderLainnya() {
         <div class="list-label">Data</div>
         ${lnRow('data-act="set-open" data-g="data"', 'archive', 'Cadangan', 'Ekspor &amp; impor penanda, catatan, hafalan, tahfidz, nilai tes, skor &amp; rekap')}
       </div>
+      ${devOn() ? `<div class="list">
+        <div class="list-label">Pengembang</div>
+        ${lnRow('data-act="dev-off"', 'lock', 'Mode pengembang aktif', 'Fitur uji coba terbuka: Makhraj huruf. Ketuk untuk mengunci lagi.')}
+      </div>` : ''}
       <div class="ln-about">${aboutHTML()}</div>
     </main>`;
   window.scrollTo(0, 0);
+}
+
+/* Mode pengembang: ketuk versi aplikasi 7 kali → lembar PIN. */
+let devTaps = 0, devTapAt = 0;
+function devTap() {
+  const now = Date.now();
+  devTaps = now - devTapAt < 1500 ? devTaps + 1 : 1;
+  devTapAt = now;
+  if (devTaps < 7) return;
+  devTaps = 0;
+  if (devOn()) { toast('Mode pengembang sudah aktif'); return; }
+  openDevDlg();
+}
+function openDevDlg() {
+  let dlg = $('#dev-dlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'dev-dlg';
+    dlg.setAttribute('aria-label', 'Mode pengembang');
+    document.body.appendChild(dlg);
+  }
+  dlg.innerHTML = `
+    <form method="dialog" class="sheet note-sheet dev-sheet">
+      <div class="sheet-head">
+        <h2>Mode pengembang</h2>
+        <button class="icon-btn" value="cancel" aria-label="Tutup">${icon('close')}</button>
+      </div>
+      <p class="hint">Masukkan PIN untuk membuka fitur uji coba di perangkat ini.</p>
+      <input id="dev-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN" aria-label="PIN pengembang">
+      <p class="dev-err" id="dev-err" role="alert"></p>
+      <div class="note-btns">
+        <button class="btn" value="cancel">Batal</button>
+        <button type="button" class="btn primary" data-act="dev-pin-ok">Buka</button>
+      </div>
+    </form>`;
+  const inp = $('#dev-pin', dlg);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); devCheck(); } });
+  dlg.showModal();
+  inp.focus();
+}
+async function devCheck() {
+  const inp = $('#dev-pin'), err = $('#dev-err');
+  if (!inp) return;
+  if (!(window.crypto && crypto.subtle)) { err.textContent = 'Perlu koneksi aman (https).'; return; }
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`alquranku-dev-v1:${inp.value.trim()}`));
+  const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (hex !== DEV_HASH) {
+    err.textContent = 'PIN salah.';
+    inp.value = '';
+    inp.focus();
+    return;
+  }
+  try { localStorage.setItem(DEV_KEY, DEV_HASH); } catch (e) { err.textContent = 'Penyimpanan peramban terblokir.'; return; }
+  $('#dev-dlg').close();
+  toast('Mode pengembang aktif. Makhraj huruf ada di menu Belajar.', 3200);
+  route();
+}
+function devLock() {
+  try { localStorage.removeItem(DEV_KEY); } catch (e) { /* abaikan */ }
+  toast('Mode pengembang dikunci');
+  route();
 }
 
 function parseRef(q, list) {
@@ -9129,6 +9208,11 @@ document.addEventListener('click', (e) => {
     // Cari di terjemahan (daftar surah)
     case 'ah-next': ahOff++; ahLoad(); break;
     case 'ah-retry': ahLoad(); break;
+    case 'dev-tap': devTap(); break;
+    case 'dev-pin-ok': devCheck(); break;
+    case 'dev-off': devLock(); break;
+    case 'mk-pick': mkSelect(+btn.dataset.i); requestAnimationFrame(() => mkReveal(+btn.dataset.i)); break;
+    case 'mk-area': mkSetArea(btn.dataset.k); break;
     case 'tl-go': location.hash = `#/menulis/a/${+($('#tl-s') || {}).value || 1}/${+($('#tl-a') || {}).value || 1}`; break;
     case 'tl-f': if (tl) { tl.pi = Math.min(tl.pieces.length - 1, Math.max(0, +btn.dataset.v || 0)); tlShow(); } break;
     case 'tl-n': tlSetN(+btn.dataset.v); break;

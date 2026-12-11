@@ -2,7 +2,7 @@
    - Berkas aplikasi: network-first, jatuh ke cache saat offline.
    - Font Google: cache-first.
    - Data surah (equran.id) disimpan oleh app.js di cache 'alquranku-data-v1'. */
-const VERSION = 'v73';
+const VERSION = 'v74';
 const SHELL = 'alquranku-shell-' + VERSION;
 const FONTS = 'alquranku-fonts';
 const ASSETS = [
@@ -12,6 +12,7 @@ const ASSETS = [
   './app.js',
   './tajwid.js',
   './falak.js',
+  './makhraj.js',
   './kota.js',
   './manifest.webmanifest',
   './icon.svg',
