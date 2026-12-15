@@ -37,8 +37,8 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v75'; // samakan dengan VERSION di sw.js dan ?v= di index.html
-// Mode pengembang (v74): fitur uji coba (saat ini Makhraj huruf) hanya terbuka di perangkat yang sudah
+const APP_VERSION = 'v76'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+// Mode pengembang (v74): fitur uji coba (saat ini Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
 const DEV_KEY = 'alquranku:dev';
@@ -402,6 +402,7 @@ const ICONS = {
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
   head: '<path d="M8.6 21v-3.4H6.4a1.8 1.8 0 0 1-1.8-1.8v-2.6l-1.7-.7 1.8-3.2a7.4 7.4 0 0 1 14.2 2.6c0 2.6-1.3 4.6-3 5.9V21"/><circle cx="11.2" cy="10.4" r="1.5"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+  wave: '<path d="M4 10v4M8 6.5v11M12 3.5v17M16 6.5v11M20 10v4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -1413,7 +1414,7 @@ function renderLainnya() {
       </div>
       ${devOn() ? `<div class="list">
         <div class="list-label">Pengembang</div>
-        ${lnRow('data-act="dev-off"', 'lock', 'Mode pengembang aktif', 'Fitur uji coba terbuka: Makhraj huruf. Ketuk untuk mengunci lagi.')}
+        ${lnRow('data-act="dev-off"', 'lock', 'Mode pengembang aktif', 'Fitur uji coba terbuka: Makhraj huruf (Belajar) & Setor hafalan (sesi Tahfidz). Ketuk untuk mengunci lagi.')}
       </div>` : ''}
       <div class="ln-about">${aboutHTML()}</div>
     </main>`;
@@ -4626,7 +4627,7 @@ async function tfRecDo(mode, k, v) {
 }
 
 /* ---- Sesi menghafal ---- */
-let tfS = null; // { k, u, words, order, phase: 'hafal'|'rec'|'cek', rec, blob, url, recAt, peeked }
+let tfS = null; // { k, u, words, order, phase: 'hafal'|'rec'|'setor'|'cek', rec, blob, url, recAt, peeked, panel, sr }
 let tfMic = null; // mikrofon dibuka sekali per sesi (izin peramban cukup sekali untuk situs ini)
 let tfWake = null;
 function tfStop() {
@@ -4637,6 +4638,8 @@ function tfStop() {
     if (S.url) URL.revokeObjectURL(S.url);
     clearTimeout(S.peekT);
   }
+  if (SR) { srHalt(); SR = null; }
+  srStopAudio();
   if (tfMic) { tfMic.getTracks().forEach((t) => t.stop()); tfMic = null; }
   if (tfWake) { tfWake.release().catch(() => {}); tfWake = null; }
   document.body.classList.remove('tf-on');
@@ -4724,7 +4727,18 @@ function tfApply() {
   const S = tfS;
   if (!S) return;
   const P = state.tahfidz.pref;
+  const reader = $('#reader');
+  // Setor (uji coba): kata disembunyikan & dimunculkan oleh setor.js sesuai bacaan yang terdengar.
+  if (S.phase === 'setor') {
+    S.words.forEach((w) => w.classList.remove('hid', 'f1', 'peek', 'peeked'));
+    reader.classList.remove('tf-cek');
+    reader.classList.add('tf-setor');
+    srRender();
+    return;
+  }
+  reader.classList.remove('tf-setor');
   const show = S.phase === 'cek';
+  srClear(show);
   let f = () => '';
   if (!show) {
     if (P.m === 'pct') { const set = new Set(S.order.slice(0, Math.round((S.words.length * P.pct) / 100))); f = (i) => (set.has(i) ? 'hid' : ''); }
@@ -4739,7 +4753,7 @@ function tfApply() {
     w.classList.remove('peek');
     w.classList.toggle('peeked', show && S.peeked.has(i));
   });
-  $('#reader').classList.toggle('tf-cek', show);
+  reader.classList.toggle('tf-cek', show);
 }
 
 const tfTime = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -4750,7 +4764,10 @@ function tfBar() {
   const P = state.tahfidz.pref;
   const it = state.tahfidz.items[S.k] || tfNew();
   const today = rkTodayDn();
-  if (S.phase === 'rec') {
+  if (S.phase === 'setor' && SR) {
+    bar.innerHTML = srBarHTML();
+    srStatus();
+  } else if (S.phase === 'rec') {
     bar.innerHTML = `
       <div class="tf-recon"><span class="tf-dot" aria-hidden="true"></span>Merekam <b id="tf-time">${tfTime(Date.now() - S.rec.t0)}</b></div>
       <p class="tf-tip">Bacalah dari hafalan. Bila lupa, ketuk kata yang tersembunyi untuk mengintip.</p>
@@ -4761,8 +4778,9 @@ function tfBar() {
   } else if (S.phase === 'cek') {
     const nErr = $$('#reader .pw.err').length;
     bar.innerHTML = `
+      ${S.panel != null ? srCardHTML(S.panel) : ''}
       ${S.url ? `<div class="tf-audio"><audio id="tf-audio" controls preload="auto" src="${S.url}"></audio>${S.recAt ? `<small>Rekaman ${esc(tfDateStr(rkDnOfKey(rkKeyOfTime(S.recAt)), { day: 'numeric', month: 'short' }))}, ${new Date(S.recAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</small>` : ''}</div>` : ''}
-      <p class="tf-tip">${S.url ? 'Dengarkan rekaman sambil mencocokkan dengan ayat. ' : 'Ayat ditampilkan. '}Ketuk kata yang salah atau terlewat untuk menandainya${S.peeked.size ? ` · kata yang diintip bergaris emas (${S.peeked.size})` : ''}.${nErr ? ` <b>${nErr} kata ditandai.</b>` : ''}</p>
+      <p class="tf-tip">${S.sr ? srCekTip() : `${S.url ? 'Dengarkan rekaman sambil mencocokkan dengan ayat. ' : 'Ayat ditampilkan. '}Ketuk kata yang salah atau terlewat untuk menandainya`}${S.peeked.size ? ` · kata yang diintip bergaris emas (${S.peeked.size})` : ''}.${nErr ? ` <b>${nErr} kata ditandai.</b>` : ''}</p>
       <div class="tf-rates" role="group" aria-label="Nilai hafalan">
         ${Object.entries(TF_RATE).map(([r, l]) => `<button type="button" class="tf-rate r-${r}" data-act="tf-rate" data-r="${r}"><b>${l}</b><small>${r === 'b' ? 'lanjut menghafal besok' : `ulang ${tfRel(tfNext(it, r, today).due, today)}`}</small></button>`).join('')}
       </div>
@@ -4784,6 +4802,7 @@ function tfBar() {
           : `<label class="tf-pct"><input type="range" id="tf-pct" min="0" max="100" step="10" value="${P.pct}" aria-label="Persen kata disembunyikan"><b id="tf-pv">${P.pct}%</b></label>`}
       </div>
       <p class="tf-tip">${P.m === 'lv' ? esc(TF_LV[P.lv][1]) : `${P.pct}% kata disembunyikan acak`} · ketuk kata tersembunyi untuk mengintip.</p>
+      ${srShow() ? `<button type="button" class="btn tf-setor-btn" data-act="sr-start">${icon('wave')} Setor hafalan · deteksi salah <b class="bl-due">uji coba</b></button>` : ''}
       <div class="tf-acts">
         <button type="button" class="btn" data-act="tf-rec">${icon('mic')} Rekam</button>
         ${S.last ? `<button type="button" class="btn" data-act="tf-last" title="Putar rekaman terakhir">${icon('play')} Rekaman terakhir</button>` : ''}
@@ -4806,6 +4825,7 @@ function tfPhase(ph) {
   const S = tfS;
   if (!S) return;
   S.phase = ph;
+  S.panel = null;
   tfApply();
   tfBar();
 }
@@ -4905,6 +4925,7 @@ function tfTap(w) {
   const S = tfS;
   if (!S) return false;
   const i = +w.dataset.i;
+  if (S.phase === 'setor' || (S.phase === 'cek' && w.dataset.sr)) return srTap(w);
   if (S.phase === 'cek') {
     w.classList.toggle('err');
     w.classList.remove('was-err');
@@ -8984,6 +9005,18 @@ document.addEventListener('click', (e) => {
     case 'tf-cek': tfPhase('cek'); break;
     case 'tf-back': { const au = $('#tf-audio'); if (au) au.pause(); tfPhase('hafal'); break; }
     case 'tf-rate': tfRateNow(btn.dataset.r); break;
+    case 'sr-start': srStart(); break;
+    case 'sr-stop': srFinish(); break;
+    case 'sr-cancel': srCancel(); break;
+    case 'sr-pause': if (SR) { SR.autoPaused = false; srPause(!SR.paused); } break;
+    case 'sr-close': srClosePanel(); break;
+    case 'sr-play': srPlay(+btn.dataset.s, +btn.dataset.a); break;
+    case 'sr-unmark': {
+      const w = tfS && tfS.words[+btn.dataset.i];
+      if (w) { w.classList.remove('err', 'sr-beda', 'sr-miss'); delete w.dataset.sr; delete w.dataset.heard; }
+      srClosePanel();
+      break;
+    }
     case 'tf-new': tfNewOpen(); break;
     case 'tf-go': tfGo(); break;
     case 'tf-target': tfTargetOpen(); break;

@@ -385,6 +385,16 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   v75: gerak bibir diperbaiki. ب م rapat (aliran udara tertahan), و dimonyongkan (aliran keluar lewat celah),
   ف bibir bawah naik ke ujung gigi seri atas; penanda makhraj bibir berupa lingkaran putus-putus supaya bibir
   tetap terlihat, dan gambar kecil "Tampak depan" (mulut) untuk ف dan ب م و.
+- **Setor hafalan, deteksi salah (v76, uji coba di mode pengembang)**: di sesi Tahfidz ada tombol "Setor hafalan ·
+  deteksi salah". Semua kata disembunyikan (kotak abu-abu); pengenal suara bawaan peramban (Web Speech API,
+  `ar-SA`) mendengarkan, dan tiap kata yang terdengar dicocokkan dengan kata berikutnya (`setor.js`). Pencocokan
+  tanpa harakat & alif/hamzah, dengan selisih berbobot: beda ejaan rasm (و/ي, ة/ت, ص/س) ringan, huruf lain
+  berat, sehingga ينزلون ≠ ينزفون. Kata berbeda = merah, terlewat (dicari sampai 3 kata ke depan) = merah garis
+  titik, dibaca ulang dengan benar = "dibetulkan" (jingga). Kata sangat pendek & huruf muqatta'ah yang tak
+  tertangkap tidak dihitung salah; ta'awudz/basmalah di awal diabaikan. Ketuk kata bertanda → kartu rincian
+  (kata benar, yang terdengar, dengar ayat; pengenal dijeda). Selesai → tanda salah masuk tahap Nilai Tahfidz.
+  Batasan: harakat, panjang-pendek, dan tajwid tidak dinilai; hanya riwayat Hafs; di Chrome suara diproses
+  server Google, di Safari oleh Apple; tidak ada rekaman yang disimpan. Belum diuji di HP asli.
 - **Penyaring kompas (v72)**: laporan user: di HP Android arah kompas kadang benar lalu melompat saat HP digeser sedikit.
   Kini median 5 bacaan terakhir + penghalus berbasis waktu (τ 0,3 dtk; 0,12 dtk untuk putaran > 30°), dan bila
   `deviceorientationabsolute` ada, aliran `deviceorientation` diabaikan. Rincian sensor menampilkan jumlah bacaan per jenis,
@@ -589,6 +599,7 @@ Lalu buka http://localhost:5510
 - `falak.js`: hisab jadwal shalat & kalender Hijriah (`Falak.jadwal`, `Falak.hijri`, `Falak.monthInfo`)
 - `kota.js`: daftar kabupaten/kota untuk jadwal shalat (dimuat saat memilih lokasi)
 - `makhraj.js`: materi & gambar animasi makhraj huruf (uji coba, hanya di mode pengembang)
+- `setor.js`: setor hafalan dengan pengenal suara & pencocok kata (uji coba, hanya di mode pengembang)
 - `sw.js`: service worker (mode offline)
 - Huruf: `hafs.woff2`, `shouba.woff2` (KFGQPC), `dk-madina.woff2` (DigitalKhatt, OFL 1.1), `surah-name-v1.woff2`
 - `manifest.webmanifest`, ikon `icon*.png`/`icon.svg`: supaya bisa dipasang sebagai aplikasi.
