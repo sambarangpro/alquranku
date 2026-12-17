@@ -225,6 +225,7 @@ a.ws-card:hover { border-color: var(--accent); }
 .ws-it.minor span, .ws-it.minor b { color: var(--muted); font-weight: 500; font-size: 14px; }
 .ws-it.cur { background: var(--accent-soft); }
 .ws-it.cur small { font-size: 11px; color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-left: 4px; }
+.ws-it.cur small .hs-until { text-transform: none; letter-spacing: 0; font-size: 12px; }
 .ws-it.nx { box-shadow: inset 3px 0 0 var(--accent); }
 .ws-it.nx b, .ws-it.nx span { color: var(--accent); }
 .ws-met { margin-top: 14px; }
@@ -2070,6 +2071,20 @@ body.mr-on .rd-tools .rt[data-act="mr-open"] { background: var(--accent-soft); }
 .hs-it em { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 3px 9px; border-radius: 99px; color: var(--accent); background: var(--accent-soft); white-space: nowrap; }
 .hs-it em.nx { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 .hs-t { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hs-tw { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.hs-until { font-size: 11.5px; font-weight: 600; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hs-until.warn { color: #b26a00; }
+.hs-nm b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Label "berlangsung": sebaris di layar lebar; di HP sempit pindah ke bawah nama agar nama tidak terpotong. */
+.hs-it em.cur-nm { display: none; }
+@media (max-width: 420px) {
+  .hs-it { gap: 10px; padding-right: 12px; }
+  .hs-it em { padding: 3px 7px; letter-spacing: .03em; }
+  .hs-it em.cur-row { display: none; }
+  .hs-it em.cur-nm { display: inline-block; align-self: flex-start; margin-top: 3px; }
+}
+:root[data-theme="dark"] .hs-until.warn { color: #ffb74d; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .hs-until.warn { color: #ffb74d; } }
 .hs-it.cur { background: color-mix(in srgb, var(--accent-soft) 70%, transparent); }
 .hs-it.nx .hs-t { color: var(--accent); }
 .hs-it.minor .hs-ic { background: color-mix(in srgb, var(--muted) 12%, transparent); color: var(--muted); }

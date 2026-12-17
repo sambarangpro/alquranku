@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v76'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v77'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 // Mode pengembang (v74): fitur uji coba (saat ini Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
@@ -5268,6 +5268,17 @@ function wsInfo() {
   const left = next ? Math.max(0, Math.round((next.at - n.min) * 60)) : 0; // detik
   return { n, j, h, malam, cur, next, left };
 }
+// Waktu shalat yang sedang berlangsung berakhir saat waktu berikutnya masuk (Subuh sampai terbit,
+// Maghrib sampai Isya, Isya sampai Subuh). 15 menit terakhir: "tinggal N menit" sebagai peringatan.
+const WS_WARN = 15 * 60;
+function wsUntil(I) {
+  if (!I.cur || !I.next) return null;
+  if (I.left <= WS_WARN) {
+    const m = Math.floor(I.left / 60);
+    return { txt: m < 1 ? 'segera berakhir' : `tinggal ${m} menit`, warn: true };
+  }
+  return { txt: `sampai ${hhmm(I.next.at % 1440)}`, warn: false };
+}
 const leftStr = (s, long) => {
   const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
   if (long) return `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}`;
@@ -5331,12 +5342,16 @@ function wsHomeHTML() {
   if (!L || !I.j) return hero;
   const todayH = Falak.hijri(n.y, n.m, n.d, hjAdj);
   const nxToday = nx && nx.dn === n.dn ? nx.k : null;
+  const un = wsUntil(I);
+  // Waktu yang sedang berlangsung: jam mulainya + "sampai jam berakhirnya" (bukan jam saat ini).
   const row = (k, t, minor) => `
         <div class="hs-it${minor ? ' minor' : ''}${k === I.cur ? ' cur' : ''}${k === nxToday ? ' nx' : ''}">
           <span class="hs-ic">${icon(WS_IC[k])}</span>
-          <span class="hs-nm"><b>${HS_LABEL[k]}</b><small lang="ar" dir="rtl">${WS_AR[k]}</small></span>
-          ${k === I.cur ? '<em>sekarang</em>' : k === nxToday ? '<em class="nx">berikutnya</em>' : ''}
-          <b class="hs-t">${hhmm(t)}</b>
+          <span class="hs-nm"><b>${HS_LABEL[k]}</b><small lang="ar" dir="rtl">${WS_AR[k]}</small>${k === I.cur ? '<em class="cur-nm">berlangsung</em>' : ''}</span>
+          ${k === I.cur ? '<em class="cur-row">berlangsung</em>' : k === nxToday ? '<em class="nx">berikutnya</em>' : ''}
+          ${k === I.cur && un
+    ? `<span class="hs-tw"><b class="hs-t">${hhmm(t)}</b><small id="ws-until" class="hs-until${un.warn ? ' warn' : ''}">${un.txt}</small></span>`
+    : `<b class="hs-t">${hhmm(t)}</b>`}
         </div>`;
   const wajib = (todayH && todayH.m === 9 ? ['imsak'] : []).concat(WS_WAJIB);
   const ml = wsMalam(I);
@@ -6467,7 +6482,7 @@ function wsTodayHTML(I) {
     ${I.next ? `<p class="ws-nextbig">${WS_LABEL[I.next.k]}${I.next.dn !== I.n.dn ? ' (besok)' : ''} dalam <b id="ws-left">${leftStr(I.left, true)}</b></p>` : ''}
     <div class="ws-list">${keys.map((k) => `
       <div class="ws-it${k === I.cur ? ' cur' : ''}${k === nextToday ? ' nx' : ''}${WS_WAJIB.includes(k) ? '' : ' minor'}">
-        <span>${WS_LABEL[k]}${k === I.cur ? ' <small>sekarang</small>' : ''}</span><b>${hhmm(I.j[k])}</b></div>`).join('')}
+        <span>${WS_LABEL[k]}${k === I.cur ? ` <small>berlangsung${wsUntil(I) ? ` · <span id="ws-until" class="hs-until${wsUntil(I).warn ? ' warn' : ''}">${wsUntil(I).txt}</span>` : ''}</small>` : ''}</span><b>${hhmm(I.j[k])}</b></div>`).join('')}
     </div>
     ${todayH.m === 9 ? '<p class="hint">Imsak: batas kehati-hatian 10 menit sebelum Subuh. Makan sahur tetap boleh sampai azan Subuh.</p>' : ''}
     <label class="field ws-met"><span>Metode hitung</span>
@@ -6581,6 +6596,8 @@ function wsTick() {
   wsSig = sig;
   const lf = $('#ws-left');
   if (lf) lf.textContent = leftStr(I.left, !!page);
+  const un = $('#ws-until'), u = wsUntil(I);
+  if (un && u) { un.textContent = u.txt; un.classList.toggle('warn', u.warn); }
   const ck = $('#ws-clock');
   if (ck) ck.innerHTML = `${hhmm(I.n.min)}<small>:${pad2(I.n.sec)}</small>`;
 }

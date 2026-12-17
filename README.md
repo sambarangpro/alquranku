@@ -385,6 +385,11 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   v75: gerak bibir diperbaiki. ب م rapat (aliran udara tertahan), و dimonyongkan (aliran keluar lewat celah),
   ف bibir bawah naik ke ujung gigi seri atas; penanda makhraj bibir berupa lingkaran putus-putus supaya bibir
   tetap terlihat, dan gambar kecil "Tampak depan" (mulut) untuk ف dan ب م و.
+- **Penanda waktu shalat berlangsung (v77)**: di jadwal Beranda & halaman Jadwal, label "sekarang" diganti
+  "berlangsung" dan di bawah jam mulainya tertulis "sampai HH:MM" (jam waktu berikutnya masuk: Subuh sampai
+  terbit, Maghrib sampai Isya, Isya sampai Subuh). 15 menit terakhir: "tinggal N menit" / "segera berakhir"
+  berwarna peringatan. Laporan user: "sekarang 18:13" terbaca seolah jam saat ini. Di HP ≤ 420 px label
+  pindah ke bawah nama agar nama tidak terpotong. Batas waktu tidak diubah (mengikuti definisi jadwal).
 - **Setor hafalan, deteksi salah (v76, uji coba di mode pengembang)**: di sesi Tahfidz ada tombol "Setor hafalan ·
   deteksi salah". Semua kata disembunyikan (kotak abu-abu); pengenal suara bawaan peramban (Web Speech API,
   `ar-SA`) mendengarkan, dan tiap kata yang terdengar dicocokkan dengan kata berikutnya (`setor.js`). Pencocokan
