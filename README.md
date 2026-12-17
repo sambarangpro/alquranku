@@ -385,6 +385,12 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   v75: gerak bibir diperbaiki. ب م rapat (aliran udara tertahan), و dimonyongkan (aliran keluar lewat celah),
   ف bibir bawah naik ke ujung gigi seri atas; penanda makhraj bibir berupa lingkaran putus-putus supaya bibir
   tetap terlihat, dan gambar kecil "Tampak depan" (mulut) untuk ف dan ب م و.
+- **Sorotan ayat (v79)**: cahaya (glow) di tepi huruf untuk ayat murottal, ayat tujuan lompatan dan ayat yang
+  menunya terbuka diganti mode sorotan: ayat itu tampil jelas seperti biasa, ayat lain (juga kepala surah &
+  basmalah) diredupkan (`--spot-dim: .65`, transisi .35 dtk). Urutan: menu ayat > tujuan (3,6 dtk) > murottal.
+  Kata beda riwayat & keterangan cara baca di halaman mushaf tidak ikut diredupkan. Tampilan per ayat: kartu
+  lain diredupkan, kartu murottal bergaris hijau tipis tanpa cahaya. `spotUpdate()` di app.js memasang `.spot`
+  & `body.ay-spot`; `route()` menghapusnya sebelum tampilan baru.
 - **Huruf halaman Mushaf Madinah memanjang (v78)**: pilihan huruf halaman mushaf baru dan menjadi bawaan
   ("Mushaf Madinah memanjang"): huruf halaman resmi **KFGQPC QCF V2** (Mujamma' Malik Fahd, cetakan 1421 H),
   satu file huruf per halaman (`qpc/p1.woff2` … `qpc/p604.woff2`, ±95 MB, dari CDN huruf quran.com). Setiap kata

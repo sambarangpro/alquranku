@@ -350,8 +350,6 @@ a.row:hover { background: var(--accent-soft); }
   scroll-margin-top: 84px; transition: background .3s, border-color .3s;
 }
 .ayat.playing { background: var(--accent-soft); border-color: var(--accent); }
-.ayat.flash { animation: flash 2s ease; }
-@keyframes flash { 0%, 40% { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); } 100% { box-shadow: none; } }
 .ayat-bar { display: flex; align-items: center; justify-content: space-between; }
 .num { font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 3px 10px; border-radius: 99px; }
 .actions { display: flex; gap: 2px; color: var(--muted); }
@@ -859,19 +857,15 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
 .frame .pw { position: relative; border-radius: 4px; }
 .frame .pw.end { color: var(--ayah-mark); }
 .frame .pw.qv { color: var(--qv-c); animation: qv-glow 2.4s ease-in-out infinite; }
-/* Ayat tujuan lompatan (pilih ayat/surah/juz, pencarian): menyala sekali, tanpa latar seperti teks terpilih. */
-:root { --ag-c: #f5a400; }
-:root[data-theme="dark"] { --ag-c: #ffd666; }
-@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --ag-c: #ffd666; } }
-@keyframes ayat-glow {
-  0%, 100% { text-shadow: none; }
-  15%, 70% {
-    text-shadow: 0 0 .05em var(--ag-c), 0 0 .18em var(--ag-c),
-                 0 0 .45em color-mix(in srgb, var(--ag-c) 85%, transparent),
-                 0 0 .9em color-mix(in srgb, var(--ag-c) 60%, transparent);
-  }
-}
-.mushaf .frame .pw.hl { animation: ayat-glow 3.5s ease-in-out 1; }
+/* Sorotan ayat (v79), pengganti cahaya (glow) di tepi huruf: ayat yang dibaca murottal, ayat tujuan lompatan
+   (sementara) dan ayat yang menunya terbuka tampil jelas seperti biasa, ayat lain diredupkan sedikit.
+   Kata beda riwayat (merah) & keterangan cara baca tidak ikut diredupkan (tanda itu diutamakan).
+   Kelas .spot & body.ay-spot dipasang oleh spotUpdate() di app.js. */
+:root { --spot-dim: .65; }
+.frame .pw, .frame .ln.hdr, .frame .ln.bsm, .ayat-list .ayat { transition: opacity .35s ease; }
+body.ay-spot .frame .pw:not(.spot):not(.qv):not(.kt),
+body.ay-spot .frame .ln.hdr, body.ay-spot .frame .ln.bsm,
+body.ay-spot .ayat-list .ayat:not(.spot) { opacity: var(--spot-dim); }
 /* Bacaan terakhir (ditandai sendiri): pita kecil menggantung di atas nomor ayat itu. */
 :root { --rmk-c: #c2410c; }
 :root[data-theme="dark"] { --rmk-c: #fb923c; }
@@ -889,20 +883,7 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
   content: ''; position: absolute; top: calc(50% - .62em); right: -.12em; width: .28em; height: .28em; border-radius: 50%;
   background: var(--nt-c); box-shadow: 0 0 0 .06em var(--bg); pointer-events: none;
 }
-/* Ayat yang menunya sedang terbuka */
-/* v60: bukan latar blok seperti teks terpilih, melainkan huruf yang menyala hijau (lebih terang dari
-   ayat murottal) dan berdenyut sekali saat menu dibuka. Kata beda riwayat & keterangan cara baca tetap
-   memakai cahayanya sendiri. */
-.frame .pw.asel:not(.qv):not(.kt) {
-  text-shadow: 0 0 .07em var(--mr-c), 0 0 .3em var(--mr-c), 0 0 .75em color-mix(in srgb, var(--mr-c) 80%, transparent),
-               0 0 1.3em color-mix(in srgb, var(--mr-c) 45%, transparent);
-  animation: asel-in .5s ease-out 1;
-}
-@keyframes asel-in {
-  from { text-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
-  60% { text-shadow: 0 0 .1em var(--mr-c), 0 0 .45em var(--mr-c), 0 0 1.1em var(--mr-c), 0 0 1.8em color-mix(in srgb, var(--mr-c) 60%, transparent); }
-}
-@media (prefers-reduced-motion: reduce) { .frame .pw.asel:not(.qv):not(.kt) { animation: none; } }
+/* Ayat yang menunya sedang terbuka: memakai sorotan ayat (v79), lihat "Sorotan ayat" di atas. */
 .page-wrap.read .frame .pw.end { cursor: pointer; }
 .mark-mode .page-wrap.read .frame .pw.end { cursor: default; }
 /* Balon menu ayat */
@@ -1241,34 +1222,12 @@ body.mr-on.has-bar .mr-bar { bottom: calc(80px + env(safe-area-inset-bottom)); }
 body.mr-on.has-bar { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
 body.mr-on.has-bar .toast { bottom: calc(160px + env(safe-area-inset-bottom)); }
 @media (max-width: 380px) { .mr-bar .icon-btn { width: 34px; } .mr-bar .mr-play { width: 40px; height: 40px; } }
-/* Ayat murottal (dipilih untuk diputar / sedang dibaca): menyala hijau, tanpa latar seperti teks terpilih.
-   Saat terputar cahayanya bernapas pelan; saat dijeda menyala diam. Warna huruf & tajwid tidak berubah;
-   kata beda riwayat (merah) dan keterangan cara baca (biru) tetap memakai cahayanya sendiri. */
+/* Ayat murottal (dipilih untuk diputar / sedang dibaca): memakai sorotan ayat (v79), lihat "Sorotan ayat".
+   Di tampilan per ayat kartunya juga bergaris hijau tipis (tanpa cahaya). */
 :root { --mr-c: #00a896; }
 :root[data-theme="dark"] { --mr-c: #3ddcc4; }
 @media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --mr-c: #3ddcc4; } }
-.frame .pw.mr-cur:not(.qv):not(.kt), .ayat.mr-cur .arab {
-  text-shadow: 0 0 .06em var(--mr-c), 0 0 .26em color-mix(in srgb, var(--mr-c) 90%, transparent),
-               0 0 .7em color-mix(in srgb, var(--mr-c) 65%, transparent);
-}
-@keyframes mr-glow {
-  0%, 100% {
-    text-shadow: 0 0 .05em color-mix(in srgb, var(--mr-c) 85%, transparent),
-                 0 0 .2em color-mix(in srgb, var(--mr-c) 60%, transparent),
-                 0 0 .5em color-mix(in srgb, var(--mr-c) 35%, transparent);
-  }
-  50% {
-    text-shadow: 0 0 .1em var(--mr-c), 0 0 .36em var(--mr-c),
-                 0 0 1em color-mix(in srgb, var(--mr-c) 75%, transparent);
-  }
-}
-body.mr-playing .frame .pw.mr-cur:not(.qv):not(.kt), body.mr-playing .ayat.mr-cur .arab {
-  animation: mr-glow 2.2s ease-in-out infinite;
-}
-.ayat.mr-cur {
-  border-color: var(--mr-c);
-  box-shadow: 0 0 0 1px var(--mr-c), 0 0 16px color-mix(in srgb, var(--mr-c) 35%, transparent);
-}
+.ayat.mr-cur { border-color: var(--mr-c); }
 /* Panel murottal */
 dialog#mr-dlg {
   border: 0; padding: 0;

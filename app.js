@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v78'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v79'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 // Mode pengembang (v74): fitur uji coba (saat ini Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
@@ -641,6 +641,7 @@ function route() {
   rkLive = null;
   setTimeout(rkTick, 0);
   const seq = ++routeSeq;
+  document.body.classList.remove('ay-spot'); spotHlCard = null; // sorotan ayat dihitung ulang setelah tampilan baru
   if (MR.followNav) MR.followNav = false; else if (MR.on) MR.userNavAt = Date.now();
   stopQuiz();
   tq = null;
@@ -2357,7 +2358,7 @@ async function renderSurah(n, target, seq) {
     const el = $('#a' + target);
     if (el) {
       el.scrollIntoView({ block: 'start' });
-      el.classList.add('flash');
+      spotCard(el);
     }
   }
   watchReading(n, d);
@@ -3009,16 +3010,35 @@ function flashNote(n) {
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => els.forEach((el) => el.classList.remove('flash')), 1800);
 }
-// Ayat tujuan ("surah:ayat") menyala sekali (cahaya emas di sekeliling huruf naik lalu padam),
-// tanpa latar sorotan seperti teks terpilih.
+// Ayat tujuan ("surah:ayat") disorot sebentar: ayat itu jelas, ayat lain redup, lalu kembali seperti biasa.
 let ayatFlashTimer = null;
 function flashAyat(k) {
   $$('.frame .pw.hl').forEach((el) => el.classList.remove('hl'));
   const hl = $$(`.frame .pw[data-k="${k}"]`);
-  void document.body.offsetWidth; // ayat yang sama dipilih lagi: animasinya mulai ulang
   hl.forEach((el) => el.classList.add('hl'));
+  spotUpdate();
   clearTimeout(ayatFlashTimer);
-  ayatFlashTimer = setTimeout(() => hl.forEach((el) => el.classList.remove('hl')), 3600);
+  ayatFlashTimer = setTimeout(() => { hl.forEach((el) => el.classList.remove('hl')); spotUpdate(); }, 3600);
+}
+/* Sorotan ayat (v79), pengganti cahaya di tepi huruf: satu ayat tampil jelas, ayat lain diredupkan sedikit
+   (CSS "Sorotan ayat"). Urutan: ayat yang menunya terbuka > ayat tujuan lompatan > ayat murottal.
+   Tampilan per ayat: kartu tujuan (sementara) > kartu murottal. */
+var spotHlCard = null, spotCardTimer = null; // var: route() bisa memakainya sebelum baris ini dijalankan
+function spotCard(el) {
+  spotHlCard = el;
+  spotUpdate();
+  clearTimeout(spotCardTimer);
+  spotCardTimer = setTimeout(() => { spotHlCard = null; spotUpdate(); }, 3600);
+}
+function spotUpdate() {
+  const w = $('.frame .pw.asel') || $('.frame .pw.hl') || $('.frame .pw.mr-cur');
+  const k = w ? w.dataset.k : '';
+  $$('.frame .pw.spot').forEach((x) => { if (x.dataset.k !== k) x.classList.remove('spot'); });
+  if (k) $$(`.frame .pw[data-k="${k}"]`).forEach((x) => x.classList.add('spot'));
+  const card = (spotHlCard && spotHlCard.isConnected && spotHlCard) || $('.ayat-list .ayat.mr-cur');
+  $$('.ayat-list .ayat.spot').forEach((x) => { if (x !== card) x.classList.remove('spot'); });
+  if (card) card.classList.add('spot');
+  document.body.classList.toggle('ay-spot', !!(k || card));
 }
 
 /* ---------------- Mode baca: bilah alat tersembunyi ----------------
@@ -7434,6 +7454,7 @@ function renderAyatMenu() {
   $$('.w.sel, .pw.sel, mark.qv.sel').forEach((x) => x.classList.remove('sel'));
   $$('.pw.asel').forEach((x) => x.classList.remove('asel'));
   $$(`.frame .pw[data-k="${m.k}"]`).forEach((x) => x.classList.add('asel'));
+  spotUpdate();
   const note = state.notes[m.k];
   const rmOn = !!(state.readMark && state.readMark.surah === m.s && state.readMark.ayat === m.a);
   const bmOn = isMarked(m.s, m.a);
@@ -7615,6 +7636,7 @@ function closeWordSheet() {
   wsTarget = null;
   bedaOpen = false;
   amFor = null;
+  spotUpdate();
 }
 function wordSheetEl(label) {
   let sh = $('#word-sheet');
@@ -8762,13 +8784,14 @@ function mrShow() {
 }
 function mrMark() {
   $$('.mr-cur').forEach((x) => x.classList.remove('mr-cur'));
-  if (!MR.on || !state.settings.mrFollow) return;
-  const seg = MR.segs[MR.i];
-  if (!seg || seg.a < 1) return;
-  if (current) {
-    const el = current.n === MR.s ? $('#a' + seg.a) : null;
-    if (el) el.classList.add('mr-cur');
-  } else if (pageCur && !pageCur.hafal) $$(`.frame .pw[data-k="${MR.s}:${seg.a}"]`).forEach((x) => x.classList.add('mr-cur'));
+  const seg = MR.on && state.settings.mrFollow ? MR.segs[MR.i] : null;
+  if (seg && seg.a >= 1) {
+    if (current) {
+      const el = current.n === MR.s ? $('#a' + seg.a) : null;
+      if (el) el.classList.add('mr-cur');
+    } else if (pageCur && !pageCur.hafal) $$(`.frame .pw[data-k="${MR.s}:${seg.a}"]`).forEach((x) => x.classList.add('mr-cur'));
+  }
+  spotUpdate();
 }
 // Ikut pindah ke halaman/ayat yang dibaca (kecuali pengguna baru saja pindah halaman sendiri, atau sedang
 // membuka menu/lembar).
