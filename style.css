@@ -767,6 +767,12 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
 .frame.measure .ln { width: max-content; justify-content: flex-start; }
 .frame .ln.center { justify-content: center; gap: .32em; }
 .frame .ln.hdr, .frame .ln.bsm { justify-content: center; }
+/* Huruf halaman Mushaf Madinah (KFGQPC QCF V2): satu glif per kata yang sudah memanjang sesuai baris cetak,
+   jadi tanpa jarak tambahan antarkata. Isi lain di dalam kata (tanda waqaf pribadi, huruf awal Tahfidz)
+   tetap memakai huruf KFGQPC Hafs. */
+.frame.qpc .ln, .frame.qpc .ln.center { gap: 0; }
+.frame.qpc .pw.qp { font-family: var(--qpc-f), 'KFGQPC Hafs', serif; }
+.frame.qpc .pw.qp > *, .frame.qpc .pw.qp::before, .frame.qpc .pw.qp::after { font-family: 'KFGQPC Hafs', var(--arab-font); }
 /* Kepala surah: nama surah (font "Surah name font v1" dari QUL/Tarteel, gaya Mushaf Madinah 1405 H)
    di tengah bingkai yang dipilih di Pengaturan (data-sh-frame). Letak tegaknya disetel centerShNames()
    supaya tinta hurufnya tepat di tengah bingkai. */

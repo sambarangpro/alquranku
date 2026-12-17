@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v77'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v78'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 // Mode pengembang (v74): fitur uji coba (saat ini Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
@@ -87,6 +87,16 @@ const KET_URL = localURL('keterangan-bacaan.json', 1);
 // mushaf "DigitalKhatt". Hanya dimuat bila huruf itu dipilih (tidak termasuk DATA_URLS).
 const DK_URL = localURL('dk-hafs.json');
 const DK_SY_URL = localURL('dk-syubah.json');
+// Huruf halaman Mushaf Madinah memanjang: KFGQPC QCF V2 (Mujamma' Malik Fahd, cetakan 1421 H), satu file huruf
+// per halaman (qpc/p1.woff2 … p604.woff2). Setiap kata satu glif yang sudah memanjang sesuai baris cetaknya.
+// qpc-hafs.json: kode glif per kata + tata letak barisnya sendiri (cetakan 1421 H; beberapa baris berbeda dari
+// pages-hafs.json yang 1441 H, halamannya sama). Hanya Hafs; Syu'bah dan tampilan warna tajwid tetap memakai
+// huruf KFGQPC (warna tajwid perlu huruf per huruf, sedangkan di sini satu kata satu glif).
+const QPC_URL = localURL('qpc-hafs.json');
+const QPC_CACHE = 'alquranku-qpc-v1'; // sama dengan sw.js
+const qpcFontURL = (p) => new URL(`qpc/p${p}.woff2`, location.href).href;
+// Lebar baris penuh huruf QCF V2 (em), diukur pada 604 halaman: median 15,57; persentil ke-90 15,71; ke-99 15,83.
+const QPC_LINE_EM = 15.75;
 const DATA_URLS = [SYUBAH_URL, HAFS_KF_URL, BEDA_URL, BEDA_HAFS_URL, PAGES_URL.hafs, PAGES_URL.syubah, PANDUAN_URL, KET_URL];
 
 const ARAB_FONTS = {
@@ -98,7 +108,8 @@ const ARAB_FONTS = {
 };
 // Huruf halaman mushaf (Hafs & Syu'bah). KFGQPC: Hafs = KFGQPC Hafs, Syu'bah = KFGQPC Shouba.
 const MUSHAF_FONTS = {
-  kfgqpc: 'KFGQPC — Mushaf Madinah (bawaan)',
+  qpc: 'Mushaf Madinah memanjang (bawaan)',
+  kfgqpc: 'KFGQPC — huruf biasa',
   dk: 'DigitalKhatt New Madina',
 };
 // Nama surah di kepala surah halaman mushaf memakai "Surah name font v1" (QUL/Tarteel, gaya Mushaf
@@ -242,7 +253,7 @@ const DEFAULT_SETTINGS = {
   arabSize: 34,
   transSize: 16,
   arabFont: 'amiri',
-  mushafFont: 'kfgqpc', // huruf halaman mushaf Hafs & Syu'bah (MUSHAF_FONTS)
+  mushafFont: 'qpc', // huruf halaman mushaf Hafs & Syu'bah (MUSHAF_FONTS)
   shFrame: 'pita', // bingkai nama surah di halaman mushaf (SH_FRAMES)
   riwayah: 'banding', // Hafs, dengan tanda perbedaan riwayat Syu'bah
   view: 'ayat', // 'ayat' (per ayat + terjemahan) | 'halaman' (halaman mushaf 15 baris)
@@ -286,7 +297,10 @@ function loadState() {
   settings.tjMat = Array.isArray(settings.tjMat) ? TQ_MAT.filter((k) => settings.tjMat.includes(k)) : [];
   if (!settings.tjMat.length) settings.tjMat = [...TQ_MAT];
   if (!SH_FRAMES[settings.shFrame]) settings.shFrame = 'pita';
-  if (!MUSHAF_FONTS[settings.mushafFont]) settings.mushafFont = 'kfgqpc';
+  if (!MUSHAF_FONTS[settings.mushafFont]) settings.mushafFont = 'qpc';
+  // v78: huruf Mushaf Madinah memanjang menjadi bawaan; pengguna lama yang memakai bawaan lama (KFGQPC) ikut
+  // dipindah sekali. Yang memilih DigitalKhatt tetap.
+  if (!settings.mfQpc) { if (settings.mushafFont === 'kfgqpc') settings.mushafFont = 'qpc'; settings.mfQpc = 1; }
   if (!ARAB_FONTS[settings.arabFont]) settings.arabFont = 'amiri';
   if (!['dua', 'satu'].includes(settings.pageSpread)) settings.pageSpread = 'dua';
   if (!QARI[settings.mrHafs] || QARI[settings.mrHafs].riw !== 'hafs') settings.mrHafs = DEFAULT_SETTINGS.mrHafs;
@@ -564,6 +578,32 @@ async function getSyubah() {
   return syubahData;
 }
 
+// Data & huruf halaman QCF V2. Huruf tiap halaman dimuat sebagai FontFace (disimpan service worker di
+// QPC_CACHE); paling banyak QPC_KEEP huruf halaman dipegang di memori, yang paling lama tak dipakai dilepas.
+async function qpcData() {
+  const j = await getLocal(QPC_URL);
+  if (!j || !Array.isArray(j.s) || j.s.length !== 114 || !Array.isArray(j.p) || j.p.length !== 604) throw new Error('Data huruf Mushaf Madinah tidak valid');
+  return j;
+}
+const QPC_KEEP = 12;
+const qpcFaces = new Map(); // halaman -> { face, ready: Promise<boolean> }
+function qpcFace(p) {
+  if (!(p >= 1 && p <= 604) || typeof FontFace === 'undefined') return Promise.resolve(false);
+  let f = qpcFaces.get(p);
+  if (f) { qpcFaces.delete(p); qpcFaces.set(p, f); return f.ready; }
+  const face = new FontFace(`qpc-p${p}`, `url("${qpcFontURL(p)}") format("woff2")`, { display: 'block' });
+  f = { face, ready: face.load().then(() => { document.fonts.add(face); return true; }).catch(() => { qpcFaces.delete(p); return false; }) };
+  qpcFaces.set(p, f);
+  for (const [k, v] of qpcFaces) {
+    if (qpcFaces.size <= QPC_KEEP) break;
+    if (k === p || (pageCur && pageCur.ps && pageCur.ps.includes(k))) continue;
+    document.fonts.delete(v.face);
+    qpcFaces.delete(k);
+  }
+  return f.ready;
+}
+let qpcWarned = false;
+
 // Penanda akhir ayat pada font KFGQPC: U+FC00 + (nomor ayat - 1).
 const kfgqpcMark = (no) => String.fromCodePoint(0xFC00 + no - 1);
 
@@ -737,7 +777,8 @@ const appFoot = () => `
 const aboutHTML = () => `
       <p class="source">Teks Hafs, Latin &amp; terjemahan Kemenag RI:
         <a href="https://equran.id" target="_blank" rel="noopener">equran.id</a>.
-        Teks Mushaf Madinah Hafs &amp; Syu'bah: KFGQPC Uthmanic Hafs v0.18 &amp; Shouba v0.8 (Mujamma' Malik Fahd).</p>
+        Teks Mushaf Madinah Hafs &amp; Syu'bah: KFGQPC Uthmanic Hafs v0.18 &amp; Shouba v0.8 (Mujamma' Malik Fahd).
+        Huruf halaman Mushaf Madinah memanjang: KFGQPC QCF V2 (Mujamma' Malik Fahd), data kata dari api.quran.com.</p>
       <p class="copyright"><span data-act="dev-tap">Al-Qur'anku ${APP_VERSION}</span><br>${COPYRIGHT}</p>`;
 
 // Kartu lanjut membaca. Bacaan terakhir yang ditandai sendiri didahulukan; tanpa tanda, posisi terakhir
@@ -2419,7 +2460,7 @@ const CENTER_LINES = {
 function buildPage(p, ctx) {
   const { L, T, beda, hafal } = ctx;
   const rows = L.p[p - 1];
-  const centerAt = CENTER_LINES[p] || [];
+  const centerAt = (ctx.Q ? ctx.Q.c && ctx.Q.c[p] : CENTER_LINES[p]) || [];
   let first = null;
   const surahsHere = [];
   const notes = []; // { line, n, text }
@@ -2434,15 +2475,16 @@ function buildPage(p, ctx) {
     }
     if (ln[0] === 'B') return `<div class="ln bsm" lang="ar" dir="rtl">${esc((ctx.D || T)[0][0])}</div>`;
     let out = '';
-    for (const [s, a, from, to] of ln) {
-      if (!first) first = [s, a];
+    for (const [s, a, from, to, eAt] of ln) {
+      const toks = T[s - 1][a - 1].split(/[  ]/);
+      if (!first && from < toks.length) first = [s, a];
       // Awal rub'/hizb/juz di baris ini → tanda tepi (halaman 1 tidak bertanda, seperti Mushaf Madinah).
       const ri = from === 0 ? RUB_IDX.get(`${s}:${a}`) : undefined;
       if (ri) rubMarks.push({ line: li, i: ri });
       if (!surahsHere.includes(s)) surahsHere.push(s);
       // Pemisah token WAJIB spasi + nbsp (nbsp ada sesudah ۞ di awal 199 ayat): sama dengan indeks
       // pages-*.json & beda-*.json. Bila nbsp hilang, kata/tanda di ayat-ayat itu bergeser satu.
-      const toks = T[s - 1][a - 1].split(/[  ]/);
+      // (toks dibuat di awal perulangan.)
       const qv = beda ? beda[`${s}:${a}`] || [] : [];
       // Tanda waqaf/ibtida' pribadi (hanya bila susunan kata cocok dengan teks yang tampil).
       const wbr = wbFor(s, a, T[s - 1][a - 1]);
@@ -2453,6 +2495,9 @@ function buildPage(p, ctx) {
       // Satuan kosong = kata yang tandanya tidak tergambar benar di DigitalKhatt (isymam ۬ pada د, Syu'bah
       // 18:2 & 18:76) → tetap teks & huruf KFGQPC riwayat itu.
       const dkw = ctx.D ? ctx.D[s - 1][a - 1].split(' ') : null;
+      // Huruf Mushaf Madinah (QCF V2): kode glif per token (kata & ۞); kosong = sudah tergabung di glif token
+      // sebelumnya. Tanda waqaf & ۩ sudah tergambar di dalam glif kata. Kode terakhir = penanda akhir ayat.
+      const qt = ctx.Q ? ctx.Q.s[s - 1][a - 1].split(' ') : null;
       let wi = toks.slice(0, from).filter(isWordTok).length - 1;
       for (let r = from; r <= to; r++) {
         const t = toks[r];
@@ -2465,7 +2510,8 @@ function buildPage(p, ctx) {
         let shown = t;
         if (isWordTok(t)) {
           wi++;
-          if (dkw && dkw[wi]) shown = dkw[wi];
+          if (qt) { shown = qt[r] || ''; cls += ' qp'; }
+          else if (dkw && dkw[wi]) shown = dkw[wi];
           else if (dkw) cls += ` ${ctx.fontCls}`;
           wAttr = ` data-w="${wi}" data-t="${esc(t)}"`;
           const bd = badges.get(wi);
@@ -2477,6 +2523,10 @@ function buildPage(p, ctx) {
             ctx.quizWords.push({ t, s, a });
             continue;
           }
+        } else if (qt) {
+          if (!qt[r]) continue; // ۞ yang sudah tergambar di glif kata sesudahnya
+          shown = qt[r];
+          cls += ' qp';
         }
         if (q) {
           cls += ' qv';
@@ -2491,7 +2541,12 @@ function buildPage(p, ctx) {
         const tparts = tjp ? (shown === t ? tjp[r] : tjMapDK(tjp[r], shown)) : null;
         out += `<span class="${cls}" data-k="${s}:${a}"${wAttr}${qnAttr}>${tparts ? tjHTML(tparts, shown) : esc(shown)}${sup}</span>`;
       }
-      if (to === toks.length - 1) out += `<span class="pw end" data-k="${s}:${a}">${ctx.D ? `۝${arabDigits(a)}` : kfgqpcMark(a)}</span>`;
+      // Penanda akhir ayat: di baris token terakhir, kecuali tata letak QCF V2 menulisnya di baris berikutnya
+      // (eAt 0 = bukan di baris ini, 1 = baris ini hanya memuat penanda akhir).
+      if (eAt === undefined ? to === toks.length - 1 : eAt === 1) {
+        out += qt ? `<span class="pw end qp" data-k="${s}:${a}">${qt[qt.length - 1]}</span>`
+          : `<span class="pw end" data-k="${s}:${a}">${ctx.D ? `۝${arabDigits(a)}` : kfgqpcMark(a)}</span>`;
+      }
     }
     const center = p <= 2 || centerAt.includes(li + 1);
     return `<div class="ln txt${center ? ' center' : ''}">${out}</div>`;
@@ -2507,7 +2562,7 @@ function buildPage(p, ctx) {
   const headS = HEAD_SURAH[p] || [first[0]];
   const juz = HEAD_JUZ[p] || juzOf(first[0], first[1]);
   const hizb = Math.max(hizbOf(first[0], first[1]), juz * 2 - 1);
-  return { p, rows: rows.length, html, first, surahsHere, notes, rubMarks, headS, juz, hizb };
+  return { p, rows: rows.length, html, first, surahsHere, notes, rubMarks, headS, juz, hizb, qpc: !!ctx.Q };
 }
 
 // HTML satu halaman: bingkai, nomor halaman, catatan tepi, tanda tepi rub'. bar = bilah atas (1 halaman)
@@ -2536,7 +2591,7 @@ function pageHTML(pg, ctx, bar) {
   return `
       <div class="mpage ${pg.p % 2 ? 'odd' : 'even'}" data-p="${pg.p}" style="--rows:${pg.rows}">
         ${bar}
-        <div class="frame ${frameCls}${tj ? ' tj-on' : ''}" lang="ar" dir="rtl">${pg.html}</div>
+        <div class="frame ${frameCls}${tj ? ' tj-on' : ''}${pg.qpc ? ' qpc' : ''}"${pg.qpc ? ` style="--qpc-f:qpc-p${pg.p}"` : ''} lang="ar" dir="rtl">${pg.html}</div>
         <div class="pg-foot">
           <button type="button" class="pill pg-pill" data-act="pg-strip" title="Ketuk atau tahan untuk memilih halaman"
             aria-label="Halaman ${pg.p}. Ketuk atau tahan untuk memilih halaman">Hal. ${pg.p}<span class="sep" aria-hidden="true"></span><span lang="ar" aria-hidden="true">${arabDigits(pg.p)}</span></button>
@@ -2554,6 +2609,11 @@ async function renderPage(p, seq, hafal = false, tf = null) {
   const fontCls = inner === 'syubah' ? 'kfgqpc' : 'kf-hafs';
   const noteCls = inner === 'syubah' ? 'kf-hafs' : 'kfgqpc';
   let dk = state.settings.mushafFont === 'dk';
+  // Huruf Mushaf Madinah memanjang: Hafs saja. Diutamakan di atas warna tajwid (keputusan pengguna, v78):
+  // warna tajwid per huruf tidak bisa pada glif per kata, jadi halaman berhuruf ini tampil tanpa warna tajwid.
+  // Warna tajwid tetap ada di tampilan per ayat, "Tajwid ayat ini", dan huruf KFGQPC/DigitalKhatt.
+  let qpc = state.settings.mushafFont === 'qpc' && inner === 'hafs';
+  const tjOn = !hafal && !tf && tjReady();
   const withNotes = !hafal && !tf && (riw === 'banding' || riw === 'bandingS');
   const base = hafal ? '#/hafalan/' : '#/hal/';
   // 2 halaman: halaman ganjil (kanan) + genap sesudahnya (kiri), apa pun nomor halaman di alamat.
@@ -2589,13 +2649,27 @@ async function renderPage(p, seq, hafal = false, tf = null) {
     </header>
     <main class="page-wrap${hafal ? '' : ' read'}${spread ? ' spread-on' : ''}${mode === 'scroll' ? ' scroll-on' : ''}" id="reader"><div class="loading">Memuat halaman…</div></main>`;
 
-  let L, T, D = null, beda = null, list = null;
+  let L, T, D = null, Q = null, beda = null, list = null;
   try {
     [L, T] = await Promise.all([getLayout(inner), mushafText(inner === 'syubah' ? SYUBAH_URL : HAFS_KF_URL), getPanduan(), getKet()]);
     if (dk) {
       try { D = await mushafText(inner === 'syubah' ? DK_SY_URL : DK_URL); } catch (e) {
         dk = false;
         if (seq === routeSeq) toast('Huruf DigitalKhatt belum tersimpan di perangkat; sementara memakai huruf KFGQPC.', 4500);
+      }
+    }
+    if (qpc) {
+      try {
+        Q = await qpcData();
+        const ok = await Promise.all(ps.map(qpcFace));
+        if (!ok.every(Boolean)) throw new Error('huruf halaman');
+      } catch (e) {
+        qpc = false;
+        Q = null;
+        if (seq === routeSeq && !qpcWarned) {
+          qpcWarned = true;
+          toast('Huruf Mushaf Madinah halaman ini belum tersimpan di perangkat; sementara memakai huruf KFGQPC.', 4500);
+        }
       }
     }
     if (withNotes) beda = (await getLocal(riw === 'banding' ? BEDA_URL : BEDA_HAFS_URL)).d || {};
@@ -2608,7 +2682,7 @@ async function renderPage(p, seq, hafal = false, tf = null) {
 
   const nameOf = (s) => (list && list[s - 1] ? list[s - 1] : null);
   const frameCls = dk ? 'dk-madina' : fontCls;
-  const ctx = { L, T, D, beda, hafal, tf: !!tf, nameOf, inner, fontCls, frameCls, noteCls, withNotes, tj: !hafal && !tf && tjReady(), noteN: 0, quizWords: [] };
+  const ctx = { L: Q ? { ...L, p: Q.p } : L, T, D, Q, beda, hafal, tf: !!tf, nameOf, inner, fontCls, frameCls, noteCls, withNotes, tj: tjOn && !Q, noteN: 0, quizWords: [] };
   const pages = ps.map((q) => buildPage(q, ctx));
   const uniq = (arr) => [...new Set(arr)];
   const range = (arr) => (arr.length > 1 ? `${arr[0]}–${arr[arr.length - 1]}` : `${arr[0]}`);
@@ -2617,7 +2691,9 @@ async function renderPage(p, seq, hafal = false, tf = null) {
   const headS = uniq(pages.flatMap((x) => x.headS));
   const juzs = uniq(pages.map((x) => x.juz));
   const hizbs = uniq(pages.map((x) => x.hizb));
-  pageCur = { p: ps[0], ps, mode, first, hafal: hafal || !!tf, tf: !!tf, T, fontCls, nameOf, beda, inner, headS, juz: juzs[0], juzs };
+  pageCur = { p: ps[0], ps, mode, first, hafal: hafal || !!tf, tf: !!tf, T, fontCls, nameOf, beda, inner, headS, juz: juzs[0], juzs, qpc };
+  // Huruf halaman tetangga dimuat lebih dulu supaya geser halaman tetap lancar.
+  if (qpc) setTimeout(() => { const z = ps[ps.length - 1]; [z + 1, ps[0] - 1, z + 2, ps[0] - 2].forEach((q) => { qpcFace(q); }); }, 600);
   setTimeout(rkTick, 0);
   if (hafal && markMode) setMarkMode(false);
   const juzLbl = `Juz ${range(juzs)}, Hizb ${range(hizbs)}`;
@@ -2714,7 +2790,7 @@ const MAX_RATIO = 1.85; // batas tinggi:lebar saat halaman dipanjangkan mengisi 
 const MIN_RATIO = 1.3; // batas tinggi:lebar saat halaman dipadatkan di HP yang pendek
 // Lebar baris penuh (em) ≈ persentil ke-90 lebar alami semua baris (diukur: Hafs 18,15; Syu'bah 17,9;
 // DigitalKhatt 2,5% lebih lebar dari KFGQPC Hafs → 19).
-const LINE_EM = { 'kf-hafs': 18.5, kfgqpc: 18.3, 'dk-madina': 19 };
+const LINE_EM = { 'kf-hafs': 18.5, kfgqpc: 18.3, 'dk-madina': 19, qpc: QPC_LINE_EM };
 function fitPage() {
   const reader = $('#reader');
   const mps = $$('.mpage');
@@ -2774,7 +2850,7 @@ function fitPage() {
   if (((!hafal || tfm) && mode === 'single' && window.innerWidth < 700) || (full && mode !== 'scroll')) fh = Math.max(fw * MIN_RATIO, Math.min(availH, fw * MAX_RATIO));
   if (!hafal && availH > fh) reader.style.paddingTop = `${padTop + Math.floor((availH - fh) / 2)}px`;
   const lh = fh / 15;
-  const K = LINE_EM[['kfgqpc', 'dk-madina'].find((c) => frame.classList.contains(c)) || 'kf-hafs'];
+  const K = LINE_EM[['qpc', 'kfgqpc', 'dk-madina'].find((c) => frame.classList.contains(c)) || 'kf-hafs'];
   const fs = Math.min(fw / K, lh / 1.7);
   mps.forEach((m) => {
     m.style.setProperty('--fw', fw + 'px');
@@ -7944,6 +8020,7 @@ function openSettings(g) {
         <select name="pageSpread">${opt({ dua: '2 halaman berdampingan', satu: '1 halaman' }, s.pageSpread)}</select></label>
       <label class="field"><span>Huruf halaman mushaf</span>
         <select name="mushafFont">${opt(MUSHAF_FONTS, s.mushafFont)}</select></label>
+      <p class="hint" style="margin-top:-4px">Mushaf Madinah: huruf memanjang memenuhi baris seperti mushaf cetak (riwayat Hafs), tanpa warna tajwid. Riwayat Syu'bah memakai huruf KFGQPC. Untuk warna tajwid di halaman mushaf, pilih huruf KFGQPC atau DigitalKhatt.</p>
       <label class="field"><span>Huruf Arab per ayat (Hafs tanpa tanda beda)</span>
         <select name="arabFont">${opt(Object.fromEntries(Object.entries(ARAB_FONTS).map(([k, v]) => [k, v.label])), s.arabFont)}</select></label>
       <label class="field"><span>Bingkai nama surah (halaman mushaf)</span>
@@ -7964,7 +8041,7 @@ function openSettings(g) {
       <label class="switch"><input type="checkbox" name="showPanduan" ${s.showPanduan ? 'checked' : ''}><span>Tampilkan waqaf &amp; ibtida' panduan</span></label>
       <label class="switch"><input type="checkbox" name="tajwid" ${s.tajwid ? 'checked' : ''}><span>Tampilkan warna tajwid</span></label>
       <div class="tj-legend" id="tj-legend"${s.tajwid ? '' : ' hidden'}>${tjLegendHTML()}
-        <p class="hint" style="margin:4px 0 0">Tampil di halaman mushaf, dan di tampilan per ayat bila teksnya Mushaf Madinah (tanda beda riwayat menyala, atau riwayat Syu'bah). Daftar hukum tajwid satu ayat: tahan ayat di halaman mushaf, lalu pilih "Tajwid ayat ini".</p></div>` : ''}
+        <p class="hint" style="margin:4px 0 0">Tampil di halaman mushaf berhuruf KFGQPC/DigitalKhatt (huruf Mushaf Madinah memanjang tanpa warna tajwid), dan di tampilan per ayat bila teksnya Mushaf Madinah (tanda beda riwayat menyala, atau riwayat Syu'bah). Daftar hukum tajwid satu ayat: tahan ayat di halaman mushaf, lalu pilih "Tajwid ayat ini".</p></div>` : ''}
 
       ${has('jadwal') && hasFalak() ? `
       <p class="hint">Lokasi: ${s.lokasi ? `<b>${esc(s.lokasi.nama)}</b>` : 'belum diatur'}. Disimpan di perangkat ini saja.</p>
@@ -7979,7 +8056,11 @@ function openSettings(g) {
       <p class="hint" id="off-status">Memeriksa…</p>
       <div class="progress" id="off-progress" hidden><div></div></div>
       <button type="button" class="btn" data-act="download-all">Simpan semua surah ke perangkat</button>
-      <p class="hint">Setelah tersimpan, teks Arab, Latin &amp; terjemahan bisa dibaca tanpa internet.</p>` : ''}
+      <p class="hint">Setelah tersimpan, teks Arab, Latin &amp; terjemahan bisa dibaca tanpa internet.</p>
+      ${s.mushafFont === 'qpc' ? `
+      <p class="hint" id="qpc-status" style="margin-top:14px">Huruf Mushaf Madinah: halaman yang pernah dibuka tersimpan otomatis.</p>
+      <div class="progress" id="qpc-progress" hidden><div></div></div>
+      <button type="button" class="btn" data-act="qpc-save">Simpan huruf Mushaf Madinah 604 halaman (±90 MB)</button>` : ''}` : ''}
 
       ${has('data') ? `
       <p class="hint">Penanda, catatan ayat, tanda waqaf &amp; ibtida', nilai hafalan &amp; tes tajwid, skor permainan, tahfidz, rekap membaca, posisi terakhir dibaca, dan pengaturan tersimpan di perangkat ini. Buat cadangan untuk dipindah ke perangkat lain.</p>
@@ -8035,7 +8116,63 @@ async function offlineCount() {
   return DATA_URLS.every((u) => urls.has(u)) ? k : Math.min(k, 113);
 }
 
+// Huruf Mushaf Madinah per halaman yang sudah tersimpan (cache service worker).
+async function qpcSavedCount() {
+  if (!('caches' in window)) return -1;
+  try {
+    const c = await caches.open(QPC_CACHE);
+    return new Set((await c.keys()).map((r) => (r.url.match(/\/qpc\/p(\d+)\.woff2/) || [])[1]).filter(Boolean)).size;
+  } catch (e) { return -1; }
+}
+async function refreshQpcStatus() {
+  if (!$('#qpc-status')) return;
+  const k = await qpcSavedCount();
+  const el = $('#qpc-status');
+  if (k < 0 || !el) return;
+  el.textContent = k >= 604 ? 'Huruf Mushaf Madinah 604 halaman sudah tersimpan di perangkat ✓'
+    : `Huruf Mushaf Madinah: ${k} dari 604 halaman tersimpan (halaman yang dibuka tersimpan otomatis).`;
+  const b = $('[data-act="qpc-save"]');
+  if (b) b.hidden = k >= 604;
+}
+let qpcSaving = false;
+async function qpcSaveAll(btn) {
+  if (qpcSaving || !('caches' in window)) return;
+  qpcSaving = true;
+  btn.disabled = true;
+  const bar = $('#qpc-progress');
+  if (bar) bar.hidden = false;
+  const c = await caches.open(QPC_CACHE);
+  const queue = Array.from({ length: 604 }, (_, i) => i + 1);
+  let done = 0;
+  let failed = 0;
+  const worker = async () => {
+    while (queue.length) {
+      const url = qpcFontURL(queue.shift());
+      try {
+        if (!(await c.match(url, { ignoreSearch: true }))) {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(res.status);
+          await c.put(url, res);
+        }
+      } catch (e) { failed++; }
+      done++;
+      const b2 = $('#qpc-progress');
+      if (b2) b2.firstElementChild.style.width = `${(done / 604) * 100}%`;
+      const st = $('#qpc-status');
+      if (st) st.textContent = `Menyimpan huruf Mushaf Madinah… ${done}/604`;
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  qpcSaving = false;
+  btn.disabled = false;
+  if ($('#qpc-progress')) $('#qpc-progress').hidden = true;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  toast(failed ? `${failed} halaman gagal disimpan. Coba lagi.` : 'Huruf Mushaf Madinah 604 halaman tersimpan untuk offline');
+  refreshQpcStatus();
+}
+
 async function refreshOfflineStatus() {
+  refreshQpcStatus();
   const el = $('#off-status');
   if (!el) return;
   const k = await offlineCount();
@@ -8053,7 +8190,7 @@ async function downloadAll(btn) {
   bar.hidden = false;
   const c = await caches.open(DATA_CACHE);
   // Teks huruf DigitalKhatt ikut disimpan bila huruf itu dipakai di halaman mushaf.
-  const urls = [API + '/surat', ...DATA_URLS, ...(state.settings.mushafFont === 'dk' ? [DK_URL, DK_SY_URL] : [])];
+  const urls = [API + '/surat', ...DATA_URLS, ...(state.settings.mushafFont === 'dk' ? [DK_URL, DK_SY_URL] : []), ...(state.settings.mushafFont === 'qpc' ? [QPC_URL] : [])];
   for (let i = 1; i <= 114; i++) urls.push(`${API}/surat/${i}`);
   let done = 0;
   let failed = 0;
@@ -9215,6 +9352,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'download-all': downloadAll(btn); break;
+    case 'qpc-save': qpcSaveAll(btn); break;
     // Murottal
     case 'mr-open': mrOpen(); break;
     case 'mr-here': if (current && no) mrStart(current.n, no); break;

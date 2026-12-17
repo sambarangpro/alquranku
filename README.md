@@ -385,6 +385,30 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   v75: gerak bibir diperbaiki. ب م rapat (aliran udara tertahan), و dimonyongkan (aliran keluar lewat celah),
   ف bibir bawah naik ke ujung gigi seri atas; penanda makhraj bibir berupa lingkaran putus-putus supaya bibir
   tetap terlihat, dan gambar kecil "Tampak depan" (mulut) untuk ف dan ب م و.
+- **Huruf halaman Mushaf Madinah memanjang (v78)**: pilihan huruf halaman mushaf baru dan menjadi bawaan
+  ("Mushaf Madinah memanjang"): huruf halaman resmi **KFGQPC QCF V2** (Mujamma' Malik Fahd, cetakan 1421 H),
+  satu file huruf per halaman (`qpc/p1.woff2` … `qpc/p604.woff2`, ±95 MB, dari CDN huruf quran.com). Setiap kata
+  satu glif yang sudah memanjang (kasyidah) sesuai baris cetaknya, jadi baris penuh tanpa celah spasi.
+  - Data `qpc-hafs.json` (disusun dari api.quran.com `code_v2` & `line_number`): `s[surah][ayat]` = kode glif per
+    token teks KFGQPC Hafs aplikasi (kata & ۞; kosong = sudah tergabung di glif sebelumnya), kode terakhir =
+    penanda akhir ayat; `p` = tata letak 15 baris cetakan 1421 H (format pages-hafs.json; unsur ke-5 baris:
+    0 = penanda akhir ayat di baris berikutnya, 1 = baris hanya berisi penanda akhir); `c` = baris rata tengah.
+    Halaman setiap kata sama dengan tata letak aplikasi (1441 H); 379 halaman berbeda susunan barisnya
+    (mis. kepala An-Nisa' di baris 15 hal. 76). ۞ di data V2 menempel di kata sesudahnya ("۞ إِنَّ" satu
+    entri dengan dua glif) dan 5 ayat berbeda pemisahan katanya (2:181, 13:37, 15:7, 27:20, 36:22) →
+    dicocokkan lewat panjang kerangka huruf. Lebar baris: median 15,57 em, persentil ke-99 15,83 em; baris
+    rata tengah sama dengan daftar 1441 H.
+  - Hanya Hafs; Syu'bah tetap huruf KFGQPC Shouba. **Diutamakan di atas warna tajwid** (keputusan pengguna):
+    warna tajwid aplikasi per huruf, sedangkan di sini satu kata satu glif, jadi halaman berhuruf ini tampil
+    tanpa warna tajwid walau tajwid menyala. Warna tajwid tetap ada di tampilan per ayat, "Tajwid ayat ini",
+    dan bila huruf KFGQPC/DigitalKhatt dipilih. Versi berwarna QCF V4 tidak dipakai: hanya COLRv1 (belum tentu
+    tampil di semua perangkat) dan skema warnanya berbeda dengan keterangan tajwid aplikasi.
+  - Huruf tiap halaman dimuat sebagai FontFace (maks. 12 di memori) + halaman tetangga dimuat lebih dulu;
+    service worker menyimpannya di cache tetap `alquranku-qpc-v1` (cache-first). Pengaturan → Simpan offline
+    punya tombol "Simpan huruf Mushaf Madinah 604 halaman". Bila huruf halaman belum tersimpan & offline,
+    halaman memakai huruf KFGQPC (pemberitahuan sekali).
+  - Pengguna lama yang memakai bawaan lama (KFGQPC) dipindah sekali ke huruf ini (`mfQpc`); pilihan
+    DigitalKhatt tetap.
 - **Penanda waktu shalat berlangsung (v77)**: di jadwal Beranda & halaman Jadwal, label "sekarang" diganti
   "berlangsung" dan di bawah jam mulainya tertulis "sampai HH:MM" (jam waktu berikutnya masuk: Subuh sampai
   terbit, Maghrib sampai Isya, Isya sampai Subuh). 15 menit terakhir: "tinggal N menit" / "segera berakhir"
@@ -606,7 +630,8 @@ Lalu buka http://localhost:5510
 - `makhraj.js`: materi & gambar animasi makhraj huruf (uji coba, hanya di mode pengembang)
 - `setor.js`: setor hafalan dengan pengenal suara & pencocok kata (uji coba, hanya di mode pengembang)
 - `sw.js`: service worker (mode offline)
-- Huruf: `hafs.woff2`, `shouba.woff2` (KFGQPC), `dk-madina.woff2` (DigitalKhatt, OFL 1.1), `surah-name-v1.woff2`
+- Huruf: `hafs.woff2`, `shouba.woff2` (KFGQPC), `dk-madina.woff2` (DigitalKhatt, OFL 1.1), `surah-name-v1.woff2`,
+  `qpc/p1.woff2` … `qpc/p604.woff2` (KFGQPC QCF V2, huruf halaman Mushaf Madinah) + datanya `qpc-hafs.json`
 - `manifest.webmanifest`, ikon `icon*.png`/`icon.svg`: supaya bisa dipasang sebagai aplikasi.
   Sejak v62 manifest **tidak mengunci arah layar** (dulu `"orientation": "portrait"`): aplikasi terpasang
   ikut berputar otomatis mengikuti perangkat bila putar-otomatis perangkat menyala; tombol **Putar**

@@ -2,9 +2,12 @@
    - Berkas aplikasi: network-first, jatuh ke cache saat offline.
    - Font Google: cache-first.
    - Data surah (equran.id) disimpan oleh app.js di cache 'alquranku-data-v1'. */
-const VERSION = 'v77';
+const VERSION = 'v78';
 const SHELL = 'alquranku-shell-' + VERSION;
 const FONTS = 'alquranku-fonts';
+// Huruf halaman Mushaf Madinah (qpc/p1.woff2 … p604.woff2): tidak pernah berubah → cache-first, cache tetap
+// (tidak ikut dihapus saat versi naik). Nama cache sama dengan QPC_CACHE di app.js.
+const QPC = 'alquranku-qpc-v1';
 const ASSETS = [
   './',
   './index.html',
@@ -56,6 +59,19 @@ self.addEventListener('fetch', (e) => {
   }
 
   if (url.origin !== self.location.origin) return;
+
+  if (/\/qpc\/p\d+\.woff2$/.test(url.pathname)) {
+    e.respondWith(
+      caches.open(QPC).then(async (c) => {
+        const hit = await c.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) c.put(req, res.clone());
+        return res;
+      })
+    );
+    return;
+  }
 
   e.respondWith(
     fetch(req)
