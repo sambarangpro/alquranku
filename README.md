@@ -385,6 +385,13 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   v75: gerak bibir diperbaiki. ب م rapat (aliran udara tertahan), و dimonyongkan (aliran keluar lewat celah),
   ف bibir bawah naik ke ujung gigi seri atas; penanda makhraj bibir berupa lingkaran putus-putus supaya bibir
   tetap terlihat, dan gambar kecil "Tampak depan" (mulut) untuk ف dan ب م و.
+- **Tanda waqaf & ibtida' di halaman mushaf lebih kecil (v81)**: bulatan ±.27 ukuran huruf ayat (min. 6 px; ±6 px
+  di HP, ±7 px di layar lebar; angka .19em) tanpa lingkar warna kertas di sekelilingnya (dulu 11 px + lingkar 1,5 px
+  yang menutupi huruf/harakat), sedikit di atas baris (.05em) & digeser .1em ke celah antarkata. Ukuran & letak
+  dipilih dengan mengukur tinta huruf/harakat di halaman 1–3 (HP, tablet, layar lebar, KFGQPC): tak ada tanda yang saling
+  berdempetan, dan hanya 1 dari 64 tanda (tablet, 2:11) yang berjarak kurang dari 1 px dari tinta huruf.
+  Tanda panduan kini bulat berisi warna penuh (oranye waqaf, hijau ibtida'; angka putih, di mode gelap angka gelap),
+  tanda pribadi berupa kotak membulat. Tampilan per ayat tidak berubah (label bertulisan di atas kata).
 - **Sorotan ayat (v79; v80: mode gelap diterangkan)**: cahaya (glow) di tepi huruf untuk ayat murottal, ayat tujuan lompatan dan ayat yang
   menunya terbuka diganti mode sorotan: ayat itu tampil jelas seperti biasa, ayat lain (juga kepala surah &
   basmalah) diredupkan (`--spot-dim: .65`, transisi .35 dtk). Urutan: menu ayat > tujuan (3,6 dtk) > murottal.

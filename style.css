@@ -946,21 +946,28 @@ button.note-box:hover { border-color: var(--nt-c); }
 /* Tanda yang belum punya pasangan: garis putus-putus, menunggu waqaf/ibtida' pasangannya. */
 .wbm.lone { opacity: .75; outline: 1.5px dashed currentColor; outline-offset: 1px; }
 .w.has-wb { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 3px; }
-/* Halaman mushaf: baris rapat, jadi tanda berupa bulatan kecil bernomor di celah antarkata, di pucuk baris. */
-.frame .wbs { bottom: auto; top: 0; }
-.frame .wbs-i { right: -.12em; }
-.frame .wbs-w { left: -.12em; }
+/* Halaman mushaf: baris rapat, jadi tanda berupa bulatan kecil bernomor di celah antarkata, di pucuk baris.
+   v81: kecil (±.27 ukuran huruf ayat), tanpa lingkar warna kertas, sedikit di atas baris & digeser ke celah antarkata.
+   Ukuran & letak dipilih dengan mengukur tinta huruf/harakat di halaman 1–3 (HP, tablet, layar lebar, KFGQPC)
+   supaya tanda tidak menyentuh harakat atau tanda baca. */
+.frame .wbs { bottom: auto; top: -.05em; gap: 1px; }
+.frame .wbs-i { right: -.1em; }
+.frame .wbs-w { left: -.1em; }
 .frame .wbm {
-  display: grid; place-items: center; min-width: max(11px, .5em); height: max(11px, .5em); box-sizing: border-box;
-  padding: 0 2px; border-radius: 99px; font-family: Inter, system-ui, sans-serif; font-size: max(8px, .34em); line-height: 1;
-  box-shadow: 0 0 0 1.5px var(--paper);
+  display: grid; place-items: center; min-width: max(6px, 1.4em); height: max(6px, 1.4em); box-sizing: border-box;
+  padding: 0 1px; border-radius: 99px; font-family: Inter, system-ui, sans-serif; font-size: max(4.5px, .19em); font-weight: 600; line-height: 1;
 }
 .frame .wbm b { display: none; }
 .frame .wbm sub { font-size: 1em; margin: 0; opacity: 1; }
+/* Tanda pribadi di halaman mushaf: kotak membulat (tanda panduan bulat penuh). */
+.frame .wbm:not(.gd) { border-radius: 2px; }
 /* Tanda panduan: bergaris tepi (tidak berwarna penuh) supaya beda dari tanda pribadi. */
 .wbm.gd { --c: #c2410c; background: var(--surface); color: var(--c); box-shadow: inset 0 0 0 1.3px var(--c); }
 .wbm.gd.wb-i { --c: #15803d; }
-.frame .wbm.gd { background: var(--paper); box-shadow: inset 0 0 0 1.3px var(--c), 0 0 0 1.5px var(--paper); }
+/* v81: di halaman mushaf tanda panduan berupa bulatan kecil berisi warna penuh (bukan lingkar tepi). */
+.frame .wbm.gd { background: var(--c); color: #fff; box-shadow: none; }
+:root[data-theme="dark"] .frame .wbm.gd { color: #0c1211; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .frame .wbm.gd { color: #0c1211; } }
 :root[data-theme="dark"] .wbm.gd { --c: #fb923c; }
 :root[data-theme="dark"] .wbm.gd.wb-i { --c: #4ade80; }
 @media (prefers-color-scheme: dark) {
