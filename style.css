@@ -866,6 +866,15 @@ body.chrome-on .topbar.auto-hide, .mark-mode .topbar.auto-hide, .topbar.auto-hid
 body.ay-spot .frame .pw:not(.spot):not(.qv):not(.kt),
 body.ay-spot .frame .ln.hdr, body.ay-spot .frame .ln.bsm,
 body.ay-spot .ayat-list .ayat:not(.spot) { opacity: var(--spot-dim); }
+/* Mode gelap: ayat yang disorot diterangkan: putih penuh (huruf biasa #e6ecea) + garis tepi huruf tipis
+   sewarna hurufnya (tampak sedikit lebih tebal, bukan cahaya). Warna tajwid tetap; tanda beda riwayat &
+   nomor ayat tidak diubah. */
+:root[data-theme="dark"] body.ay-spot .frame .pw.spot:not(.qv):not(.kt):not(.end),
+:root[data-theme="dark"] body.ay-spot .ayat-list .ayat.spot .arab { color: #fff; -webkit-text-stroke: .018em currentColor; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] body.ay-spot .frame .pw.spot:not(.qv):not(.kt):not(.end),
+  :root[data-theme="auto"] body.ay-spot .ayat-list .ayat.spot .arab { color: #fff; -webkit-text-stroke: .018em currentColor; }
+}
 /* Bacaan terakhir (ditandai sendiri): pita kecil menggantung di atas nomor ayat itu. */
 :root { --rmk-c: #c2410c; }
 :root[data-theme="dark"] { --rmk-c: #fb923c; }
