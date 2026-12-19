@@ -37,8 +37,8 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v83'; // samakan dengan VERSION di sw.js dan ?v= di index.html
-// Mode pengembang (v74): fitur uji coba (saat ini Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
+const APP_VERSION = 'v84'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+// Mode pengembang (v74): fitur uji coba (saat ini Doa & Dzikir, Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
 const DEV_KEY = 'alquranku:dev';
@@ -692,6 +692,7 @@ function route() {
   if (parts[0] === 'menulis' && parts[1]) return renderTulis(parts, seq);
   if (parts[0] === 'waktu') return renderWaktu(seq);
   if (parts[0] === 'rekap') return renderRekap(seq);
+  if (parts[0] === 'doa') return renderDoa(parts, seq);
   if (tbk === 'baca') return renderBacaan(NAV.b, seq);
   if (tbk === 'belajar') return renderBelajar(blSub(parts), seq);
   if (tbk === 'lainnya') return renderLainnya();
@@ -726,6 +727,7 @@ function tbFor(parts) {
   if (p0 === 'main') return GAMES[p1] ? null : 'belajar'; // permainan: layar penuh
   if (p0 === 'tahfidz') return p1 ? null : 'belajar'; // sesi menghafal: layar penuh
   if (p0 === 'menulis') return p1 ? null : 'belajar'; // latihan menulis: layar penuh
+  if (p0 === 'doa') return parts[2] ? null : 'beranda'; // satu bacaan doa: layar penuh
   const num = (hi) => { const v = parseInt(p1, 10); return v >= 1 && v <= hi; };
   if (p0 === 'surah' && num(114)) return null;
   if ((p0 === 'hal' || p0 === 'tajwid' || p0 === 'hafalan') && num(604)) return null;
@@ -845,6 +847,7 @@ function renderBeranda() {
     <main class="wrap home">
       ${hasFalak() ? `<div id="ws-home">${wsHomeHTML()}</div>` : ''}
       ${ahHTML()}
+      ${doaHomeHTML()}
       ${hasFalak() ? `<h2 class="bl-h">Kalender</h2>
       <section id="hc-cal" aria-label="Kalender">${hcCalHTML()}</section>` : ''}
       <div id="qb-box">${qbHTML()}</div>
@@ -861,6 +864,122 @@ function renderBeranda() {
   mjInit();
   ahLoad();
 }
+
+/* ---------------- Doa & Dzikir (v84) ----------------
+   Kumpulan doa & dzikir. Isinya disalin persis dari Bekal Islam (bekalislam.online): judul, jumlah bacaan, teks Arab,
+   latin, arti, penjelasan & referensi. Masih uji coba: hanya terbuka di mode pengembang sampai ada izin pemakaian
+   dari pemilik isinya. Satu berkas data per kumpulan (doa/<id>.json); bacaan berpindah dengan Sebelumnya/Berikutnya,
+   geser kiri/kanan, atau tombol panah. */
+const DOA_SETS = [
+  { id: 'dzikir-pagi', t: 'Dzikir Pagi', ic: 'sunrise', n: 19, url: localURL('doa/dzikir-pagi.json', 1) },
+];
+const doaSet = (id) => DOA_SETS.find((s) => s.id === id);
+const doaTile = (s) => blTile(`href="#/doa/${s.id}/1"`, s.ic, s.t, `${s.n} bacaan`);
+function doaHomeHTML() {
+  if (!devOn()) return '';
+  return `<h2 class="bl-h">Doa &amp; Dzikir</h2>
+      <div class="bl-grid">
+        ${DOA_SETS.map(doaTile).join('')}
+        ${blTile('href="#/doa"', 'list', 'Semua doa', '<b class="bl-due">uji coba</b>')}
+      </div>`;
+}
+const doaTop = (back, label, h, p) => `
+    <header class="topbar">
+      <a class="icon-btn" href="${back}" aria-label="${label}">${icon('back')}</a>
+      <div class="top-title"><h1>${h}</h1><p>${p}</p></div>
+    </header>`;
+async function renderDoa(parts, seq) {
+  if (!devOn()) { location.replace('#/'); return; }
+  const set = parts[1] && doaSet(parts[1]);
+  if (!set) {
+    document.title = "Doa & Dzikir — Al-Qur'anku";
+    app.innerHTML = `${doaTop('#/', 'Kembali', 'Doa &amp; Dzikir', 'Kumpulan doa &amp; dzikir · uji coba')}
+    <main class="wrap">
+      <div class="bl-grid">${DOA_SETS.map(doaTile).join('')}</div>
+      <p class="hint dz-soon">Kumpulan doa lainnya menyusul.</p>
+      ${appFoot()}
+    </main>`;
+    window.scrollTo(0, 0);
+    return;
+  }
+  document.title = `${set.t} — Al-Qur'anku`;
+  app.innerHTML = `${doaTop('#/doa', 'Kembali', esc(set.t), 'Memuat…')}<main class="wrap"><div class="loading">Memuat…</div></main>`;
+  let data;
+  try { data = await getLocal(set.url); }
+  catch (e) {
+    if (seq === routeSeq) $('main').innerHTML = errorBox('Bacaan belum bisa dimuat. Periksa koneksi internet.');
+    return;
+  }
+  if (seq !== routeSeq) return;
+  const n = parseInt(parts[2], 10);
+  if (n >= 1 && n <= data.d.length) doaItem(set, data.d, n);
+  else doaList(set, data.d);
+}
+function doaList(set, d) {
+  app.innerHTML = `${doaTop('#/doa', 'Kembali', esc(set.t), `${d.length} bacaan`)}
+    <main class="wrap">
+      <div class="list">${d.map((it, i) => `
+        <a class="row" href="#/doa/${set.id}/${i + 1}">
+          <span class="badge"><span>${i + 1}</span></span>
+          <span class="row-main"><strong>${esc(it.t)}</strong>${it.r ? `<small>${esc(it.r)}</small>` : ''}</span>
+          ${icon('chev-right')}
+        </a>`).join('')}
+      </div>
+      <p class="dz-src">Sumber: <a href="https://bekalislam.online/dzikir-doa" target="_blank" rel="noopener">Bekal Islam</a></p>
+      ${appFoot()}
+    </main>`;
+  window.scrollTo(0, 0);
+}
+const doaBlocks = (b) => b.map(([k, s]) => (k === 'ar' ? `<p class="dz-ar2" lang="ar" dir="rtl">${esc(s)}</p>` : `<p>${esc(s)}</p>`)).join('');
+function doaItem(set, d, n) {
+  const it = d[n - 1], N = d.length, base = `#/doa/${set.id}`;
+  document.title = `${it.t} — ${set.t} — Al-Qur'anku`;
+  app.innerHTML = `${doaTop(base, `Daftar ${esc(set.t)}`, esc(set.t), `Bacaan ${n} dari ${N}`)}
+    <main class="wrap dz-page" id="dz-main">
+      <article class="dz-card">
+        <h2 class="dz-t">${esc(it.t)}</h2>
+        ${it.r ? `<p class="dz-r">${esc(it.r)}</p>` : ''}
+        <p class="dz-ar" lang="ar" dir="rtl">${esc(it.ar)}</p>
+        ${it.lt ? `<p class="dz-lt">${esc(it.lt)}</p>` : ''}
+        <p class="dz-tr">${esc(it.tr)}</p>
+      </article>
+      ${it.s && it.s.length ? `<details class="dz-more"><summary>Penjelasan ${icon('chev-down')}</summary>
+        ${it.s.map((s) => `${s.h ? `<h3>${esc(s.h)}</h3>` : ''}${doaBlocks(s.b)}`).join('')}</details>` : ''}
+      ${it.ref && it.ref.length ? `<details class="dz-more"><summary>Referensi ${icon('chev-down')}</summary>${doaBlocks(it.ref)}</details>` : ''}
+      <p class="dz-src">Sumber: <a href="https://bekalislam.online/dzikir-doa" target="_blank" rel="noopener">Bekal Islam</a></p>
+    </main>
+    <nav class="dz-nav" aria-label="Pindah bacaan">
+      <a class="btn" data-dz="prev" ${n > 1 ? `href="${base}/${n - 1}"` : 'aria-disabled="true"'}>${icon('chev-left')}<span>Sebelumnya</span></a>
+      <a class="dz-pos" href="${base}" aria-label="Bacaan ${n} dari ${N}, buka daftar">${n} / ${N}</a>
+      <a class="btn primary" data-dz="next" href="${n < N ? `${base}/${n + 1}` : base}">${n < N ? `<span>Berikutnya</span>${icon('chev-right')}` : `<span>Selesai</span>${icon('check')}`}</a>
+    </nav>`;
+  window.scrollTo(0, 0);
+  // Pindah bacaan mengganti alamat (bukan menambah riwayat): tombol kembali tetap ke daftar.
+  $('.dz-nav').addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-dz]');
+    if (!a) return;
+    e.preventDefault();
+    if (a.getAttribute('href')) location.replace(a.getAttribute('href'));
+  });
+  let sx = 0, sy = 0, st = 0;
+  const m = $('#dz-main');
+  m.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+  m.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Date.now() - st > 600 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    if (window.getSelection && String(window.getSelection())) return; // sedang memilih teks
+    doaGo(dx < 0 ? 'next' : 'prev');
+  }, { passive: true });
+}
+function doaGo(dir) {
+  const a = $(`.dz-nav a[data-dz="${dir}"]`);
+  if (a && a.getAttribute('href') && !(dir === 'next' && a.getAttribute('href') === location.hash.replace(/\/\d+$/, ''))) location.replace(a.getAttribute('href'));
+}
+document.addEventListener('keydown', (e) => {
+  if (!$('.dz-nav') || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
+  if (e.key === 'ArrowRight') doaGo('next');
+  else if (e.key === 'ArrowLeft') doaGo('prev');
+});
 
 /* ---------------- Bacaan ---------------- */
 async function renderBacaan(tab, seq) {
@@ -1456,7 +1575,7 @@ function renderLainnya() {
       </div>
       ${devOn() ? `<div class="list">
         <div class="list-label">Pengembang</div>
-        ${lnRow('data-act="dev-off"', 'lock', 'Mode pengembang aktif', 'Fitur uji coba terbuka: Makhraj huruf (Belajar) & Setor hafalan (sesi Tahfidz). Ketuk untuk mengunci lagi.')}
+        ${lnRow('data-act="dev-off"', 'lock', 'Mode pengembang aktif', 'Fitur uji coba terbuka: Doa & Dzikir (Beranda), Makhraj huruf (Belajar) & Setor hafalan (sesi Tahfidz). Ketuk untuk mengunci lagi.')}
       </div>` : ''}
       <div class="ln-about">${aboutHTML()}</div>
     </main>`;
@@ -1515,7 +1634,7 @@ async function devCheck() {
   }
   try { localStorage.setItem(DEV_KEY, DEV_HASH); } catch (e) { err.textContent = 'Penyimpanan peramban terblokir.'; return; }
   $('#dev-dlg').close();
-  toast('Mode pengembang aktif. Makhraj huruf ada di menu Belajar.', 3200);
+  toast('Mode pengembang aktif. Doa & Dzikir ada di Beranda, Makhraj huruf di menu Belajar.', 3600);
   route();
 }
 function devLock() {
