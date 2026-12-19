@@ -390,6 +390,11 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   yang menutupi huruf/harakat), sedikit di atas baris (.05em) & digeser .1em ke celah antarkata. Ukuran & letak
   dipilih dengan mengukur tinta huruf/harakat di halaman 1–3 (HP, tablet, layar lebar, KFGQPC): tak ada tanda yang saling
   berdempetan, dan hanya 1 dari 64 tanda (tablet, 2:11) yang berjarak kurang dari 1 px dari tinta huruf.
+- **Data waqaf & ibtida' panduan diperluas (v82)**: dari 13 ayat (1:7, 2:3–2:19) menjadi 688 ayat / 1.018 pasangan:
+  Al-Baqarah 20–284, Ali 'Imran 3–86, dan Al-Ahzab 33 sampai Al-Bayyinah (juz 22–30). Disalin dari tabel panduan,
+  lalu setiap kata dicocokkan ke teks ayat (`waqaf-panduan.json`, versi data 2). Pasangan yang katanya muncul lebih
+  dari sekali di ayat yang sama dan belum jelas mana yang dimaksud belum dimasukkan (menunggu jawaban). Bila sebuah kata
+  pasangan tidak ada di teks yang tampil (bacaan Syu'bah berbeda, mis. 34:40 dan 46:16), pasangan itu tidak ditampilkan.
   Tanda panduan kini bulat berisi warna penuh (oranye waqaf, hijau ibtida'; angka putih, di mode gelap angka gelap),
   tanda pribadi berupa kotak membulat. Tampilan per ayat tidak berubah (label bertulisan di atas kata).
 - **Sorotan ayat (v79; v80: mode gelap diterangkan)**: cahaya (glow) di tepi huruf untuk ayat murottal, ayat tujuan lompatan dan ayat yang

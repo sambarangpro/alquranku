@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v81'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v82'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 // Mode pengembang (v74): fitur uji coba (saat ini Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
@@ -80,7 +80,7 @@ const BEDA_HAFS_URL = localURL('beda-hafs.json');
 // Tata letak Mushaf Madinah 15 baris (604 halaman), per riwayat teks di dalam bingkai.
 const PAGES_URL = { hafs: localURL('pages-hafs.json'), syubah: localURL('pages-syubah.json') };
 // Waqaf & ibtida' panduan (pasangan per ayat, dicocokkan ke teks yang tampil).
-const PANDUAN_URL = localURL('waqaf-panduan.json', 1);
+const PANDUAN_URL = localURL('waqaf-panduan.json', 2);
 // Keterangan cara baca (dari rujukan guru/buku), dicocokkan ke teks yang tampil.
 const KET_URL = localURL('keterangan-bacaan.json', 1);
 // Teks DigitalKhatt New Madina per kata (satu satuan per kata teks KFGQPC Hafs / Shouba), untuk huruf halaman
@@ -1998,7 +1998,9 @@ function pdResolve(text, entries) {
       i = before.length ? before[before.length - 1] : I.starts[0];
     }
     return [w, i, !!(flag & 1)];
-  });
+  })
+    // Kata tak ditemukan (mis. bacaan Syu'bah berbeda di kata itu): pasangan dilewati, jangan tampil separuh.
+    .filter(([w, i]) => w !== null && i !== null);
 }
 function pdFor(s, a, text) {
   if (!state.settings.showPanduan || !panduan) return null;
