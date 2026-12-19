@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pertanyaan untuk guru · Al-Qur'anku</title>
+<style>
+@font-face { font-family: 'KFGQPC Hafs'; src: url('../hafs.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'KFGQPC Shouba'; src: url('../shouba.woff2') format('woff2'); font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f8f7, #0f1514); --card: light-dark(#ffffff, #18201f); --ink: light-dark(#14201e, #e6ecea);
+  --mute: light-dark(#5b6b68, #9aaba7); --line: light-dark(#dfe6e4, #2a3533); --acc: #00a896;
+  --acc-soft: light-dark(#e3f5f2, #12332f); --orn: light-dark(#d9c3a3, #6b5a44); --warn: light-dark(#a15c00, #f0b45c);
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; padding-bottom: 120px; }
+header { background: var(--acc); color: #fff; padding: 28px 18px 24px; border-bottom: 3px solid var(--orn); }
+header h1 { margin: 0 auto; max-width: 760px; font-size: clamp(26px, 6vw, 36px); line-height: 1.15; }
+header p { margin: 10px auto 0; max-width: 760px; opacity: .95; }
+main { max-width: 760px; margin: 0 auto; padding: 14px; }
+.prog { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0 8px; }
+.bar { height: 8px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .3s; }
+.prog small { color: var(--mute); }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 16px 0; }
+section > h2 { margin: 0 0 4px; font-size: 21px; line-height: 1.25; padding-bottom: 8px; border-bottom: 1px solid var(--orn); }
+section > p.ket { color: var(--mute); margin: 8px 0 4px; }
+.q { padding: 14px 0; border-top: 1px dashed var(--line); }
+.q:first-of-type { border-top: 0; }
+.q h3 { margin: 0 0 6px; font-size: 16px; }
+.q h3 .no { display: inline-block; min-width: 2.4em; color: var(--acc); }
+.q.done h3::after { content: ' ✓'; color: var(--acc); }
+.ar { font-family: 'KFGQPC Hafs', 'Amiri', serif; font-size: 1.45em; line-height: 1.9; direction: rtl; unicode-bidi: isolate; }
+.syb { font-family: 'KFGQPC Shouba', 'KFGQPC Hafs', serif; }
+.pair { margin: 4px 0 8px; color: var(--mute); }
+.pair b { color: var(--ink); font-weight: 600; }
+.ar b.hl { color: var(--acc); font-weight: 400; text-decoration: underline 2px; text-underline-offset: .35em; }
+label.opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 6px 0; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; min-height: 44px; }
+label.opt:has(input:checked) { border-color: var(--acc); background: var(--acc-soft); }
+label.opt input { margin-top: .55em; width: 20px; height: 20px; accent-color: var(--acc); flex: none; }
+label.opt .t { flex: 1; }
+textarea, input[type=text] { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+textarea { min-height: 84px; resize: vertical; }
+textarea:focus, input:focus { outline: 2px solid var(--acc); outline-offset: 1px; }
+.hint { color: var(--mute); font-size: 14px; margin: 4px 0 8px; }
+ul.hint { padding-left: 1.2em; }
+details { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.tj { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.tj input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--warn); margin-top: .5em; }
+.tj .meta { font-size: 14px; color: var(--mute); }
+.tj .rule b { color: var(--ink); }
+.tj input[type=text] { grid-column: 2; display: none; }
+.tj.bad input[type=text] { display: block; }
+.tj.bad { background: light-dark(#fff6e8, #2a2110); }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; background: var(--card); border-top: 3px solid var(--orn); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+.foot .in { max-width: 760px; margin: 0 auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button { font: inherit; font-weight: 600; border-radius: 10px; min-height: 44px; padding: 8px 16px; cursor: pointer; border: 1px solid var(--acc); }
+button.pri { background: var(--acc); color: #fff; flex: 1 1 200px; }
+button.sec { background: transparent; color: var(--acc); }
+button:focus-visible { outline: 3px solid var(--orn); outline-offset: 2px; }
+#msg { width: 100%; font-size: 14px; color: var(--mute); min-height: 1.2em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pertanyaan untuk guru</h1>
+  <p>Mohon bantuan menjawab pertanyaan di bawah ini untuk aplikasi Al-Qur'anku. Jawaban tersimpan otomatis di HP ini, jadi boleh diisi sedikit demi sedikit. Pertanyaan yang belum bisa dijawab boleh dilewati. Setelah selesai, tekan <b>Kirim lewat WhatsApp</b>.</p>
+</header>
+<main>
+  <div class="prog"><div class="bar"><i id="barfill"></i></div><small id="progtxt">Memuat…</small></div>
+  <div id="isi"></div>
+</main>
+<div class="foot"><div class="in">
+  <button class="pri" id="kirim" type="button">Kirim lewat WhatsApp</button>
+  <button class="sec" id="salin" type="button">Salin jawaban</button>
+  <div id="msg" role="status"></div>
+</div></div>
+<script>
+{
+const DATA = {"ganda": [{"id": "W1", "a": "2:14", "w": "قَالُوٓاْ", "i": "قَالُوٓاْ", "o": ["لَقُواْ ٱلَّذِينَ ءَامَنُواْ قَالُوٓاْ ءَامَنَّا", "إِلَىٰ شَيَٰطِينِهِمۡ قَالُوٓاْ إِنَّا مَعَكُمۡ"]}, {"id": "W2", "a": "2:76", "w": "قَالُوٓاْ", "i": "قَالُوٓاْ", "o": ["ءَامَنُواْ قَالُوٓاْ ءَامَنَّا", "إِلَىٰ بَعۡضٖ قَالُوٓاْ أَتُحَدِّثُونَهُم"]}, {"id": "W3", "a": "2:113", "w": "ٱلنَّصَٰرَىٰ", "i": "وَقَالَتِ", "o": ["لَيۡسَتِ ٱلنَّصَٰرَىٰ عَلَىٰ شَيۡءٖ", "وَقَالَتِ ٱلنَّصَٰرَىٰ لَيۡسَتِ"]}, {"id": "W4", "a": "2:282", "w": "إِحۡدَىٰهُمَا", "i": "أَن تَضِلَّ", "o": ["أَن تَضِلَّ إِحۡدَىٰهُمَا", "فَتُذَكِّرَ إِحۡدَىٰهُمَا ٱلۡأُخۡرَىٰۚ"]}, {"id": "W5", "a": "3:52", "w": "قَالَ", "i": "قَالَ", "o": ["قَالَ مَنۡ أَنصَارِيٓ", "قَالَ ٱلۡحَوَارِيُّونَ"]}, {"id": "W6", "a": "3:72", "w": "ءَامِنُواْ", "i": "ءَامِنُواْ", "o": ["ٱلۡكِتَٰبِ ءَامِنُواْ بِٱلَّذِيٓ", "عَلَى ٱلَّذِينَ ءَامَنُواْ وَجۡهَ"]}, {"id": "W7", "a": "3:78", "w": "ٱلۡكِتَٰبِ", "i": "لِتَحۡسَبُوهُ", "o": ["لِتَحۡسَبُوهُ مِنَ ٱلۡكِتَٰبِ", "وَمَا هُوَ مِنَ ٱلۡكِتَٰبِ"]}, {"id": "W8", "a": "3:79", "w": "كُنتُمۡ", "i": "بِمَا", "o": ["بِمَا كُنتُمۡ تُعَلِّمُونَ", "وَبِمَا كُنتُمۡ تَدۡرُسُونَ"]}, {"id": "W9", "a": "48:17", "w": "حَرَجٞ", "i": "وَلَا عَلَى ٱلۡأَعۡرَجِ", "o": ["وَلَا عَلَى ٱلۡأَعۡرَجِ حَرَجٞ", "وَلَا عَلَى ٱلۡمَرِيضِ حَرَجٞۗ"]}, {"id": "W10", "a": "61:14", "w": "طَّآئِفَةٞ", "i": "فَـَٔامَنَت", "o": ["فَـَٔامَنَت طَّآئِفَةٞ", "وَكَفَرَت طَّآئِفَةٞۖ"]}], "pilih": [{"id": "P1", "a": "2:194", "w": "ٱللَّهَ", "i": "وَٱتَّقُواْ", "o": ["وَٱتَّقُواْ ٱللَّهَ", "وَٱعۡلَمُوٓاْ أَنَّ ٱللَّهَ"]}, {"id": "P2", "a": "2:231", "w": "عَلَيۡكُمۡ", "i": "وَٱذۡكُرُواْ", "o": ["نِعۡمَتَ ٱللَّهِ عَلَيۡكُمۡ", "وَمَآ أَنزَلَ عَلَيۡكُم"]}, {"id": "P3", "a": "2:236", "w": "قَدَرُهُۥ", "i": "وَمَتِّعُوهُنَّ", "o": ["عَلَى ٱلۡمُوسِعِ قَدَرُهُۥ", "وَعَلَى ٱلۡمُقۡتِرِ قَدَرُهُۥ"]}, {"id": "P4", "a": "2:261", "w": "حَبَّةٍ", "i": "كَمَثَلِ", "o": ["كَمَثَلِ حَبَّةٍ", "مِّاْئَةُ حَبَّةٖۗ"]}, {"id": "P5", "a": "35:33", "w": "فِيهَا", "i": "يُحَلَّوۡنَ", "o": ["يُحَلَّوۡنَ فِيهَا", "وَلِبَاسُهُمۡ فِيهَا"]}, {"id": "P6", "a": "35:42", "w": "نَذِيرٞ", "i": "لَئِن", "o": ["لَئِن جَآءَهُمۡ نَذِيرٞ", "فَلَمَّا جَآءَهُمۡ نَذِيرٞ"]}, {"id": "P7", "a": "40:42", "w": "بِهِۦ", "i": "وَأُشۡرِكَ", "o": ["وَأُشۡرِكَ بِهِۦ", "لَيۡسَ لِي بِهِۦ عِلۡمٞ"]}, {"id": "P8", "a": "40:57", "w": "ٱلنَّاسِ", "i": "أَكۡبَرُ", "o": ["مِنۡ خَلۡقِ ٱلنَّاسِ", "أَكۡثَرَ ٱلنَّاسِ"]}, {"id": "P9", "a": "41:13", "w": "صَٰعِقَةٗ", "i": "فَقُلۡ", "o": ["أَنذَرۡتُكُمۡ صَٰعِقَةٗ", "مِّثۡلَ صَٰعِقَةِ عَادٖ"]}, {"id": "P10", "a": "42:6", "w": "عَلَيۡهِمۡ", "i": "ٱللَّهُ", "o": ["حَفِيظٌ عَلَيۡهِمۡ", "أَنتَ عَلَيۡهِم بِوَكِيلٖ"]}, {"id": "P11", "a": "60:4", "w": "لَكَ", "i": "لَأَسۡتَغۡفِرَنَّ", "o": ["لَأَسۡتَغۡفِرَنَّ لَكَ", "وَمَآ أَمۡلِكُ لَكَ"]}, {"id": "P12", "a": "61:12", "w": "جَنَّٰتٖ", "i": "وَيُدۡخِلۡكُمۡ", "o": ["وَيُدۡخِلۡكُمۡ جَنَّٰتٖ", "فِي جَنَّٰتِ عَدۡنٖۚ"]}], "tj": [{"n": "A1", "a": "3:115", "h": "فَلَن", "s": "فَلَن", "hh": "Idgham bighunnah", "hs": "Ikhfa' haqiqi"}, {"n": "A2", "a": "6:139", "h": "وَإِن", "s": "وَإِن", "hh": "Idgham bighunnah", "hs": "Ikhfa' haqiqi"}, {"n": "A3", "a": "75:37", "h": "مَّنِيّٖ", "s": "مَّنِيّٖ", "hh": "Idgham bighunnah", "hs": "Ikhfa' haqiqi"}, {"n": "B1", "a": "2:98", "h": "وَمِيكَىٰلَ", "s": "وَمِيكَٰٓـِٔيلَ", "hh": "—", "hs": "Mad wajib muttashil"}, {"n": "B2", "a": "2:168", "h": "خُطُوَٰتِ", "s": "خُطۡوَٰتِ", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B3", "a": "2:185", "h": "وَلِتُكۡمِلُواْ", "s": "وَلِتُكَمِّلُواْ", "hh": "—", "hs": "Ghunnah (nun/mim bertasydid)"}, {"n": "B4", "a": "2:208", "h": "خُطُوَٰتِ", "s": "خُطۡوَٰتِ", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B5", "a": "2:222", "h": "يَطۡهُرۡنَۖ", "s": "يَطَّهَّرۡنَۖ", "hh": "Qalqalah sughra", "hs": "—"}, {"n": "B6", "a": "2:236", "h": "قَدَرُهُۥ", "s": "قَدۡرُهُۥ", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B7", "a": "2:236", "h": "قَدَرُهُۥ", "s": "قَدۡرُهُۥ", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B8", "a": "2:245", "h": "وَيَبۡصُۜطُ", "s": "وَيَبۡصُطُ", "hh": "Shad bertanda sin kecil", "hs": "—"}, {"n": "B9", "a": "3:37", "h": "زَكَرِيَّاۖ", "s": "زَكَرِيَّآءَۖ", "hh": "—", "hs": "Mad wajib muttashil"}, {"n": "B10", "a": "3:37", "h": "زَكَرِيَّا", "s": "زَكَرِيَّآءُ", "hh": "—", "hs": "Mad wajib muttashil"}, {"n": "B11", "a": "3:38", "h": "زَكَرِيَّا", "s": "زَكَرِيَّآءُ", "hh": "—", "hs": "Mad wajib muttashil"}, {"n": "B12", "a": "3:75", "h": "يُؤَدِّهِۦٓ", "s": "يُؤَدِّهۡ", "hh": "Mad shilah thawilah", "hs": "—"}, {"n": "B13", "a": "3:75", "h": "يُؤَدِّهِۦٓ", "s": "يُؤَدِّهۡ", "hh": "Mad shilah thawilah", "hs": "—"}, {"n": "B14", "a": "3:145", "h": "نُؤۡتِهِۦ", "s": "نُؤۡتِهۡ", "hh": "Mad shilah qashirah", "hs": "—"}, {"n": "B15", "a": "3:145", "h": "نُؤۡتِهِۦ", "s": "نُؤۡتِهۡ", "hh": "Mad shilah qashirah", "hs": "—"}, {"n": "B16", "a": "4:115", "h": "نُوَلِّهِۦ", "s": "نُوَلِّهۡ", "hh": "Mad shilah qashirah", "hs": "—"}, {"n": "B17", "a": "4:115", "h": "وَنُصۡلِهِۦ", "s": "وَنُصۡلِهۡ", "hh": "Mad shilah qashirah", "hs": "—"}, {"n": "B18", "a": "5:28", "h": "يَدِيَ", "s": "يَدِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B19", "a": "5:67", "h": "رِسَالَتَهُۥۚ", "s": "رِسَالَٰتِهِۦۚ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B20", "a": "5:107", "h": "ٱلۡأَوۡلَيَٰنِ", "s": "ٱلۡأَوَّلِينَ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B21", "a": "5:116", "h": "وَأُمِّيَ", "s": "وَأُمِّيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B22", "a": "6:76", "h": "رَءَا", "s": "رٜءٜا", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B23", "a": "6:77", "h": "رَءَا", "s": "رٜءَا", "hh": "—", "hs": "Imalah"}, {"n": "B24", "a": "6:78", "h": "رَءَا", "s": "رٜءَا", "hh": "—", "hs": "Imalah"}, {"n": "B25", "a": "6:85", "h": "وَزَكَرِيَّا", "s": "وَزَكَرِيَّآءَ", "hh": "—", "hs": "Mad wajib muttashil"}, {"n": "B26", "a": "6:114", "h": "مُنَزَّلٞ", "s": "مُنزَلٞ", "hh": "—", "hs": "Ikhfa' haqiqi"}, {"n": "B27", "a": "6:124", "h": "رِسَالَتَهُۥۗ", "s": "رِسَٰلَٰتِهِۦۗ", "hh": "—", "hs": "Mad thabi'i (alif kecil); Mad thabi'i (alif kecil)"}, {"n": "B28", "a": "6:125", "h": "يَصَّعَّدُ", "s": "يَصَّٰعَدُ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B29", "a": "6:135", "h": "مَكَانَتِكُمۡ", "s": "مَكَانَٰتِكُمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B30", "a": "6:142", "h": "خُطُوَٰتِ", "s": "خُطۡوَٰتِ", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B31", "a": "7:69", "h": "بَصۜۡطَةٗۖ", "s": "بَصۡطَةٗۖ", "hh": "Shad bertanda sin kecil", "hs": "—"}, {"n": "B32", "a": "7:123", "h": "ءَامَنتُم", "s": "ءَأَٰمَنتُم", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B33", "a": "7:190", "h": "شُرَكَآءَ", "s": "شِرۡكٗا", "hh": "Mad wajib muttashil", "hs": "Ikhfa' haqiqi"}, {"n": "B34", "a": "8:17", "h": "رَمَىٰ", "s": "رَمٜىٰ", "hh": "—", "hs": "Imalah"}, {"n": "B35", "a": "8:18", "h": "مُوهِنُ", "s": "مُوهِنٞ", "hh": "—", "hs": "Ikhfa' haqiqi"}, {"n": "B36", "a": "9:24", "h": "وَعَشِيرَتُكُمۡ", "s": "وَعَشِيرَٰتُكُمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B37", "a": "9:83", "h": "مَعِيَ", "s": "مَعِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B38", "a": "9:103", "h": "صَلَوٰتَكَ", "s": "صَلَوَٰتِكَ", "hh": "Huruf tidak dibaca", "hs": "—"}, {"n": "B39", "a": "9:109", "h": "هَارٖ", "s": "هٜارٖ", "hh": "—", "hs": "Imalah"}, {"n": "B40", "a": "10:1", "h": "الٓرۚ", "s": "الٓرٜۚ", "hh": "—", "hs": "Imalah"}, {"n": "B41", "a": "10:16", "h": "أَدۡرَىٰكُم", "s": "أَدۡرٜىٰكُم", "hh": "—", "hs": "Imalah"}, {"n": "B42", "a": "10:72", "h": "أَجۡرِيَ", "s": "أَجۡرِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B43", "a": "10:103", "h": "نُنجِ", "s": "نُنَجِّ", "hh": "Ikhfa' haqiqi", "hs": "—"}, {"n": "B44", "a": "11:1", "h": "الٓرۚ", "s": "الٓرٜۚ", "hh": "—", "hs": "Imalah"}, {"n": "B45", "a": "11:28", "h": "فَعُمِّيَتۡ", "s": "فَعَمِيَتۡ", "hh": "Ghunnah (nun/mim bertasydid)", "hs": "—"}, {"n": "B46", "a": "11:29", "h": "أَجۡرِيَ", "s": "أَجۡرِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B47", "a": "11:40", "h": "كُلّٖ", "s": "كُلِّ", "hh": "Ikhfa' haqiqi", "hs": "—"}, {"n": "B48", "a": "11:41", "h": "مَجۡر۪ىٰهَا", "s": "مُجۡرَىٰهَا", "hh": "Imalah", "hs": "—"}, {"n": "B49", "a": "11:51", "h": "أَجۡرِيَ", "s": "أَجۡرِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B50", "a": "11:68", "h": "ثَمُودَاْ", "s": "ثَمُودٗا", "hh": "Huruf tidak dibaca", "hs": "Ikhfa' haqiqi"}, {"n": "B51", "a": "11:70", "h": "رَءَآ", "s": "رٜءٜآ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B52", "a": "11:87", "h": "أَصَلَوٰتُكَ", "s": "أَصَلَوَٰتُكَ", "hh": "Huruf tidak dibaca", "hs": "—"}, {"n": "B53", "a": "11:93", "h": "مَكَانَتِكُمۡ", "s": "مَكَانَٰتِكُمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B54", "a": "11:111", "h": "وَإِنَّ", "s": "وَإِن", "hh": "Ghunnah (nun/mim bertasydid)", "hs": "Ikhfa' haqiqi"}, {"n": "B55", "a": "11:121", "h": "مَكَانَتِكُمۡ", "s": "مَكَانَٰتِكُمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B56", "a": "12:1", "h": "الٓرۚ", "s": "الٓرٜۚ", "hh": "—", "hs": "Imalah"}, {"n": "B57", "a": "12:24", "h": "رَّءَا", "s": "رّٜءٜا", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B58", "a": "12:28", "h": "رَءَا", "s": "رٜءٜا", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B59", "a": "12:62", "h": "لِفِتۡيَٰنِهِ", "s": "لِفِتۡيَتِهِ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B60", "a": "12:64", "h": "حَٰفِظٗاۖ", "s": "حِفۡظٗاۖ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B61", "a": "12:109", "h": "نُّوحِيٓ", "s": "يُوحَىٰٓ", "hh": "Ghunnah (nun/mim bertasydid)", "hs": "—"}, {"n": "B62", "a": "13:1", "h": "الٓمٓرۚ", "s": "الٓمٓرٜۚ", "hh": "—", "hs": "Imalah"}, {"n": "B63", "a": "14:1", "h": "الٓرۚ", "s": "الٓرٜۚ", "hh": "—", "hs": "Imalah"}, {"n": "B64", "a": "15:1", "h": "الٓرۚ", "s": "الٓرٜۚ", "hh": "—", "hs": "Imalah"}, {"n": "B65", "a": "16:43", "h": "نُّوحِيٓ", "s": "يُوحَىٰٓ", "hh": "Ghunnah (nun/mim bertasydid)", "hs": "—"}, {"n": "B66", "a": "16:85", "h": "رَءَا", "s": "رٜءَا", "hh": "—", "hs": "Imalah"}, {"n": "B67", "a": "16:86", "h": "رَءَا", "s": "رٜءَا", "hh": "—", "hs": "Imalah"}, {"n": "B68", "a": "17:7", "h": "لِيَسُـُٔواْ", "s": "لِيَسُوٓأَ", "hh": "Huruf tidak dibaca", "hs": "Mad wajib muttashil"}, {"n": "B69", "a": "17:23", "h": "أُفّٖ", "s": "أُفِّ", "hh": "Idgham bighunnah", "hs": "—"}, {"n": "B70", "a": "17:64", "h": "وَرَجِلِكَ", "s": "وَرَجۡلِكَ", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B71", "a": "17:72", "h": "أَعۡمَىٰ", "s": "أَعۡمٜىٰ", "hh": "—", "hs": "Imalah"}, {"n": "B72", "a": "17:72", "h": "أَعۡمَىٰ", "s": "أَعۡمٜىٰ", "hh": "—", "hs": "Imalah"}, {"n": "B73", "a": "17:76", "h": "خِلَٰفَكَ", "s": "خَلۡفَكَ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B74", "a": "17:83", "h": "وَنَـَٔا", "s": "وَنَـٜٔا", "hh": "—", "hs": "Imalah"}, {"n": "B75", "a": "18:1", "h": "عِوَجَاۜ", "s": "عِوَجٗا", "hh": "Saktah (berhenti sejenak tanpa bernapas)", "hs": "—"}, {"n": "B76", "a": "18:2", "h": "لَّدُنۡهُ", "s": "لَّد۬نِهِۦ", "hh": "—", "hs": "Isymam; Mad shilah qashirah"}, {"n": "B77", "a": "18:53", "h": "وَرَءَا", "s": "وَرٜءَا", "hh": "—", "hs": "Imalah"}, {"n": "B78", "a": "18:76", "h": "لَّدُنِّي", "s": "لَّد۬نِي", "hh": "Ghunnah (nun/mim bertasydid)", "hs": "Isymam"}, {"n": "B79", "a": "18:86", "h": "حَمِئَةٖ", "s": "حَٰمِيَةٖ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B80", "a": "18:96", "h": "ٱلصَّدَفَيۡنِ", "s": "ٱلصُّدۡفَيۡنِ", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B81", "a": "18:96", "h": "ءَاتُونِيٓ", "s": "ٱءۡتُونِيٓ", "hh": "—", "hs": "Hamzah washal"}, {"n": "B82", "a": "19:1", "h": "كٓهيعٓصٓ", "s": "كٓهٜيٜعٓصٓ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B83", "a": "19:2", "h": "زَكَرِيَّآ", "s": "زَكَرِيَّآءَ", "hh": "—", "hs": "Mad wajib muttashil"}, {"n": "B84", "a": "19:7", "h": "يَٰزَكَرِيَّآ", "s": "يَٰزَكَرِيَّآءُ", "hh": "Mad jaiz munfashil", "hs": "Mad wajib muttashil"}, {"n": "B85", "a": "19:90", "h": "يَتَفَطَّرۡنَ", "s": "يَنفَطِرۡنَ", "hh": "—", "hs": "Ikhfa' haqiqi"}, {"n": "B86", "a": "20:1", "h": "طه", "s": "طٜهٜ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B87", "a": "20:10", "h": "رَءَا", "s": "رٜءٜا", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B88", "a": "20:63", "h": "إِنۡ", "s": "إِنَّ", "hh": "—", "hs": "Ghunnah (nun/mim bertasydid)"}, {"n": "B89", "a": "20:71", "h": "ءَامَنتُمۡ", "s": "ءَأَٰمَنتُمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B90", "a": "20:87", "h": "حُمِّلۡنَآ", "s": "حَمَلۡنَآ", "hh": "Ghunnah (nun/mim bertasydid)", "hs": "—"}, {"n": "B91", "a": "21:4", "h": "قَالَ", "s": "قُل", "hh": "—", "hs": "Idgham mutaqaribain"}, {"n": "B92", "a": "21:7", "h": "نُّوحِيٓ", "s": "يُوحَىٰٓ", "hh": "Ghunnah (nun/mim bertasydid)", "hs": "—"}, {"n": "B93", "a": "21:36", "h": "رَءَاكَ", "s": "رٜءٜاكَ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B94", "a": "21:67", "h": "أُفّٖ", "s": "أُفِّ", "hh": "Idgham bilaghunnah", "hs": "—"}, {"n": "B95", "a": "21:88", "h": "نُـۨجِي", "s": "نُجِّي", "hh": "Nun kecil", "hs": "—"}, {"n": "B96", "a": "21:89", "h": "وَزَكَرِيَّآ", "s": "وَزَكَرِيَّآءَ", "hh": "Mad jaiz munfashil", "hs": "Mad wajib muttashil"}, {"n": "B97", "a": "21:95", "h": "وَحَرَٰمٌ", "s": "وَحِرۡمٌ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B98", "a": "21:104", "h": "لِلۡكُتُبِۚ", "s": "لِلۡكِتَٰبِۚ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B99", "a": "21:112", "h": "قَٰلَ", "s": "قُل", "hh": "Mad thabi'i (alif kecil)", "hs": "Idgham mutaqaribain"}, {"n": "B100", "a": "23:14", "h": "عِظَٰمٗا", "s": "عَظۡمٗا", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B101", "a": "23:14", "h": "ٱلۡعِظَٰمَ", "s": "ٱلۡعَظۡمَ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B102", "a": "23:27", "h": "كُلّٖ", "s": "كُلِّ", "hh": "Ikhfa' haqiqi", "hs": "—"}, {"n": "B103", "a": "24:21", "h": "خُطُوَٰتِ", "s": "خُطۡوَٰتِ", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B104", "a": "24:21", "h": "خُطُوَٰتِ", "s": "خُطۡوَٰتِ", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B105", "a": "24:35", "h": "دُرِّيّٞ", "s": "دُرِّيٓءٞ", "hh": "Idgham bighunnah", "hs": "Ikhfa' haqiqi; Mad wajib muttashil"}, {"n": "B106", "a": "24:52", "h": "وَيَتَّقۡهِ", "s": "وَيَتَّقِهۡ", "hh": "Qalqalah sughra", "hs": "—"}, {"n": "B107", "a": "24:55", "h": "وَلَيُبَدِّلَنَّهُم", "s": "وَلَيُبۡدِلَنَّهُم", "hh": "—", "hs": "Qalqalah sughra"}, {"n": "B108", "a": "25:10", "h": "وَيَجۡعَل", "s": "وَيَجۡعَلُ", "hh": "Idgham mutamatsilain", "hs": "—"}, {"n": "B109", "a": "25:38", "h": "وَثَمُودَاْ", "s": "وَثَمُودٗا", "hh": "Huruf tidak dibaca", "hs": "Idgham bighunnah"}, {"n": "B110", "a": "25:69", "h": "وَيَخۡلُدۡ", "s": "وَيَخۡلُدُ", "hh": "Qalqalah sughra", "hs": "—"}, {"n": "B111", "a": "25:69", "h": "فِيهِۦ", "s": "فِيهِ", "hh": "Mad shilah qashirah", "hs": "—"}, {"n": "B112", "a": "25:74", "h": "وَذُرِّيَّٰتِنَا", "s": "وَذُرِّيَّتِنَا", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B113", "a": "26:1", "h": "طسٓمٓ", "s": "طٜسٓمٓ", "hh": "—", "hs": "Imalah"}, {"n": "B114", "a": "26:49", "h": "ءَامَنتُمۡ", "s": "ءَأَٰمَنتُمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B115", "a": "26:109", "h": "أَجۡرِيَ", "s": "أَجۡرِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B116", "a": "26:127", "h": "أَجۡرِيَ", "s": "أَجۡرِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B117", "a": "26:145", "h": "أَجۡرِيَ", "s": "أَجۡرِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B118", "a": "26:164", "h": "أَجۡرِيَ", "s": "أَجۡرِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B119", "a": "26:180", "h": "أَجۡرِيَ", "s": "أَجۡرِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B120", "a": "27:1", "h": "طسٓۚ", "s": "طٜسٓۚ", "hh": "—", "hs": "Imalah"}, {"n": "B121", "a": "27:10", "h": "رَءَاهَا", "s": "رٜءٜاهَا", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B122", "a": "27:36", "h": "ءَاتَىٰنِۦَ", "s": "ءَاتَىٰنِ", "hh": "Mad shilah qashirah", "hs": "—"}, {"n": "B123", "a": "27:40", "h": "رَءَاهُ", "s": "رٜءٜاهُ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B124", "a": "28:1", "h": "طسٓمٓ", "s": "طٜسٓمٓ", "hh": "—", "hs": "Imalah"}, {"n": "B125", "a": "28:31", "h": "رَءَاهَا", "s": "رٜءٜاهَا", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B126", "a": "29:25", "h": "مَّوَدَّةَ", "s": "مَّوَدَّةَۢ", "hh": "—", "hs": "Iqlab"}, {"n": "B127", "a": "29:33", "h": "مُنَجُّوكَ", "s": "مُنجُوكَ", "hh": "—", "hs": "Ikhfa' haqiqi"}, {"n": "B128", "a": "29:38", "h": "وَثَمُودَاْ", "s": "وَثَمُودٗا", "hh": "Huruf tidak dibaca", "hs": "Idgham bighunnah"}, {"n": "B129", "a": "29:50", "h": "ءَايَٰتٞ", "s": "ءَايَتٞ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B130", "a": "30:50", "h": "ءَاثَٰرِ", "s": "أَثَرِ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B131", "a": "31:20", "h": "نِعَمَهُۥ", "s": "نِعۡمَةٗ", "hh": "Mad shilah qashirah", "hs": "Ikhfa' haqiqi"}, {"n": "B132", "a": "33:22", "h": "رَءَا", "s": "رٜءَا", "hh": "—", "hs": "Imalah"}, {"n": "B133", "a": "34:15", "h": "مَسۡكَنِهِمۡ", "s": "مَسَٰكِنِهِمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B134", "a": "34:47", "h": "أَجۡرِيَ", "s": "أَجۡرِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B135", "a": "34:52", "h": "ٱلتَّنَاوُشُ", "s": "ٱلتَّنَآؤُشُ", "hh": "—", "hs": "Mad wajib muttashil"}, {"n": "B136", "a": "35:8", "h": "فَرَءَاهُ", "s": "فَرٜءٜاهُ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B137", "a": "35:40", "h": "بَيِّنَتٖ", "s": "بَيِّنَٰتٖ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B138", "a": "36:1", "h": "يسٓ", "s": "يٜسٓ", "hh": "—", "hs": "Imalah"}, {"n": "B139", "a": "36:52", "h": "مَّرۡقَدِنَاۜۗ", "s": "مَّرۡقَدِنَاۗ", "hh": "Saktah (berhenti sejenak tanpa bernapas)", "hs": "—"}, {"n": "B140", "a": "36:67", "h": "مَكَانَتِهِمۡ", "s": "مَكَانَٰتِهِمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B141", "a": "37:8", "h": "يَسَّمَّعُونَ", "s": "يَسۡمَعُونَ", "hh": "Ghunnah (nun/mim bertasydid)", "hs": "—"}, {"n": "B142", "a": "37:55", "h": "فَرَءَاهُ", "s": "فَرٜءٜاهُ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B143", "a": "39:39", "h": "مَكَانَتِكُمۡ", "s": "مَكَانَٰتِكُمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B144", "a": "39:61", "h": "بِمَفَازَتِهِمۡ", "s": "بِمَفَازَٰتِهِمۡ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B145", "a": "40:1", "h": "حمٓ", "s": "حٜمٓ", "hh": "—", "hs": "Imalah"}, {"n": "B146", "a": "40:46", "h": "أَدۡخِلُوٓاْ", "s": "ٱدۡخُلُوٓاْ", "hh": "—", "hs": "Hamzah washal"}, {"n": "B147", "a": "41:1", "h": "حمٓ", "s": "حٜمٓ", "hh": "—", "hs": "Imalah"}, {"n": "B148", "a": "41:44", "h": "ءَا۬عۡجَمِيّٞ", "s": "ءَأَعۡجَمِيّٞ", "hh": "Tashil", "hs": "—"}, {"n": "B149", "a": "41:47", "h": "ثَمَرَٰتٖ", "s": "ثَمَرَتٖ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B150", "a": "42:1", "h": "حمٓ", "s": "حٜمٓ", "hh": "—", "hs": "Imalah"}, {"n": "B151", "a": "42:5", "h": "يَتَفَطَّرۡنَ", "s": "يَنفَطِرۡنَ", "hh": "—", "hs": "Ikhfa' haqiqi"}, {"n": "B152", "a": "42:20", "h": "نُؤۡتِهِۦ", "s": "نُؤۡتِهۡ", "hh": "Mad shilah qashirah", "hs": "—"}, {"n": "B153", "a": "43:1", "h": "حمٓ", "s": "حٜمٓ", "hh": "—", "hs": "Imalah"}, {"n": "B154", "a": "43:18", "h": "يُنَشَّؤُاْ", "s": "يَنشَؤُاْ", "hh": "—", "hs": "Ikhfa' haqiqi"}, {"n": "B155", "a": "43:24", "h": "۞ قَٰلَ", "s": "۞ قُلۡ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B156", "a": "43:38", "h": "جَآءَنَا", "s": "جَآءَٰنَا", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B157", "a": "43:53", "h": "أَسۡوِرَةٞ", "s": "أَسَٰوِرَةٞ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B158", "a": "44:1", "h": "حمٓ", "s": "حٜمٓ", "hh": "—", "hs": "Imalah"}, {"n": "B159", "a": "45:1", "h": "حمٓ", "s": "حٜمٓ", "hh": "—", "hs": "Imalah"}, {"n": "B160", "a": "46:1", "h": "حمٓ", "s": "حٜمٓ", "hh": "—", "hs": "Imalah"}, {"n": "B161", "a": "46:17", "h": "أُفّٖ", "s": "أُفِّ", "hh": "Idgham bilaghunnah", "hs": "—"}, {"n": "B162", "a": "47:4", "h": "قُتِلُواْ", "s": "قَٰتَلُواْ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B163", "a": "52:37", "h": "ٱلۡمُصَۜيۡطِرُونَ", "s": "ٱلۡمُصَيۡطِرُونَ", "hh": "Shad bertanda sin kecil", "hs": "—"}, {"n": "B164", "a": "53:11", "h": "رَأَىٰٓ", "s": "رٜأٜىٰٓ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B165", "a": "53:13", "h": "رَءَاهُ", "s": "رٜءٜاهُ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B166", "a": "53:18", "h": "رَأَىٰ", "s": "رٜأٜىٰ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B167", "a": "61:8", "h": "نُورِهِۦ", "s": "نُّورَهُۥ", "hh": "—", "hs": "Ghunnah (nun/mim bertasydid)"}, {"n": "B168", "a": "66:12", "h": "وَكُتُبِهِۦ", "s": "وَكِتَٰبِهِۦ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B169", "a": "67:28", "h": "مَّعِيَ", "s": "مَّعِيٓ", "hh": "—", "hs": "Mad jaiz munfashil"}, {"n": "B170", "a": "69:3", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B171", "a": "70:33", "h": "بِشَهَٰدَٰتِهِمۡ", "s": "بِشَهَٰدَتِهِمۡ", "hh": "Mad thabi'i (alif kecil)", "hs": "—"}, {"n": "B172", "a": "74:27", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B173", "a": "74:33", "h": "أَدۡبَرَ", "s": "دَبَرَ", "hh": "Qalqalah sughra", "hs": "—"}, {"n": "B174", "a": "75:27", "h": "مَنۡۜ", "s": "مَن", "hh": "Saktah (berhenti sejenak tanpa bernapas)", "hs": "Idgham bilaghunnah"}, {"n": "B175", "a": "76:4", "h": "سَلَٰسِلَاْ", "s": "سَلَٰسِلٗا", "hh": "Huruf tidak dibaca", "hs": "Idgham bighunnah"}, {"n": "B176", "a": "76:16", "h": "قَوَارِيرَاْ", "s": "قَوَارِيرٗا", "hh": "Huruf tidak dibaca", "hs": "Idgham bighunnah"}, {"n": "B177", "a": "76:16", "h": "مِن", "s": "مِّن", "hh": "—", "hs": "Ghunnah (nun/mim bertasydid)"}, {"n": "B178", "a": "77:14", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B179", "a": "77:33", "h": "جِمَٰلَتٞ", "s": "جِمَٰلَٰتٞ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B180", "a": "79:11", "h": "نَّخِرَةٗ", "s": "نَّٰخِرَةٗ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B181", "a": "81:23", "h": "رَءَاهُ", "s": "رٜءٜاهُ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B182", "a": "82:17", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B183", "a": "82:18", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B184", "a": "83:8", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B185", "a": "83:14", "h": "بَلۡۜ", "s": "بَل", "hh": "Saktah (berhenti sejenak tanpa bernapas)", "hs": "Idgham mutaqaribain"}, {"n": "B186", "a": "83:14", "h": "رَانَ", "s": "رّٜانَ", "hh": "—", "hs": "Imalah"}, {"n": "B187", "a": "83:19", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B188", "a": "83:31", "h": "فَكِهِينَ", "s": "فَٰكِهِينَ", "hh": "—", "hs": "Mad thabi'i (alif kecil)"}, {"n": "B189", "a": "86:2", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B190", "a": "90:12", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B191", "a": "96:7", "h": "رَّءَاهُ", "s": "رّٜءٜاهُ", "hh": "—", "hs": "Imalah; Imalah"}, {"n": "B192", "a": "97:2", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B193", "a": "101:3", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B194", "a": "101:10", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}, {"n": "B195", "a": "104:5", "h": "أَدۡرَىٰكَ", "s": "أَدۡرٜىٰكَ", "hh": "—", "hs": "Imalah"}]};
+const KEY = 'alquranku-tanya-guru-1';
+let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { st = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ar = (s, cls = '') => `<span class="ar ${cls}">${esc(s)}</span>`;
+const sk = (w) => w.replace(/[ٱأإآ]/g, 'ا').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/ة/g, 'ه').replace(/[^ء-غف-ي]/g, '').replace(/ء/g, '').replace(/ا+/g, 'ا');
+const hl = (ph, w) => `<span class="ar">… ${ph.split(' ').map((t) => sk(t) === sk(w) ? `<b class="hl">${esc(t)}</b>` : esc(t)).join(' ')} …</span>`;
+const opt = (name, val, html) => `<label class="opt"><input type="radio" name="${name}" value="${esc(val)}"><span class="t">${html}</span></label>`;
+const note = (id, ph = 'Catatan (boleh dikosongkan)') => `<textarea id="${id}" placeholder="${esc(ph)}"></textarea>`;
+
+// Daftar pertanyaan untuk teks jawaban: [id, label singkat, jenis]
+const LIST = [];
+const sec = (title, ket, body) => `<section><h2>${title}</h2>${ket ? `<p class="ket">${ket}</p>` : ''}${body}</section>`;
+const q = (id, no, title, body) => `<div class="q" data-q="${id}"><h3><span class="no">${no}</span>${title}</h3>${body}</div>`;
+
+let html = '';
+
+// 1. Kata ganda
+html += sec('1. Waqaf & ibtida\' panduan: kata yang muncul dua kali',
+  'Di tabel panduan tertulis kata waqaf dan kata ibtida\'-nya, tetapi kata itu muncul lebih dari sekali dalam ayat. Yang dimaksud yang mana?',
+  DATA.ganda.map((g, k) => {
+    LIST.push([g.id, `QS ${g.a}`, 'pilih']);
+    return q(g.id, `1.${k + 1}`, `QS ${g.a}`,
+      `<div class="pair">Waqaf <b>${ar(g.w)}</b> · ibtida' <b>${ar(g.i)}</b></div>` +
+      opt(g.id, 'pertama', `Yang pertama: ${hl(g.o[0], g.w)}`) +
+      opt(g.id, 'kedua', `Yang kedua: ${hl(g.o[1], g.w)}`) +
+      opt(g.id, 'Lainnya', 'Lainnya / tidak keduanya (tulis di catatan)') + note(g.id + 'n'));
+  }).join(''));
+
+// 2. Pilihan sementara
+html += sec('2. Waqaf & ibtida\' panduan: pilihan sementara',
+  'Di ayat-ayat ini kata waqaf juga muncul dua kali. Aplikasi untuk sementara memilih yang pertama. Mohon dipastikan.',
+  DATA.pilih.map((g, k) => {
+    LIST.push([g.id, `QS ${g.a}`, 'pilih']);
+    return q(g.id, `2.${k + 1}`, `QS ${g.a}`,
+      `<div class="pair">Waqaf <b>${ar(g.w)}</b> · ibtida' <b>${ar(g.i)}</b></div>` +
+      opt(g.id, 'benar (yang pertama)', `Benar, yang ini: ${hl(g.o[0], g.w)}`) +
+      opt(g.id, 'bukan, yang kedua', `Bukan, yang ini: ${hl(g.o[1], g.w)}`) +
+      opt(g.id, 'Lainnya', 'Lainnya (tulis di catatan)') + note(g.id + 'n'));
+  }).join(''));
+
+// 3. Pertanyaan umum panduan
+LIST.push(['G1', 'Kata ibtida\' selalu berarti mengulang ke belakang?', 'pilih'], ['G2', 'Panduan di 34:40 dan 46:16 untuk Syu\'bah', 'pilih'], ['G3', 'Panduan boleh dipakai untuk bacaan Syu\'bah?', 'pilih']);
+html += sec('3. Waqaf & ibtida\' panduan: cara membaca tabel', '',
+  q('G1', '3.1', 'Apakah kata ibtida\' di tabel selalu berarti mengulang dari kata itu (mundur ke belakang), bukan melanjutkan ke kata sesudahnya?',
+    `<p class="hint">Contoh: QS 2:42 waqaf ${ar('ٱلۡحَقَّ')}, ibtida' ${ar('وَتَكۡتُمُواْ')}. Aplikasi membacanya: berhenti di ${ar('وَتَكۡتُمُواْ ٱلۡحَقَّ')}, lalu mengulang dari ${ar('وَتَكۡتُمُواْ')}. Sekitar 30 baris lain di aplikasi bergantung pada anggapan ini.</p>` +
+    opt('G1', 'Ya, selalu mengulang ke belakang', 'Ya, selalu mengulang ke belakang') +
+    opt('G1', 'Tidak selalu', 'Tidak selalu (jelaskan di catatan)') + note('G1n')) +
+  q('G2', '3.2', 'Tabel ditulis dengan teks Hafs. Di dua tempat bacaan Syu\'bah berbeda tepat di kata pasangannya. Apakah tanda waqaf & ibtida\' di sana tetap berlaku untuk Syu\'bah?',
+    `<p class="hint">QS 34:40 ${ar('ثُمَّ يَقُولُ')} (Syu'bah ${ar('ثُمَّ نَقُولُ', 'syb')}) · QS 46:16 ${ar('وَنَتَجَاوَزُ')} (Syu'bah ${ar('وَيُتَجَاوَزُ', 'syb')}). Saat ini pasangan itu tidak ditampilkan untuk Syu'bah.</p>` +
+    opt('G2', 'Berlaku, di kata Syu\'bah-nya', 'Berlaku, ditandai di kata Syu\'bah-nya') +
+    opt('G2', 'Tidak berlaku untuk Syu\'bah', 'Tidak berlaku untuk Syu\'bah') + note('G2n')) +
+  q('G3', '3.3', 'Secara umum, apakah panduan waqaf & ibtida\' ini boleh dipakai juga untuk bacaan Syu\'bah?',
+    opt('G3', 'Ya', 'Ya') + opt('G3', 'Sebagian saja', 'Sebagian saja (jelaskan di catatan)') + opt('G3', 'Tidak', 'Tidak, hanya untuk Hafs') + note('G3n')));
+
+// 4–6. Pertanyaan isian
+const isian = [
+  ['T1', '4. Riwayat Syu\'bah: jalur (thuruq)', 'Jalur Syu\'bah',
+    'Ada ayat di aplikasi yang hanya menampilkan satu jalur Syu\'bah. Ayat mana, dan jalur apa saja yang seharusnya ada?',
+    '<ul class="hint"><li>nama tiap jalur,</li><li>kata yang bacaannya berbeda antarjalur, per ayat, beserta bacaan tiap jalur,</li><li>jalur mana yang dipakai teks Syu\'bah di aplikasi sekarang,</li><li>rujukannya.</li></ul><p class="hint">Foto halaman rujukan boleh dikirim terpisah lewat WhatsApp.</p>'],
+  ['K1', '5. Keterangan cara baca', 'Keterangan cara baca',
+    'Di ayat mana saja ada kata yang perlu diberi keterangan "kenapa dibaca begini", baik karena beda riwayat maupun bacaan khusus dalam satu riwayat?',
+    '<p class="hint">Satu baris untuk satu tempat: surah:ayat — kata — riwayat (Hafs / Syu\'bah / keduanya) — keterangannya. Bila kata itu muncul lebih dari sekali dalam ayat, sebutkan yang ke berapa.</p>'],
+  ['B1', '6. Bacaan gharib', 'Bacaan gharib lainnya',
+    'Bacaan gharib mana lagi yang perlu ditandai di aplikasi?',
+    '<p class="hint">Yang sudah ditandai: saktah (18:1, 36:52, 69:28, 75:27, 83:14), shad bersin kecil (2:245, 7:69, 52:37), imalah (11:41), isymam (12:11), tashil (41:44), nun kecil (21:88), naql (49:11), mad farq (6:143–144, 10:51, 10:59, 10:91, 27:59).</p><p class="hint">Satu baris untuk satu tempat: surah:ayat — kata — nama bacaan — riwayat.</p>'],
+];
+isian.forEach(([id, title, lab, ask, hint]) => {
+  LIST.push([id, lab, 'teks']);
+  html += sec(title, '', q(id, '', ask, hint + note(id, 'Tulis jawaban di sini')));
+});
+
+// 7. Tajwid Syu'bah
+LIST.push(['J1', 'Daftar 198 kata tajwid Syu\'bah: yang keliru', 'tj'], ['J2', '18:2 dan 18:76 isymam?', 'pilih'], ['J3', '18:2 dan 18:76 dal dibaca qalqalah?', 'pilih'], ['J4', '69:28 Syu\'bah saktah?', 'pilih'], ['J5', 'Daftar imalah Syu\'bah lengkap?', 'pilih']);
+const tjRows = DATA.tj.map((t) => `<div class="tj" data-tj="${t.n}"><input type="checkbox" id="tj-${t.n}" aria-label="Tandai keliru ${t.a}">
+  <label for="tj-${t.n}"><span class="meta">${t.n} · QS ${t.a}</span><br>${t.h === t.s ? ar(t.s, 'syb') : `Hafs ${ar(t.h)} · Syu'bah ${ar(t.s, 'syb')}`}
+  <div class="rule meta">Hafs: <b>${esc(t.hh)}</b> · Syu'bah: <b>${esc(t.hs)}</b></div></label>
+  <input type="text" id="tjn-${t.n}" placeholder="Seharusnya…"></div>`).join('');
+html += sec('7. Tajwid riwayat Syu\'bah', 'Aplikasi menghitung hukum tajwid Syu\'bah dengan aturan yang sama seperti Hafs.',
+  q('J1', '7.1', `Ada ${DATA.tj.length} kata yang hukum tajwidnya berbeda antara Hafs dan Syu'bah. Mohon centang yang hukum Syu'bah-nya keliru, lalu tulis yang benar.`,
+    `<p class="hint">Bagian A: tulisan kata sama, hukumnya berbeda karena kata sesudahnya berbeda. Bagian B: tulisan kata berbeda; kolom hukum berisi hukum yang hanya ada di riwayat itu ("—" berarti tidak ada).</p><details><summary>Buka daftar ${DATA.tj.length} kata</summary>${tjRows}</details>`) +
+  q('J2', '7.2', `Di Syu'bah, ${ar('لَّد۬نِهِۦ', 'syb')} (18:2) dan ${ar('لَّد۬نِي', 'syb')} (18:76) bertanda belah ketupat di atas dal. Aplikasi menamainya isymam. Benarkah?`,
+    opt('J2', 'Ya, isymam', 'Ya, isymam') + opt('J2', 'Bukan isymam', 'Bukan (tulis yang benar di catatan)') + note('J2n')) +
+  q('J3', '7.3', 'Pada dua kata itu, apakah dal-nya dibaca qalqalah?',
+    opt('J3', 'Ya, qalqalah', 'Ya, qalqalah') + opt('J3', 'Tidak qalqalah', 'Tidak qalqalah') + note('J3n')) +
+  q('J4', '7.4', `${ar('مَالِيَهۡۜ', 'syb')} (69:28) di Syu'bah juga bertanda saktah. Benarkah dibaca saktah?`,
+    opt('J4', 'Ya, saktah', 'Ya, saktah') + opt('J4', 'Tidak saktah', 'Tidak saktah') + note('J4n')) +
+  q('J5', '7.5', `Imalah Syu'bah ditandai dari titik di bawah huruf, misalnya ${ar('رَمٜىٰ', 'syb')} (8:17), ${ar('أَدۡرٜىٰكَ', 'syb')}, ${ar('حمٓ', 'syb')}, ${ar('طه', 'syb')}, ${ar('يسٓ', 'syb')}. Apakah daftar imalah Syu'bah di teks aplikasi sudah lengkap dan benar?`,
+    opt('J5', 'Sudah lengkap dan benar', 'Sudah lengkap dan benar') + opt('J5', 'Belum', 'Belum (tulis yang kurang/keliru di catatan)') + note('J5n')));
+
+// 8. Makhraj
+LIST.push(['M1', 'Catatan materi makhraj', 'teks']);
+html += sec('8. Makhraj huruf', 'Materi makhraj di aplikasi akan ditunjukkan langsung (belum dibuka untuk umum).',
+  q('M1', '', 'Setelah melihat materinya, mohon catat yang perlu dibetulkan: pembagian 17 makhraj, teks penjelasan, letak titik di gambar, terutama ض، ل، ن، ر dan gerak bibir ف dan و.',
+    note('M1', 'Tulis catatan di sini')));
+
+document.getElementById('isi').innerHTML = html;
+
+// Isi ulang dari simpanan
+document.querySelectorAll('input[type=radio]').forEach((r) => { if (st[r.name] === r.value) r.checked = true; });
+document.querySelectorAll('textarea, .tj input[type=text]').forEach((t) => { if (st[t.id]) t.value = st[t.id]; });
+document.querySelectorAll('.tj input[type=checkbox]').forEach((c) => { c.checked = !!st[c.id]; c.closest('.tj').classList.toggle('bad', c.checked); });
+
+const answered = (id, kind) => {
+  if (kind === 'pilih') return !!st[id];
+  if (kind === 'teks') return !!(st[id] || '').trim();
+  if (kind === 'tj') return !!st.tjDone || DATA.tj.some((t) => st['tj-' + t.n]);
+};
+const refresh = () => {
+  let n = 0;
+  LIST.forEach(([id, , kind]) => {
+    const ok = answered(id, kind); if (ok) n++;
+    document.querySelector(`[data-q="${id}"]`)?.classList.toggle('done', ok);
+  });
+  document.getElementById('barfill').style.width = (100 * n / LIST.length) + '%';
+  document.getElementById('progtxt').textContent = `${n} dari ${LIST.length} pertanyaan dijawab · tersimpan di HP ini`;
+};
+document.getElementById('isi').addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.type === 'radio') st[t.name] = t.value;
+  else if (t.type === 'checkbox') { st[t.id] = t.checked; if (!t.checked) delete st[t.id]; t.closest('.tj').classList.toggle('bad', t.checked); }
+  else st[t.id] = t.value;
+  save(); refresh();
+});
+// "Semua sudah benar" untuk daftar tajwid
+const j1 = document.querySelector('[data-q="J1"] details');
+j1.insertAdjacentHTML('afterend', `<label class="opt"><input type="checkbox" id="tjDone"><span class="t">Sudah saya periksa semuanya (yang tidak dicentang berarti benar)</span></label>`);
+const tjDone = document.getElementById('tjDone');
+tjDone.checked = !!st.tjDone;
+tjDone.addEventListener('change', () => { st.tjDone = tjDone.checked; save(); refresh(); });
+refresh();
+
+const teks = () => {
+  const L = [`Jawaban guru untuk Al-Qur'anku (tanya-guru-1, ${new Date().toLocaleDateString('id-ID')})`];
+  let kosong = [];
+  LIST.forEach(([id, lab, kind]) => {
+    if (!answered(id, kind)) { kosong.push(id); return; }
+    if (kind === 'tj') {
+      const bad = DATA.tj.filter((t) => st['tj-' + t.n]);
+      L.push(`[${id}] ${lab}: ${bad.length ? '' : 'tidak ada yang keliru'}`);
+      bad.forEach((t) => L.push(`  - ${t.n} QS ${t.a} ${t.s}: ${(st['tjn-' + t.n] || '').trim() || '(keliru, belum ditulis yang benar)'}`));
+      if (bad.length && st.tjDone) L.push('  (yang lain sudah diperiksa dan benar)');
+      return;
+    }
+    const v = kind === 'pilih' ? st[id] : st[id].trim();
+    const n = (st[id + 'n'] || '').trim();
+    L.push(`[${id}] ${lab}: ${v}${n ? ' — catatan: ' + n : ''}`);
+  });
+  if (kosong.length) L.push(`Belum dijawab: ${kosong.join(', ')}`);
+  return L.join('\n');
+};
+const msg = (s) => { document.getElementById('msg').textContent = s; };
+document.getElementById('salin').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(teks()); msg('Jawaban tersalin. Tempel di chat WhatsApp lalu kirim.'); }
+  catch (e) { msg('Tidak bisa menyalin otomatis di peramban ini. Gunakan tombol Kirim lewat WhatsApp.'); }
+});
+document.getElementById('kirim').addEventListener('click', () => {
+  const u = 'https://wa.me/?text=' + encodeURIComponent(teks());
+  if (u.length > 20000) { msg('Jawabannya panjang sekali. Tekan Salin jawaban, lalu tempel di chat WhatsApp.'); return; }
+  location.href = u;
+});
+}
+</script>
+</body>
+</html>
