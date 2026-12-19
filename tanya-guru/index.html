@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Pertanyaan untuk guru · Al-Qur'anku</title>
+<title>Pertanyaan untuk ustaz · Al-Qur'anku</title>
 <style>
 @font-face { font-family: 'KFGQPC Hafs'; src: url('../hafs.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'KFGQPC Shouba'; src: url('../shouba.woff2') format('woff2'); font-display: swap; }
@@ -67,7 +67,7 @@ button:focus-visible { outline: 3px solid var(--orn); outline-offset: 2px; }
 </head>
 <body>
 <header>
-  <h1>Pertanyaan untuk guru</h1>
+  <h1>Pertanyaan untuk ustaz</h1>
   <p>Mohon bantuan menjawab pertanyaan di bawah ini untuk aplikasi Al-Qur'anku. Jawaban tersimpan otomatis di HP ini, jadi boleh diisi sedikit demi sedikit. Pertanyaan yang belum bisa dijawab boleh dilewati. Setelah selesai, tekan <b>Kirim lewat WhatsApp</b>.</p>
 </header>
 <main>
@@ -216,7 +216,7 @@ tjDone.addEventListener('change', () => { st.tjDone = tjDone.checked; save(); re
 refresh();
 
 const teks = () => {
-  const L = [`Jawaban guru untuk Al-Qur'anku (tanya-guru-1, ${new Date().toLocaleDateString('id-ID')})`];
+  const L = [`Jawaban ustaz untuk Al-Qur'anku (form 1, ${new Date().toLocaleDateString('id-ID')})`];
   let kosong = [];
   LIST.forEach(([id, lab, kind]) => {
     if (!answered(id, kind)) { kosong.push(id); return; }
