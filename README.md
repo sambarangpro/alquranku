@@ -397,6 +397,11 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   pasangan tidak ada di teks yang tampil (bacaan Syu'bah berbeda, mis. 34:40 dan 46:16), pasangan itu tidak ditampilkan.
   Tanda panduan kini bulat berisi warna penuh (oranye waqaf, hijau ibtida'; angka putih, di mode gelap angka gelap),
   tanda pribadi berupa kotak membulat. Tampilan per ayat tidak berubah (label bertulisan di atas kata).
+- **Data waqaf & ibtida' panduan lengkap 30 juz (v83)**: ditambah Ali 'Imran 87 sampai Al-Ahzab 32 (juz 4–22), jadi
+  2.010 ayat / 2.780 pasangan (`waqaf-panduan.json`, versi data 3). Cara yang sama: disalin dari tabel panduan, setiap
+  kata dicocokkan ke teks ayat, dan pasangan yang katanya muncul lebih dari sekali tanpa kepastian mana yang dimaksud
+  belum dimasukkan (menunggu jawaban). Perbaikan: 4 pasangan v82 (2:76, 2:113, 3:72, 48:17) sebelumnya tercatat di
+  ayat sebelumnya sehingga tidak tampil; kini di ayat yang benar.
 - **Sorotan ayat (v79; v80: mode gelap diterangkan)**: cahaya (glow) di tepi huruf untuk ayat murottal, ayat tujuan lompatan dan ayat yang
   menunya terbuka diganti mode sorotan: ayat itu tampil jelas seperti biasa, ayat lain (juga kepala surah &
   basmalah) diredupkan (`--spot-dim: .65`, transisi .35 dtk). Urutan: menu ayat > tujuan (3,6 dtk) > murottal.
