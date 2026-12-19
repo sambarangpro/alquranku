@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v84'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v85'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 // Mode pengembang (v74): fitur uji coba (saat ini Doa & Dzikir, Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
@@ -865,13 +865,14 @@ function renderBeranda() {
   ahLoad();
 }
 
-/* ---------------- Doa & Dzikir (v84) ----------------
+/* ---------------- Doa & Dzikir (v84; Dzikir Petang v85) ----------------
    Kumpulan doa & dzikir. Isinya disalin persis dari Bekal Islam (bekalislam.online): judul, jumlah bacaan, teks Arab,
    latin, arti, penjelasan & referensi. Masih uji coba: hanya terbuka di mode pengembang sampai ada izin pemakaian
    dari pemilik isinya. Satu berkas data per kumpulan (doa/<id>.json); bacaan berpindah dengan Sebelumnya/Berikutnya,
    geser kiri/kanan, atau tombol panah. */
 const DOA_SETS = [
   { id: 'dzikir-pagi', t: 'Dzikir Pagi', ic: 'sunrise', n: 19, url: localURL('doa/dzikir-pagi.json', 1) },
+  { id: 'dzikir-petang', t: 'Dzikir Petang', ic: 'sunset', n: 17, url: localURL('doa/dzikir-petang.json', 1) },
 ];
 const doaSet = (id) => DOA_SETS.find((s) => s.id === id);
 const doaTile = (s) => blTile(`href="#/doa/${s.id}/1"`, s.ic, s.t, `${s.n} bacaan`);
