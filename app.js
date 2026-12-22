@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v90'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v91'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 // Mode pengembang (v74): fitur uji coba (saat ini Doa & Dzikir, Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
@@ -423,6 +423,7 @@ const ICONS = {
   shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   blank: '<path d="M3 6h18M3 12h5M16 12h5M3 18h12"/><path d="M10 12h4" stroke-dasharray="1.5 2.5"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.2 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
   bubble: '<path d="M4 4h16v12H10l-5 4v-4H4z"/><path d="M8 8.5h8M8 12h5"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17v.5"/>',
   home: '<path d="M3 11l9-7.5 9 7.5"/><path d="M5.5 9.5V20h5v-6h3v6h5V9.5"/>',
@@ -867,7 +868,7 @@ function renderBeranda() {
   ahLoad();
 }
 
-/* ---------------- Doa & Dzikir (v84; Dzikir Petang v85; Doa Kegiatan Sehari-hari v86; Haji & Umrah v87; Dzikir & Doa Shalat v88; Bacaan Ruqyah v89; Doa Karena Sebab v90) ----------------
+/* ---------------- Doa & Dzikir (v84; Dzikir Petang v85; Doa Kegiatan Sehari-hari v86; Haji & Umrah v87; Dzikir & Doa Shalat v88; Bacaan Ruqyah v89; Doa Karena Sebab v90; Doa Pilihan v91) ----------------
    Kumpulan doa & dzikir. Isinya disalin persis dari Bekal Islam (bekalislam.online): judul, jumlah bacaan, teks Arab,
    latin, arti, penjelasan & referensi. Masih uji coba: hanya terbuka di mode pengembang sampai ada izin pemakaian
    dari pemilik isinya. Satu berkas data per kumpulan (doa/<id>.json); bacaan berpindah dengan Sebelumnya/Berikutnya,
@@ -880,6 +881,7 @@ const DOA_SETS = [
   { id: 'dzikir-doa-shalat', t: 'Dzikir & Doa Shalat', ic: 'mosque', n: 16, url: localURL('doa/dzikir-doa-shalat.json', 1) },
   { id: 'bacaan-ruqyah', t: 'Bacaan Ruqyah', ic: 'shield', n: 9, url: localURL('doa/bacaan-ruqyah.json', 1) },
   { id: 'doa-karena-sebab', t: 'Doa Karena Sebab', ic: 'bubble', n: 32, url: localURL('doa/doa-karena-sebab.json', 1) },
+  { id: 'doa-pilihan', t: 'Doa Pilihan', ic: 'heart', n: 55, url: localURL('doa/doa-pilihan.json', 1) },
 ];
 const doaSet = (id) => DOA_SETS.find((s) => s.id === id);
 const doaTile = (s) => blTile(`href="#/doa/${s.id}/1"`, s.ic, esc(s.t), `${s.n} bacaan`);
@@ -947,7 +949,7 @@ const doaVersi = (it) => (it.v || []).map((v, i) => `
         <section class="dz-v">
           <h3 class="dz-vn">${v.h ? esc(v.h) : it.vb ? `${esc(it.vb)} ${i + 1}` : `<span>${i + 1}</span>`}</h3>
           ${v.k ? `<p class="dz-ket">${esc(v.k)}</p>` : ''}
-          <p class="dz-ar" lang="ar" dir="rtl">${esc(v.ar)}</p>
+          ${v.ar ? `<p class="dz-ar" lang="ar" dir="rtl">${esc(v.ar)}</p>` : ''}
           ${v.lt ? `<p class="dz-lt">${esc(v.lt)}</p>` : ''}
           ${v.tr ? `<p class="dz-tr">${doaTxt(v.tr)}</p>` : ''}
           ${doaCat(v.n)}
