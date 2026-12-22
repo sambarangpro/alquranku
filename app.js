@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v91'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v92'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 // Mode pengembang (v74): fitur uji coba (saat ini Doa & Dzikir, Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
@@ -868,7 +868,7 @@ function renderBeranda() {
   ahLoad();
 }
 
-/* ---------------- Doa & Dzikir (v84; Dzikir Petang v85; Doa Kegiatan Sehari-hari v86; Haji & Umrah v87; Dzikir & Doa Shalat v88; Bacaan Ruqyah v89; Doa Karena Sebab v90; Doa Pilihan v91) ----------------
+/* ---------------- Doa & Dzikir (v84; Dzikir Petang v85; Doa Kegiatan Sehari-hari v86; Haji & Umrah v87; Dzikir & Doa Shalat v88; Bacaan Ruqyah v89; Doa Karena Sebab v90; Doa Pilihan v91; Dzikir Setiap Saat v92) ----------------
    Kumpulan doa & dzikir. Isinya disalin persis dari Bekal Islam (bekalislam.online): judul, jumlah bacaan, teks Arab,
    latin, arti, penjelasan & referensi. Masih uji coba: hanya terbuka di mode pengembang sampai ada izin pemakaian
    dari pemilik isinya. Satu berkas data per kumpulan (doa/<id>.json); bacaan berpindah dengan Sebelumnya/Berikutnya,
@@ -882,6 +882,7 @@ const DOA_SETS = [
   { id: 'bacaan-ruqyah', t: 'Bacaan Ruqyah', ic: 'shield', n: 9, url: localURL('doa/bacaan-ruqyah.json', 1) },
   { id: 'doa-karena-sebab', t: 'Doa Karena Sebab', ic: 'bubble', n: 32, url: localURL('doa/doa-karena-sebab.json', 1) },
   { id: 'doa-pilihan', t: 'Doa Pilihan', ic: 'heart', n: 55, url: localURL('doa/doa-pilihan.json', 1) },
+  { id: 'dzikir-setiap-saat', t: 'Dzikir Setiap Saat', ic: 'timer', n: 7, url: localURL('doa/dzikir-setiap-saat.json', 1) },
 ];
 const doaSet = (id) => DOA_SETS.find((s) => s.id === id);
 const doaTile = (s) => blTile(`href="#/doa/${s.id}/1"`, s.ic, esc(s.t), `${s.n} bacaan`);
