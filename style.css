@@ -2612,7 +2612,8 @@ dialog.sel-pop::backdrop { background: transparent; }
 }
 .dz-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: .45; }
 .dz-t { font-size: 17px; line-height: 1.35; margin: 0; text-align: center; }
-.dz-r { margin: 6px auto 0; width: fit-content; font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 3px 12px; border-radius: 99px; }
+.dz-r { margin: 6px auto 0; width: fit-content; max-width: 100%; text-align: center; font-size: 12px; line-height: 1.45; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 3px 12px; border-radius: 12px; }
+.dz-r + .dz-tr, .dz-t + .dz-tr { margin-top: 14px; }
 .dz-ar { font-family: var(--arab-font); font-size: var(--arab-size); line-height: 2.05; text-align: right; margin: 16px 0 10px; color: var(--text); overflow-wrap: anywhere; }
 .dz-lt { font-style: italic; color: var(--accent); font-size: 14.5px; line-height: 1.6; margin: 0 0 10px; }
 .dz-tr { font-size: var(--trans-size); line-height: 1.65; margin: 0; }

@@ -397,6 +397,7 @@ Aplikasi web (PWA) untuk membaca Al-Qur'an. Bisa dipasang di HP dan dibaca offli
   pasangan tidak ada di teks yang tampil (bacaan Syu'bah berbeda, mis. 34:40 dan 46:16), pasangan itu tidak ditampilkan.
   Tanda panduan kini bulat berisi warna penuh (oranye waqaf, hijau ibtida'; angka putih, di mode gelap angka gelap),
   tanda pribadi berupa kotak membulat. Tampilan per ayat tidak berubah (label bertulisan di atas kata).
+- **Doa Kegiatan Sehari-hari (v86, uji coba)**: kumpulan ketiga di menu Doa & Dzikir, 22 bacaan (bangun tidur, kamar mandi, sebelum tidur, wudhu, dll.). Data di `doa/doa-kegiatan.json`.
 - **Dzikir Petang (v85, uji coba)**: kumpulan kedua di menu Doa & Dzikir, 17 bacaan dengan cara pindah yang sama. Data di `doa/dzikir-petang.json`.
 - **Doa & Dzikir (v84, uji coba)**: menu baru di Beranda, dimulai dengan Dzikir Pagi (19 bacaan: teks Arab, latin, arti, penjelasan & referensi hadits, disalin dari Bekal Islam). Bacaan berpindah dengan Sebelumnya/Berikutnya, geser kiri/kanan, atau tombol panah; ketuk nomor "n / 19" untuk daftar. Masih terkunci mode pengembang. Data di `doa/dzikir-pagi.json`.
 - **Data waqaf & ibtida' panduan lengkap 30 juz (v83)**: ditambah Ali 'Imran 87 sampai Al-Ahzab 32 (juz 4–22), jadi
