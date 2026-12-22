@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v89'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v90'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 // Mode pengembang (v74): fitur uji coba (saat ini Doa & Dzikir, Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
@@ -867,7 +867,7 @@ function renderBeranda() {
   ahLoad();
 }
 
-/* ---------------- Doa & Dzikir (v84; Dzikir Petang v85; Doa Kegiatan Sehari-hari v86; Haji & Umrah v87; Dzikir & Doa Shalat v88; Bacaan Ruqyah v89) ----------------
+/* ---------------- Doa & Dzikir (v84; Dzikir Petang v85; Doa Kegiatan Sehari-hari v86; Haji & Umrah v87; Dzikir & Doa Shalat v88; Bacaan Ruqyah v89; Doa Karena Sebab v90) ----------------
    Kumpulan doa & dzikir. Isinya disalin persis dari Bekal Islam (bekalislam.online): judul, jumlah bacaan, teks Arab,
    latin, arti, penjelasan & referensi. Masih uji coba: hanya terbuka di mode pengembang sampai ada izin pemakaian
    dari pemilik isinya. Satu berkas data per kumpulan (doa/<id>.json); bacaan berpindah dengan Sebelumnya/Berikutnya,
@@ -879,6 +879,7 @@ const DOA_SETS = [
   { id: 'doa-haji-umrah', t: 'Doa Haji & Umrah', ic: 'kabah', n: 14, url: localURL('doa/doa-haji-umrah.json', 1) },
   { id: 'dzikir-doa-shalat', t: 'Dzikir & Doa Shalat', ic: 'mosque', n: 16, url: localURL('doa/dzikir-doa-shalat.json', 1) },
   { id: 'bacaan-ruqyah', t: 'Bacaan Ruqyah', ic: 'shield', n: 9, url: localURL('doa/bacaan-ruqyah.json', 1) },
+  { id: 'doa-karena-sebab', t: 'Doa Karena Sebab', ic: 'bubble', n: 32, url: localURL('doa/doa-karena-sebab.json', 1) },
 ];
 const doaSet = (id) => DOA_SETS.find((s) => s.id === id);
 const doaTile = (s) => blTile(`href="#/doa/${s.id}/1"`, s.ic, esc(s.t), `${s.n} bacaan`);
@@ -928,7 +929,7 @@ function doaList(set, d) {
       <div class="list dz-list">${d.map((it, i) => `
         <a class="row" href="#/doa/${set.id}/${i + 1}">
           <span class="badge"><span>${i + 1}</span></span>
-          <span class="row-main"><strong>${esc(it.t)}</strong>${it.r || it.j ? `<small>${esc(it.r || it.j)}</small>` : (it.v && !it.vb ? `<small>${it.v.length} bacaan</small>` : '')}</span>
+          <span class="row-main"><strong>${esc(it.t)}</strong>${it.r || it.j || it.g ? `<small>${esc(it.r || it.j || it.g)}</small>` : (it.v && !it.vb ? `<small>${it.v.length} bacaan</small>` : '')}</span>
           ${icon('chev-right')}
         </a>`).join('')}
       </div>
@@ -958,6 +959,7 @@ function doaItem(set, d, n) {
     <main class="wrap dz-page" id="dz-main">
       <article class="dz-card">
         <h2 class="dz-t">${esc(it.t)}</h2>
+        ${it.g ? `<p class="dz-r">${esc(it.g)}</p>` : ''}
         ${it.r ? `<p class="${it.r.length > 48 ? 'dz-ket' : 'dz-r'}">${esc(it.r)}</p>` : ''}
         ${it.ar ? `<p class="dz-ar" lang="ar" dir="rtl">${esc(it.ar)}</p>` : ''}
         ${it.lt ? `<p class="${it.ar ? 'dz-lt' : 'dz-tr'}">${esc(it.lt)}</p>` : ''}
