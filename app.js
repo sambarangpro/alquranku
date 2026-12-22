@@ -37,7 +37,7 @@ if (rotOn()) document.documentElement.classList.add('rot-in'); // bacaan memenuh
 const API = 'https://equran.id/api/v2';
 const DATA_CACHE = 'alquranku-data-v1';
 const STORE_KEY = 'alquranku:v1';
-const APP_VERSION = 'v87'; // samakan dengan VERSION di sw.js dan ?v= di index.html
+const APP_VERSION = 'v88'; // samakan dengan VERSION di sw.js dan ?v= di index.html
 // Mode pengembang (v74): fitur uji coba (saat ini Doa & Dzikir, Makhraj huruf & Setor hafalan di Tahfidz) hanya terbuka di perangkat yang sudah
 // memasukkan PIN pengembang (ketuk versi aplikasi di Lainnya 7 kali). Yang disimpan hanya sidik SHA-256 PIN.
 // Ini penyembunyi untuk pengguna biasa, bukan pengaman: situsnya statis dan kodenya terbuka.
@@ -448,6 +448,7 @@ const ICONS = {
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/>',
   minus: '<path d="M5 12h14"/>',
   map: '<path d="M9 4L3.5 6.5v13L9 17l6 3 5.5-2.5v-13L15 7z"/><path d="M9 4v13M15 7v13"/>',
+  kabah: '<path d="M12 3.25l8 3.5v10.5l-8 3.5-8-3.5V6.75z"/><path d="M4 6.75l8 3.5 8-3.5M12 10.25v10.5"/><path d="M4 10.5l8 3.5 8-3.5"/>',
   mosque: '<path d="M5 20v-6.5a7 7 0 0 1 14 0V20"/><path d="M3 20h18M12 3.5v3"/><path d="M10 20v-3a2 2 0 0 1 4 0v3"/>',
   route: '<path d="M12 3l9 9-9 9-9-9z"/><path d="M9.5 14v-2.5a1 1 0 0 1 1-1h4M12.7 8.5l2 2-2 2"/>',
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
@@ -865,7 +866,7 @@ function renderBeranda() {
   ahLoad();
 }
 
-/* ---------------- Doa & Dzikir (v84; Dzikir Petang v85; Doa Kegiatan Sehari-hari v86; Haji & Umrah v87) ----------------
+/* ---------------- Doa & Dzikir (v84; Dzikir Petang v85; Doa Kegiatan Sehari-hari v86; Haji & Umrah v87; Dzikir & Doa Shalat v88) ----------------
    Kumpulan doa & dzikir. Isinya disalin persis dari Bekal Islam (bekalislam.online): judul, jumlah bacaan, teks Arab,
    latin, arti, penjelasan & referensi. Masih uji coba: hanya terbuka di mode pengembang sampai ada izin pemakaian
    dari pemilik isinya. Satu berkas data per kumpulan (doa/<id>.json); bacaan berpindah dengan Sebelumnya/Berikutnya,
@@ -874,7 +875,8 @@ const DOA_SETS = [
   { id: 'dzikir-pagi', t: 'Dzikir Pagi', ic: 'sunrise', n: 19, home: true, url: localURL('doa/dzikir-pagi.json', 2) },
   { id: 'dzikir-petang', t: 'Dzikir Petang', ic: 'sunset', n: 17, home: true, url: localURL('doa/dzikir-petang.json', 1) },
   { id: 'doa-kegiatan', t: 'Doa Kegiatan Sehari-hari', ic: 'home', n: 22, url: localURL('doa/doa-kegiatan.json', 2) },
-  { id: 'doa-haji-umrah', t: 'Doa Haji & Umrah', ic: 'mosque', n: 14, url: localURL('doa/doa-haji-umrah.json', 1) },
+  { id: 'doa-haji-umrah', t: 'Doa Haji & Umrah', ic: 'kabah', n: 14, url: localURL('doa/doa-haji-umrah.json', 1) },
+  { id: 'dzikir-doa-shalat', t: 'Dzikir & Doa Shalat', ic: 'mosque', n: 16, url: localURL('doa/dzikir-doa-shalat.json', 1) },
 ];
 const doaSet = (id) => DOA_SETS.find((s) => s.id === id);
 const doaTile = (s) => blTile(`href="#/doa/${s.id}/1"`, s.ic, esc(s.t), `${s.n} bacaan`);
@@ -924,7 +926,7 @@ function doaList(set, d) {
       <div class="list dz-list">${d.map((it, i) => `
         <a class="row" href="#/doa/${set.id}/${i + 1}">
           <span class="badge"><span>${i + 1}</span></span>
-          <span class="row-main"><strong>${esc(it.t)}</strong>${it.r ? `<small>${esc(it.r)}</small>` : ''}</span>
+          <span class="row-main"><strong>${esc(it.t)}</strong>${it.r ? `<small>${esc(it.r)}</small>` : (it.v && !it.vb ? `<small>${it.v.length} bacaan</small>` : '')}</span>
           ${icon('chev-right')}
         </a>`).join('')}
       </div>
@@ -936,6 +938,17 @@ function doaList(set, d) {
 // Kata Arab di tengah kalimat Indonesia memakai huruf Arab aplikasi.
 const doaTxt = (s) => esc(s).replace(/[\u0600-\u06ff](?:[\u0600-\u06ff\s]*[\u0600-\u06ff])?/g, (m) => `<span class="dz-in" lang="ar" dir="rtl">${m}</span>`);
 const doaBlocks = (b) => b.map(([k, s]) => (k === 'ar' ? `<p class="dz-ar2" lang="ar" dir="rtl">${esc(s)}</p>` : `<p>${doaTxt(s)}</p>`)).join('');
+const doaCat = (n) => (n ? `<p class="dz-cat">${icon('help')}<span>${doaTxt(n)}</span></p>` : '');
+// Satu bacaan yang punya beberapa versi (it.v): tiap versi punya teks Arab, latin, arti & catatan sendiri.
+const doaVersi = (it) => (it.v || []).map((v, i) => `
+        <section class="dz-v">
+          <h3 class="dz-vn">${it.vb ? `${esc(it.vb)} ${i + 1}` : `<span>${i + 1}</span>`}</h3>
+          ${v.k ? `<p class="dz-ket">${esc(v.k)}</p>` : ''}
+          <p class="dz-ar" lang="ar" dir="rtl">${esc(v.ar)}</p>
+          ${v.lt ? `<p class="dz-lt">${esc(v.lt)}</p>` : ''}
+          ${v.tr ? `<p class="dz-tr">${doaTxt(v.tr)}</p>` : ''}
+          ${doaCat(v.n)}
+        </section>`).join('');
 function doaItem(set, d, n) {
   const it = d[n - 1], N = d.length, base = `#/doa/${set.id}`;
   document.title = `${it.t} — ${set.t} — Al-Qur'anku`;
@@ -947,7 +960,8 @@ function doaItem(set, d, n) {
         ${it.ar ? `<p class="dz-ar" lang="ar" dir="rtl">${esc(it.ar)}</p>` : ''}
         ${it.lt ? `<p class="${it.ar ? 'dz-lt' : 'dz-tr'}">${esc(it.lt)}</p>` : ''}
         ${it.tr ? `<p class="dz-tr">${doaTxt(it.tr)}</p>` : ''}
-        ${it.n ? `<p class="dz-cat">${icon('help')}<span>${esc(it.n)}</span></p>` : ''}
+        ${doaVersi(it)}
+        ${doaCat(it.n)}
       </article>
       ${it.s && it.s.length ? `<details class="dz-more"><summary>Penjelasan ${icon('chev-down')}</summary>
         ${it.s.map((s) => `${s.h ? `<h3>${esc(s.h)}</h3>` : ''}${doaBlocks(s.b)}`).join('')}</details>` : ''}
