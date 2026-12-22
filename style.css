@@ -2620,6 +2620,8 @@ dialog.sel-pop::backdrop { background: transparent; }
 .dz-v .dz-ar { margin-top: 8px; }
 .dz-vn { margin: 0; font-size: 13px; font-weight: 700; color: var(--accent); }
 .dz-vn span { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--accent-soft); font-variant-numeric: tabular-nums; }
+.dz-go { display: flex; width: fit-content; margin: 14px auto 0; gap: 8px; align-items: center; }
+.dz-go svg { width: 18px; height: 18px; }
 .dz-in { font-family: var(--arab-font); font-size: 1.45em; line-height: 1.7; }
 .dz-cat { display: flex; gap: 8px; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 13.5px; line-height: 1.5; }
 .dz-cat svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--accent); }
