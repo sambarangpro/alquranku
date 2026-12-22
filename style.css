@@ -2614,6 +2614,10 @@ dialog.sel-pop::backdrop { background: transparent; }
 .dz-t { font-size: 17px; line-height: 1.35; margin: 0; text-align: center; }
 .dz-r { margin: 6px auto 0; width: fit-content; max-width: 100%; text-align: center; font-size: 12px; line-height: 1.45; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 3px 12px; border-radius: 12px; }
 .dz-r + .dz-tr, .dz-t + .dz-tr { margin-top: 14px; }
+.dz-ket { margin: 10px 0 0; font-size: 14.5px; line-height: 1.6; color: var(--muted); }
+.dz-in { font-family: var(--arab-font); font-size: 1.45em; line-height: 1.7; }
+.dz-cat { display: flex; gap: 8px; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 13.5px; line-height: 1.5; }
+.dz-cat svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--accent); }
 .dz-ar { font-family: var(--arab-font); font-size: var(--arab-size); line-height: 2.05; text-align: right; margin: 16px 0 10px; color: var(--text); overflow-wrap: anywhere; }
 .dz-lt { font-style: italic; color: var(--accent); font-size: 14.5px; line-height: 1.6; margin: 0 0 10px; }
 .dz-tr { font-size: var(--trans-size); line-height: 1.65; margin: 0; }
@@ -2629,17 +2633,18 @@ dialog.sel-pop::backdrop { background: transparent; }
 .dz-src { font-size: 12px; color: var(--muted); text-align: center; margin: 16px 0 4px; }
 .dz-src a { color: var(--accent); }
 .dz-soon { margin-top: 12px; }
+.dz-list .row-main small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .dz-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
   padding: 10px max(14px, env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px);
   border-top: 1px solid var(--line);
 }
-.dz-nav .btn { justify-content: center; gap: 6px; min-height: 44px; }
+.dz-nav .btn { justify-content: center; gap: 6px; min-height: 44px; padding-inline: 10px; }
 .dz-nav .btn svg { width: 18px; height: 18px; flex: none; }
 .dz-nav .btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
-.dz-pos { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); padding: 8px 10px; border-radius: 10px; min-width: 64px; text-align: center; }
+.dz-pos { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); padding: 8px 2px; border-radius: 10px; min-width: 60px; text-align: center; white-space: nowrap; }
 .dz-pos:hover { background: var(--accent-soft); }
 @media (min-width: 760px) {
   .dz-nav { left: 50%; right: auto; width: min(720px, 100%); transform: translateX(-50%); border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; }
